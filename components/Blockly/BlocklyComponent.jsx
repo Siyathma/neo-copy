@@ -530,7 +530,21 @@ const BlocklyComponent = (
     style.innerHTML = `
       .blocklyMainBackground {
         fill: url(#blocklyGridPattern) !important;
-        border-radius: 999px;
+        border-radius: ${borderRadiusValue};
+      }
+      /* Ensure the injected canvas/SVG fills the container height */
+      .blocklyMount,
+      .blocklyMount .injectionDiv,
+      .blocklyMount .blocklySvg,
+      .blocklyMount .blocklyWorkspaceSvg,
+      .blocklyMount .blocklyMainWorkspace,
+      .blocklyMount .blocklyWorkspace {
+        height: 100% !important;
+        width: 100% !important;
+        overflow: hidden !important;
+        border-radius: ${borderRadiusValue} !important;
+        box-sizing: border-box !important;
+        display: block !important;
       }
       .blocklyToolboxDiv {
         width: 70px !important;
@@ -1282,13 +1296,18 @@ const BlocklyComponent = (
   
   // Special logic for playground - no margin calculations, rely on parent container
   const isPlayground = window.location.href.includes("playground");
+  const isMissions = window.location.href.includes("missions");
   const instructionColumnWidth = window.location.href.includes("missions")
     ? -50
     : -50; // Mission page needs smaller gap (-50)
   const consistentGap = 1; // Reduced gap between instruction and Blockly
   const containerMarginLeft = isPlayground 
     ? 12  // Playground: small margin from sidebar
+    : isMissions
+    ? 12 // Missions: do not add sidebar width; keep a tiny gap from the steps column
     : sidebarWidth + instructionColumnWidth + consistentGap;
+
+  const borderRadiusValue = isPlayground ? '60px' : isMissions ? '24px' : '0px';
 
   return (
     <div className="h-full bg-white flex flex-col w-full">
@@ -1298,11 +1317,12 @@ const BlocklyComponent = (
           borderRadius: "60px", // Increased border radius for more rounded corners
           marginLeft: `${containerMarginLeft}px`, // Use calculated margin for both playground and missions
           marginRight: isPlayground ? "12px" : "12px", // Small right margin for both
-          marginTop: isPlayground ? "80px" : "0px", // Add white space between header and Blockly workspace
+          marginTop: isPlayground ? "80px" : isMissions ? "12px" : "0px", // Add white space between header and Blockly workspace
+          marginBottom: isMissions ? "10px" : "0px",
+          padding: "0px", // Ensure canvas fits container exactly
           width: isPlayground ? 'auto' : 'auto', // Let it size naturally
           maxWidth: isPlayground ? 'none' : 'none', // No max width constraint
-          height: isPlayground ? 'calc(100vh - 100px)' : '100%',
-          canvasHeight: isPlayground ? 'calc(100vh - 100px)' : '100%', // Reduced height for playground, accounting for header and white space
+          height: isPlayground ? 'calc(100vh - 100px)' : isMissions ? 'calc(100vh - 90px)' : '100%',
         }}
       >
         {/* Tab Navigation */}
@@ -1437,12 +1457,15 @@ const BlocklyComponent = (
 
               <div
                 ref={initializeWorkspace}
+                className="blocklyMount"
                 style={{
                   height: "100%",
                   width: "100%",
                   backgroundColor: "white",
-                  borderRadius: isPlayground ? "60px" : "0px", // Rounded corners for playground
+                  borderRadius: borderRadiusValue, // Rounded corners for playground and missions
                   overflow: "hidden", // Ensure content respects rounded corners
+                  border: "1px solid #CFE2FF",
+                  boxSizing: "border-box",
                 }}
               />
             </>

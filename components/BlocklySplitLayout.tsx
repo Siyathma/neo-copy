@@ -653,6 +653,7 @@ export default function BlocklySplitLayout({
           isUploading={false}
           isRunning={false}
           sidebarCollapsed={sidebarCollapsed}
+          leftOffsetPx={25}
         />
       )}
 
