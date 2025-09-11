@@ -74,12 +74,12 @@ export default function Header({
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-50 w-full bg-[#181E2A] px-4 md:px-8 pb-0"
+      className="fixed top-0 z-50 w-full bg-[#181E2A] px-4 md:px-8 pb-0"
       style={{
         height: "65px",
         pointerEvents: "auto",
-        marginLeft: sidebarCollapsed ? "80px" : "260px",
-        width: `calc(100% - ${sidebarCollapsed ? "80px" : "260px"})`,
+        left: sidebarCollapsed ? "80px" : "230px",
+        width: `calc(100% - ${sidebarCollapsed ? "80px" : "230px"})`,
       }}
     >
       <div className="flex items-center justify-between max-w-8xl mx-auto relative h-full transition-all duration-300 ease-in-out">

@@ -741,10 +741,10 @@ export default function SideNavbar({
     <aside
       className={`flex flex-col justify-between items-center h-screen ${
         sidebarCollapsed ? "w-[80px]" : "w-[260px]"
-      } bg-[#F8F9FC] rounded-r-3xl py-6 px-2 shadow-2xl`}
+      } bg-[#F8F9FC] rounded-r-3xl px-2 shadow-2xl`}
       style={{
         position: "relative",
-        zIndex: 60,
+        zIndex: 40,
       }}
     >
       {/* rounded-corner fillers */}
@@ -757,7 +757,7 @@ export default function SideNavbar({
         }}
       />
       <div
-        className="absolute bottom-0 right-0 w-6 h-6 bg-[#F8F9FC]"
+        className="absolute bottom-0 right-0 w-6 h-6 bg-white"
         style={{
           borderBottomRightRadius: "24px",
           borderTopLeftRadius: "24px",
@@ -767,7 +767,7 @@ export default function SideNavbar({
 
       {/* Logo */}
       <div
-        className={`mb-8 w-full flex justify-center ${
+        className={`mb-8 w-full flex justify-center pt-6 ${
           sidebarCollapsed ? "px-0" : "px-2"
         }`}
         style={{ zIndex: 2 }}

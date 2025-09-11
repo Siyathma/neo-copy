@@ -673,18 +673,22 @@ const BlocklyComponent = (
      /* Hide scrollbars in Blockly workspace */
      .blocklyMainWorkspace {
        overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      .blocklyMainWorkspace > svg {
        overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      .blocklyWorkspace {
        overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      .blocklyWorkspace > svg {
        overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      /* Hide scrollbars in flyout */
@@ -1273,29 +1277,32 @@ const BlocklyComponent = (
     );
   };
 
-  // Calculate dynamic margin based on sidebar state
-  const sidebarWidth = sidebarCollapsed
-    ? 80
-    : window.location.href.includes("missions")
-    ? 80
-    : 260;
+  // Calculate dynamic margin based on sidebar state - keep sidebar size consistent
+  const sidebarWidth = sidebarCollapsed ? 80 : 260; // Consistent sidebar size across all pages
+  
+  // Special logic for playground - no margin calculations, rely on parent container
+  const isPlayground = window.location.href.includes("playground");
   const instructionColumnWidth = window.location.href.includes("missions")
     ? -50
-    : window.location.href.includes("playground")
-    ? 30
-    : -50; // Mission page needs smaller gap (-50), playground keeps current gap (30)
+    : -50; // Mission page needs smaller gap (-50)
   const consistentGap = 1; // Reduced gap between instruction and Blockly
-  const containerMarginLeft =
-    sidebarWidth + instructionColumnWidth + consistentGap;
+  const containerMarginLeft = isPlayground 
+    ? 12  // Playground: small margin from sidebar
+    : sidebarWidth + instructionColumnWidth + consistentGap;
 
   return (
-    <div className="h-full bg-white flex flex-col">
+    <div className="h-full bg-white flex flex-col w-full">
       <div
-        className="relative gap-3px my-2 rounded-3xl border border-blue-200 bg-white flex h-full"
+        className={`relative gap-3px my-2 rounded-3xl border border-blue-200 bg-white flex ${isPlayground ? 'w-full' : 'h-full'}`}
         style={{
-          borderRadius: "48px",
-          marginLeft: `${containerMarginLeft}px`,
-          marginRight: "12px",
+          borderRadius: "60px", // Increased border radius for more rounded corners
+          marginLeft: `${containerMarginLeft}px`, // Use calculated margin for both playground and missions
+          marginRight: isPlayground ? "12px" : "12px", // Small right margin for both
+          marginTop: isPlayground ? "80px" : "0px", // Add white space between header and Blockly workspace
+          width: isPlayground ? 'auto' : 'auto', // Let it size naturally
+          maxWidth: isPlayground ? 'none' : 'none', // No max width constraint
+          height: isPlayground ? 'calc(100vh - 100px)' : '100%',
+          canvasHeight: isPlayground ? 'calc(100vh - 100px)' : '100%', // Reduced height for playground, accounting for header and white space
         }}
       >
         {/* Tab Navigation */}
@@ -1434,6 +1441,8 @@ const BlocklyComponent = (
                   height: "100%",
                   width: "100%",
                   backgroundColor: "white",
+                  borderRadius: isPlayground ? "60px" : "0px", // Rounded corners for playground
+                  overflow: "hidden", // Ensure content respects rounded corners
                 }}
               />
             </>
