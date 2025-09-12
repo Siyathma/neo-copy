@@ -19,6 +19,7 @@ import { checkIfMicroPythonNeeded } from "@/utils/firmwareInstaller";
 import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
 import { useUser } from "@/context/UserContext";
+import UploadToast from "@/components/UploadToast";
 
 
 // Simple type declarations
@@ -98,6 +99,11 @@ export default function Playground() {
 
   const [showFirmwareModal, setShowFirmwareModal] = useState(false);
   const [hasKeyboardBlocksPresent, setHasKeyboardBlocksPresent] = useState(false);
+  
+  // Upload toast state
+  const [showUploadToast, setShowUploadToast] = useState(false);
+  const [uploadToastMessage, setUploadToastMessage] = useState("");
+  const [uploadToastType, setUploadToastType] = useState<"uploading" | "success" | "error">("uploading");
   const [showConnectionTypePopup, setShowConnectionTypePopup] = useState(false);
   const [showWelcomePopup, setShowWelcomePopup] = useState(false);
   const [showUsbInstructions, setShowUsbInstructions] = useState(false);
@@ -538,22 +544,39 @@ export default function Playground() {
     const codeFromChild = blocklyRef.current?.getCurrentCode?.();
     const codeToUpload = codeFromChild ?? generatedCode;
     if (!codeToUpload) return;
+    
     setIsUploading(true);
+    
+    // Show uploading toast
+    setUploadToastMessage("Uploading code to device...");
+    setUploadToastType("uploading");
+    setShowUploadToast(true);
+    
     try {
       if (connectionType === "bluetooth") {
         if (!isConnected) await connectBluetooth();
         await bluetoothUpload(codeToUpload, writeCharacteristicRef.current);
-             } else {
-         await usbUpload(codeToUpload, portRef);
-         setIsConnected(true);
-       }
-     } catch (error) {
+        
+        // Show success toast for Bluetooth
+        setUploadToastMessage("Code uploaded successfully via Bluetooth!");
+        setUploadToastType("success");
+        setShowUploadToast(true);
+      } else {
+        await usbUpload(codeToUpload, portRef);
+        setIsConnected(true);
+        
+        // Show success toast for USB
+        setUploadToastMessage("Code uploaded successfully via USB!");
+        setUploadToastType("success");
+        setShowUploadToast(true);
+      }
+    } catch (error) {
       console.error("Upload failed:", error);
-      alert(
-        `Upload failed: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
+      
+      // Show error toast
+      setUploadToastMessage(`Upload failed: ${error instanceof Error ? error.message : String(error)}`);
+      setUploadToastType("error");
+      setShowUploadToast(true);
     } finally {
       setIsUploading(false);
     }
@@ -1608,6 +1631,14 @@ export default function Playground() {
           </div>
         </div>
       )}
+      
+      {/* Upload Toast Notification */}
+      <UploadToast
+        isVisible={showUploadToast}
+        message={uploadToastMessage}
+        type={uploadToastType}
+        onClose={() => setShowUploadToast(false)}
+      />
     </>
   );
 }

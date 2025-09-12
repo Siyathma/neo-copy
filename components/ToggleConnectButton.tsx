@@ -165,8 +165,8 @@ export default function ToggleConnectButton({
               className="w-full text-left px-3 py-2 text-sm text-[#222E3A] hover:bg-[#d5efff] transition-colors"
             >
               <div className="flex items-center gap-2">
-                <img src="/usb-port.png" alt="Serial" className="w-4 h-4" />
-                Serial
+                <img src="/usb-port.png" alt="USB" className="w-4 h-4" />
+                USB
               </div>
             </button>
             <button

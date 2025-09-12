@@ -87,7 +87,7 @@ export default function Header({
             ? 230
             : 230) + leftOffsetPx + "px",
         width: `calc(100% - ${(
-          sidebarCollapsed ? 80 : isPlayground ? 260 : 230
+          sidebarCollapsed ? 80 : isPlayground ? 230 : 240
         ) + leftOffsetPx}px)`,
       }}
     >
