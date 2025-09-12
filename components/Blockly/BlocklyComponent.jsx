@@ -801,7 +801,7 @@ const BlocklyComponent = (
         theme: Blockly.Themes.Zelos,
         trashcan: true,
         zoom: {
-          controls: false,
+          controls: true,
           wheel: true,
           startScale: 1,
         },

@@ -16,6 +16,9 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
   const [loading, setLoading] = useState(false);
   const chatEndRef = useRef(null);
   const [isExpanded, setIsExpanded] = useState(false); // Start collapsed (image only)
+  const [showFirstTimeTip, setShowFirstTimeTip] = useState(false);
+  // Show helper bubble by default while collapsed; hide after expansion
+  const [showHelperBubble, setShowHelperBubble] = useState(true);
   
 
 
@@ -24,6 +27,33 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // One-time tooltip for first-time users
+  useEffect(() => {
+    try {
+      const seen = localStorage.getItem('neo_ai_tip_seen');
+      if (!seen) {
+        setShowFirstTimeTip(true);
+        const t = setTimeout(() => setShowFirstTimeTip(false), 6000);
+        return () => clearTimeout(t);
+      }
+    } catch {}
+  }, []);
+
+  // Show bubble whenever collapsed; hide when expanded
+  useEffect(() => {
+    if (isExpanded) {
+      setShowHelperBubble(false);
+    } else {
+      setShowHelperBubble(true);
+    }
+  }, [isExpanded]);
+
+  // Always show bubble on load (clear any old dismissal flag)
+  useEffect(() => {
+    try { localStorage.removeItem('neo_ai_helper_dismissed'); } catch {}
+    setShowHelperBubble(true);
+  }, []);
+
 
 
 
@@ -31,6 +61,8 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
   // Toggle expand/collapse
   const toggleExpanded = () => {
     setIsExpanded(prev => !prev);
+    try { localStorage.setItem('neo_ai_tip_seen', '1'); } catch {}
+    setShowFirstTimeTip(false);
   };
 
   // Get chatbot container classes based on state
@@ -449,7 +481,13 @@ setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
     <div className={getChatbotClasses()}>
       {/* Image Only State - Click to expand */}
       {!isExpanded && (
-        <div className="chatbot-image-only" onClick={toggleExpanded}>
+        <div
+          className="chatbot-image-only"
+          onClick={toggleExpanded}
+          role="button"
+          aria-label="Open Neo AI Chatbot"
+          title="Open Neo AI Chatbot"
+        >
           <Image
             src={chatbotImg}
             alt="Neo AI Assistant"
@@ -458,6 +496,46 @@ setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
             className="chatbot-avatar-large"
           />
           <div className="avatar-status active"></div>
+          {showHelperBubble && (
+            <div className="chatbot-helper-bubble" onClick={(e) => e.stopPropagation()}>
+              <div className="helper-text">Need a hand? Looks like I can help you out!</div>
+              <button
+                className="helper-close"
+                aria-label="Dismiss assistant hint"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowHelperBubble(false);
+                }}
+              >
+                ×
+              </button>
+              <div className="helper-arrow" />
+            </div>
+          )}
+          {showHelperBubble && (
+            <div className="chatbot-helper-bubble" onClick={(e) => e.stopPropagation()}>
+              <div className="helper-text">Need a hand? Looks like I can help you out!</div>
+              <button
+                className="helper-close"
+                aria-label="Dismiss assistant hint"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowHelperBubble(false);
+                  try { localStorage.setItem('neo_ai_helper_dismissed', '1'); } catch {}
+                }}
+              >
+                
+              </button>
+              <div className="helper-arrow" />
+            </div>
+          )}
+         
+          {showFirstTimeTip && (
+            <div className="chatbot-tooltip" role="status">
+              <div className="tooltip-text">Chat with Neo (AI)</div>
+              <div className="tooltip-arrow" />
+            </div>
+          )}
         </div>
       )}
 
@@ -515,6 +593,8 @@ setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
               </button>
             </div>
           </div>
+
+          {/* No helper bubble while expanded */}
 
           {/* Messages area */}
           <div className="messages-container">
