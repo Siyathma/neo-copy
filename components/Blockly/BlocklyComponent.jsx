@@ -929,7 +929,7 @@ const BlocklyComponent = (
           isLoadingWorkspace.current = false;
         }
       }
-    } else if (activeTab == "Code") {
+    } else if (activeTab == "Code" || activeTab == "Dashboard") {
       // Dispose workspace when leaving Blocks so it can re-init on return
       if (
         workspaceRef.current &&
@@ -940,12 +940,16 @@ const BlocklyComponent = (
         } catch {}
         workspaceRef.current = null;
       }
-      generateCode();
-      // Initialize editable code when switching to Code tab
-      if (editableCode !== generatedCode) {
-        setEditableCode(generatedCode);
+      if (activeTab == "Code") {
+        generateCode();
       }
-      setCodeHasBeenEdited(false);
+      // Initialize editable code when switching to Code tab
+      if (activeTab == "Code") {
+        if (editableCode !== generatedCode) {
+          setEditableCode(generatedCode);
+        }
+        setCodeHasBeenEdited(false);
+      }
     }
   }, [activeTab]);
 

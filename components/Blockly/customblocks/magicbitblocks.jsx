@@ -57,7 +57,7 @@ pythonGenerator['magicbit_set_servo'] = block => {
   const pin = block.getFieldValue("PIN");
   const angle = block.getFieldValue("ANGLE");
   pythonGenerator.definitions_['import_machine_pwm'] = 'from machine import Pin, PWM';
-  return `PWM(Pin(${pin}), freq=50).duty(int(${angle} / 180 * 102 + 26))\n`;
+  return `PWM(Pin(${pin}), freq=50).duty(int(${angle}))`;
 };
 
 // 4. Read Analog Pin
