@@ -541,7 +541,7 @@ export default function StandardMissionLayout({
         {/* Step Image Container - Fixed Size */}
         {currentStepData.image ? (
           <div className="mb-6 flex items-center justify-center">
-            <div className="w-[800px] h-[400px] bg-gray-50 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
+            <div className="w-[800px] h-[400px] bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
               <img
                 src={currentStepData.image}
                 alt={`Step ${currentStep + 1}`}
@@ -564,7 +564,7 @@ export default function StandardMissionLayout({
           </div>
         ) : (
           <div className="mb-6 flex items-center justify-center">
-            <div className="w-[800px] h-[400px] bg-red-50 rounded-lg border-2 border-dashed border-red-200 flex items-center justify-center">
+            <div className="w-[800px] h-[400px] bg-red-50 rounded-3xl border-2 border-dashed border-red-200 flex items-center justify-center">
               <div className="text-center text-red-600">
                 <p className="text-lg font-semibold">No Image Found</p>
                 <p className="text-sm">Step {currentStep + 1}</p>
@@ -620,7 +620,7 @@ export default function StandardMissionLayout({
                   {currentStep > 0 && (
                     <button
                       onClick={handlePrevious}
-                      className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                      className="px-4 py-2 bg-gray-200 text-gray-700 rounded-3xl hover:bg-gray-300 transition-colors font-medium"
                     >
                       Previous
                     </button>
@@ -631,7 +631,7 @@ export default function StandardMissionLayout({
                     currentStep < mission.steps.length - 1 && (
                       <button
                         onClick={handleNext}
-                        className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-700 transition-colors font-medium"
+                        className="px-6 py-2 bg-black text-white rounded-3xl hover:bg-gray-700 transition-colors font-medium"
                       >
                         Next
                       </button>
@@ -641,7 +641,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && !fromNo && (
                     <button
                       onClick={handleFinish}
-                      className="px-6 py-2 bg-[#00AEEF] text-white rounded-lg hover:bg-[#0A6CFF] transition-colors font-medium"
+                      className="px-6 py-2 bg-[#00AEEF] text-white rounded-3xl hover:bg-[#0A6CFF] transition-colors font-medium"
                     >
                       Finish
                     </button>
@@ -651,7 +651,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && fromNo && (
                     <button
                       onClick={handleTryAgain}
-                      className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-medium"
+                      className="px-6 py-2 bg-orange-600 text-white rounded-3xl hover:bg-orange-700 transition-colors font-medium"
                     >
                       Try Again
                     </button>
@@ -682,17 +682,33 @@ export default function StandardMissionLayout({
         <div className="fixed inset-0 z-[60] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-50 z-[60]" />
           <div className="relative z-[70]">
-            <div className="bg-white rounded-lg p-6 max-w-md mx-4">
-              <h3 className="text-lg font-semibold mb-4">Great!</h3>
-              <p className="mb-4">
-                You&apos;re doing well! Let&apos;s continue to the final step.
-              </p>
-              <button
-                onClick={handleNiceContinue}
-                className="w-full px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-700 transition-colors"
-              >
-                Continue
-              </button>
+            <div className="bg-white rounded-2xl shadow-lg px-8 py-8 flex items-center min-w-[400px] max-w-[50vw]">
+              {/* Left Side - Happy Robot */}
+              <div className="mr-8">
+                <img
+                  src="/happy-robot-correct-3.png"
+                  alt="Happy Robot"
+                  className="w-64 h-64 object-contain"
+                />
+              </div>
+
+              {/* Right Side - Message and Button */}
+              <div className="flex flex-col flex-1">
+                <div className="mb-6 text-2xl font-bold text-[#222E3A]">
+                  Great!
+                </div>
+                <div className="mb-6 text-lg text-[#222E3A] font-regular">
+                  You&apos;re doing well! Let&apos;s continue to the final step.
+                </div>
+                <div className="flex justify-start">
+                  <button
+                    onClick={handleNiceContinue}
+                    className="px-12 py-3 rounded-3xl bg-black text-white font-bold text-base focus:outline-none focus:ring-2 focus:ring-black transition hover:bg-gray-800"
+                  >
+                    Continue
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -703,18 +719,34 @@ export default function StandardMissionLayout({
         <div className="fixed inset-0 z-[60] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-50 z-[60]" />
           <div className="relative z-[70]">
-            <div className="bg-white rounded-lg p-6 max-w-md mx-4">
-              <h3 className="text-lg font-semibold mb-4">Don&apos;t Worry!</h3>
-              <p className="mb-4">
-                It&apos;s okay to make mistakes. Let&apos;s try the final step
-                together.
-              </p>
-              <button
-                onClick={handleDontWorryContinue}
-                className="w-full px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-700 transition-colors"
-              >
-                Continue
-              </button>
+            <div className="bg-white rounded-2xl shadow-lg px-8 py-8 flex items-center min-w-[400px] max-w-[50vw]">
+              {/* Left Side - Sad Robot */}
+              <div className="mr-8">
+                <img
+                  src="/sad-robot-wrong-answer-2.png"
+                  alt="Sad Robot"
+                  className="w-64 h-64 object-contain"
+                />
+              </div>
+
+              {/* Right Side - Message and Button */}
+              <div className="flex flex-col flex-1">
+                <div className="mb-6 text-2xl font-bold text-[#222E3A]">
+                  Don&apos;t Worry!
+                </div>
+                <div className="mb-6 text-lg text-[#222E3A] font-regular">
+                  It&apos;s okay to make mistakes. Let&apos;s try the final step
+                  together.
+                </div>
+                <div className="flex justify-start">
+                  <button
+                    onClick={handleDontWorryContinue}
+                    className="px-12 py-3 rounded-3xl bg-black text-white font-bold text-base focus:outline-none focus:ring-2 focus:ring-black transition hover:bg-gray-800"
+                  >
+                    Continue
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

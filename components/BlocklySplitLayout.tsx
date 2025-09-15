@@ -73,7 +73,7 @@ export default function BlocklySplitLayout({
   const [showHelpAccepted, setShowHelpAccepted] = useState(false);
   const [generatedCode, setGeneratedCode] = useState("");
   const [answeredMCQs, setAnsweredMCQs] = useState<Set<number>>(new Set());
-  const [isPracticeCompletion, setIsPracticeCompletion] = useState(false);
+  const [isFirstCompletion, setIsFirstCompletion] = useState(true);
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null);
   const { userData, updateUserData } = useUser();
 
@@ -170,12 +170,12 @@ export default function BlocklySplitLayout({
             missionId: mission.id,
             missionNumber,
             alreadyCompleted,
-            isPracticeCompletion: alreadyCompleted,
+            isFirstCompletion: !alreadyCompleted,
           });
-          setIsPracticeCompletion(alreadyCompleted);
+          setIsFirstCompletion(!alreadyCompleted);
         } catch (error) {
           console.error("🎯 Error checking mission completion:", error);
-          setIsPracticeCompletion(false);
+          setIsFirstCompletion(true);
         }
       }
     };
@@ -533,7 +533,7 @@ export default function BlocklySplitLayout({
       userId: userData?._id,
       hasUserData: !!userData,
     });
-    console.log("🎯 Is practice completion:", isPracticeCompletion);
+    console.log("🎯 Is first completion:", isFirstCompletion);
 
     if (!userData?._id) {
       console.log("❌ No user data available for mission completion");
@@ -541,7 +541,7 @@ export default function BlocklySplitLayout({
     }
 
     // Only update XP and mission progress for first completions, not practice
-    if (!isPracticeCompletion) {
+    if (isFirstCompletion) {
       try {
         const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
         const totalPoints = mission.steps.reduce(
@@ -579,8 +579,8 @@ export default function BlocklySplitLayout({
               : userData.hasCompletedMission2,
           });
 
-          // Update isPracticeCompletion to true for future attempts
-          setIsPracticeCompletion(true);
+          // Update isFirstCompletion to false for future attempts
+          setIsFirstCompletion(false);
 
           // Trigger a custom event to refresh user data in parent components
           window.dispatchEvent(
@@ -1032,14 +1032,14 @@ export default function BlocklySplitLayout({
               }
             }}
             headline={
-              isPracticeCompletion ? "Great Practice!" : "Congratulations!"
+              isFirstCompletion ? "Congratulations!" : "Great Practice!"
             }
             subtitle={
-              isPracticeCompletion
-                ? `You completed mission ${mission.id} again for practice.`
-                : `You completed mission ${mission.id} successfully.`
+              isFirstCompletion
+                ? `You completed mission ${mission.id} successfully.`
+                : `You completed mission ${mission.id} again for practice.`
             }
-            points={isPracticeCompletion ? 0 : mission.totalPoints}
+            points={isFirstCompletion ? mission.totalPoints : 0}
             timeSpent={calculateTimeSpent()}
             robotImageSrc="/confettiBot.png"
             backText="Back"
@@ -1051,7 +1051,7 @@ export default function BlocklySplitLayout({
                 ? `Mission ${nextMissionNumber}`
                 : "Missions";
             })()}
-            isPracticeCompletion={isPracticeCompletion}
+            isPracticeCompletion={!isFirstCompletion}
             hideNextMissionButton={(() => {
               const currentMissionNumber =
                 parseInt(mission.id.replace(/\D/g, "")) || 0;

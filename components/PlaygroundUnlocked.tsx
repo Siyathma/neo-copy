@@ -106,7 +106,7 @@ export default function PlaygroundUnlocked({
               onClick={handleNext}
               className="px-6 sm:px-8 py-2.5 sm:py-3 rounded-full bg-white text-black font-bold text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-white transition-all duration-200 hover:bg-gray-100 hover:scale-105 hover:shadow-lg"
             >
-              Next
+              Go to playground
             </motion.button>
 
             {onClose && (
