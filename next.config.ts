@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'export', // fully static export
+  output: 'undefined', 
   images: {
     unoptimized: true, // disables Next.js image optimization
   },
