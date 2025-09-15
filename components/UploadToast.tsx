@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface UploadToastProps {
@@ -10,31 +10,22 @@ interface UploadToastProps {
 }
 
 export default function UploadToast({ isVisible, message, type, onClose }: UploadToastProps) {
-  const [autoCloseTimer, setAutoCloseTimer] = useState<NodeJS.Timeout | null>(null);
+  const autoCloseTimer = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    if (isVisible) {
-      // Auto close after 3 seconds for success/error messages
-      if (type === "success" || type === "error") {
-        const timer = setTimeout(() => {
-          onClose();
-        }, 3000);
-        setAutoCloseTimer(timer);
-      }
-    } else {
-      // Clear timer when toast is hidden
-      if (autoCloseTimer) {
-        clearTimeout(autoCloseTimer);
-        setAutoCloseTimer(null);
-      }
+    if (isVisible && (type === "success" || type === "error")) {
+      autoCloseTimer.current = setTimeout(() => {
+        onClose();
+      }, 3000);
     }
 
     return () => {
-      if (autoCloseTimer) {
-        clearTimeout(autoCloseTimer);
+      if (autoCloseTimer.current) {
+        clearTimeout(autoCloseTimer.current);
+        autoCloseTimer.current = null;
       }
     };
-  }, [isVisible, type, onClose, autoCloseTimer]);
+  }, [isVisible, type, onClose]);
 
   const getToastStyles = () => {
     switch (type) {
@@ -81,12 +72,9 @@ export default function UploadToast({ isVisible, message, type, onClose }: Uploa
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -20, scale: 0.9 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="fixed top-[120px] left-1/2 transform -translate-x-1/2 z-[100] flex items-center gap-3 px-6 py-4 rounded-lg shadow-lg text-white min-w-[320px] max-w-[500px]"
-          style={{ backgroundColor: styles.bg.replace('bg-', '').replace('-500', '') === 'blue' ? '#3B82F6' : styles.bg.replace('bg-', '').replace('-500', '') === 'green' ? '#10B981' : '#EF4444' }}
+          className={`${styles.bg} fixed top-[120px] left-1/2 transform -translate-x-1/2 z-[100] flex items-center gap-3 px-6 py-4 rounded-lg shadow-lg text-white min-w-[320px] max-w-[500px]`}
         >
-          <div className="flex-shrink-0">
-            {styles.icon}
-          </div>
+          <div className="flex-shrink-0">{styles.icon}</div>
           <div className="flex-1">
             <p className="text-sm font-medium">{message}</p>
           </div>

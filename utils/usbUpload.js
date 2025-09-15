@@ -9,10 +9,12 @@ const usbUpload = async (code, portRef) => {
     console.error("Web Serial API is not supported in this browser.");
     return;
   }
+
   let port = portRef.current;
   let writer = null;
 
   try {
+    // Request port if not already open
     if (!port || !port.readable || !port.writable) {
       port = await navigator.serial.requestPort();
       await port.open({ baudRate: 115200 });
@@ -20,59 +22,66 @@ const usbUpload = async (code, portRef) => {
     }
 
     if (port.writable.locked) {
-      console.log("port busy");
+      console.log("Port busy");
       return;
     }
-
-    
 
     const encoder = new TextEncoderStream();
     const outputDone = encoder.readable.pipeTo(port.writable);
     writer = encoder.writable.getWriter();
 
-    await writer.write('\x03'); // Ctrl+C to interrupt
-    await new Promise((r) => setTimeout(r, 20));
-    await writer.write('\x01'); // Ctrl+A - enter raw REPL
-    await new Promise((r) => setTimeout(r, 20));
-    await writer.write('\x02'); // Ctrl+B - return to normal REPL
-    await new Promise((r) => setTimeout(r, 100));
+    // Enter raw REPL mode
+    await writer.write('\x03'); // Ctrl+C interrupt
+    await new Promise(r => setTimeout(r, 20));
+    await writer.write('\x01'); // Ctrl+A raw REPL
+    await new Promise(r => setTimeout(r, 20));
+    await writer.write('\x02'); // Ctrl+B normal REPL
+    await new Promise(r => setTimeout(r, 100));
 
-    await writer.write("f = open('main.py', 'w')\r\n");
-    
-    await writer.write(`f.write(${JSON.stringify("from machine import Pin\n")})\r\n`);
-    await writer.write(`f.write(${JSON.stringify("for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:\n")})\r\n`);
-    await writer.write(`f.write(${JSON.stringify("    Pin(i, Pin.OUT).value(0)\n")})\r\n`);
+    // Clear file and start writing
+    await writer.write("f = open('serialExec.py', 'w')\r\n");
 
-    // await writer.write(`f.write(for i in range(10):\r\n`);
-    // const line = `Pin(i, Pin.OUT).value(0)`
-    // const sanitized = JSON.stringify('\t'+line + "\n");
-    // await new Promise((r) => setTimeout(r, 20));
-
-    await writer.write("f.write('async def mainLoop():\\n')\r\n");
-
-
-    for (const line of currentCode.split("\n")) {
-      const sanitized = JSON.stringify("\t"+line + "\n");
+    // Write setup code
+    const setupLines = [
+      "from machine import Pin",
+      "for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:",
+      "    Pin(i, Pin.OUT).value(0)"
+    ];
+    for (const line of setupLines) {
+      const sanitized = JSON.stringify(line + "\n");
       await writer.write(`f.write(${sanitized})\r\n`);
-      await new Promise((r) => setTimeout(r, 20));
+      await new Promise(r => setTimeout(r, 20));
     }
 
-    await writer.write("f.close()\r\n");
-    await writer.write("f = open('reset.txt', 'w')\r\n");
-    await new Promise((r) => setTimeout(r, 20));
-    await writer.write("f.write('1')\r\n");
-    await new Promise((r) => setTimeout(r, 20));
-    await writer.write("f.close()\r\n");
-    await new Promise((r) => setTimeout(r, 500));
+    // Write user code directly
+    for (const line of currentCode.split("\n")) {
+      const sanitized = JSON.stringify(line + "\n");
+      await writer.write(`f.write(${sanitized})\r\n`);
+      await new Promise(r => setTimeout(r, 20));
+    }
 
-    await writer.write('\x04');
-    await writer.write('\x04');
+    // Close the file
+    await writer.write("f.close()\r\n");
+    await new Promise(r => setTimeout(r, 50));
 
+    // Execute dynamically using __import__ and sys.modules clearing
+    const execLines = [
+      "import sys",
+      "if 'serialExec' in sys.modules: del sys.modules['serialExec']",
+      "serialExec = __import__('serialExec')"
+    ];
+    for (const line of execLines) {
+      const sanitized = JSON.stringify(line + "\n");
+      await writer.write(`exec(${sanitized})\r\n`);
+      await new Promise(r => setTimeout(r, 20));
+    }
+
+    // Exit raw REPL safely
+    await writer.write('\x04');
 
     await writer.close();
     await outputDone;
 
-    alert("Upload complete!");
   } catch (error) {
     console.error("Error uploading code:", error);
   }
