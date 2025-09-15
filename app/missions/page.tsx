@@ -386,12 +386,12 @@ export default function MissionsPage() {
         </div>
       </main>
       
-      {/* AI Chatbot */}
+      {/* AI Chatbot - Hidden on missions list page */}
       <AIChatbot 
         workspaceRef={null} 
         onClose={() => {}} 
         username={userData?.name || "there"}
-        visible={true}
+        visible={false}
       />
     </div>
   );
