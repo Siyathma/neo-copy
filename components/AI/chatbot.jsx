@@ -5,7 +5,7 @@ import chatbotImg from '@/assets/chatbot.png';
 import ChatBubbleSVG from "@/assets/chat-bubble.svg";
 import Image from 'next/image';
 
-export default function AIChatbot({ position = "right", workspaceRef, onClose, username = "there" }) {
+export default function AIChatbot({ position = "right", workspaceRef, onClose, username = "there", visible = true }) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([
     {
@@ -484,6 +484,11 @@ setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
   }
   setLoading(false);
 };
+
+  // Don't render if not visible
+  if (!visible) {
+    return null;
+  }
 
   return (
     <div className={getChatbotClasses()}>

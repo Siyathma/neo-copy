@@ -13,6 +13,8 @@ import {
 } from "@/utils/queries";
 import { useUser } from "@/context/UserContext";
 import { getUserProgress } from "@/utils/queries";
+import AIChatbot from "@/components/AI/chatbot";
+import "@/components/AI/chatbot.css";
 
 // ✅ Load missions & normalize JSON (title/description/time/steps/images)
 import {
@@ -383,6 +385,14 @@ export default function MissionsPage() {
           />
         </div>
       </main>
+      
+      {/* AI Chatbot */}
+      <AIChatbot 
+        workspaceRef={null} 
+        onClose={() => {}} 
+        username={userData?.name || "there"}
+        visible={true}
+      />
     </div>
   );
 }
