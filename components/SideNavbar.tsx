@@ -862,7 +862,9 @@ export default function SideNavbar({
             {/* Help Button */}
             <div
               ref={helpMenuRef}
-              className={`flex flex-row items-center gap-3 py-3 rounded-2xl transition-colors cursor-pointer hover:bg-[#F0F4F8]`}
+              className={`flex flex-row items-center gap-3 py-3 rounded-2xl transition-colors cursor-pointer hover:bg-[#F0F4F8] ${
+                sidebarCollapsed ? "justify-center" : ""
+              }`}
               onClick={() => setHelpMenuOpen(!helpMenuOpen)}
             >
               {/* Help Icon */}
@@ -1024,7 +1026,7 @@ export default function SideNavbar({
             <div
               className={`absolute ${
                 sidebarCollapsed
-                  ? "left-1/2 -translate-x-1/2 bottom-14"
+                  ? "left-full ml-2 bottom-14"
                   : "right-2 bottom-12"
               } w-48 bg-white rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.12)] border border-gray-100 overflow-hidden z-[200]`}
               role="menu"
@@ -1033,7 +1035,7 @@ export default function SideNavbar({
               <div
                 className={`absolute ${
                   sidebarCollapsed
-                    ? "left-1/2 -translate-x-1/2 -bottom-2"
+                    ? "left-4 -bottom-2"
                     : "right-4 -bottom-2"
                 } w-3 h-3 bg-white rotate-45 border-r border-b border-gray-100`}
               />
@@ -1107,7 +1109,7 @@ export default function SideNavbar({
 
       {/* Collapse/Expand Handle */}
       <button
-        className={`absolute top-1/2 right-0 -translate-y-1/2 w-3 h-12 flex items-center justify-center group transition-transform ${
+        className={`absolute top-1/2 right-[0] -translate-y-1/2 w-8 h-8 flex items-center justify-center group transition-transform ${
           sidebarCollapsed ? "scale-x-[-1]" : ""
         }`}
         onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
@@ -1118,9 +1120,26 @@ export default function SideNavbar({
           background: "transparent",
           cursor: "pointer",
           zIndex: 3,
+          
         }}
       >
-        <div className="w-2 h-8 bg-[#E0E6ED] rounded-full shadow-inner group-hover:bg-[#00AEEF] transition-colors" />
+        <div className="w-6 h-6 bg-white border border-gray-200 rounded-full shadow-sm group-hover:bg-[#00AEEF] group-hover:border-[#00AEEF] transition-all duration-200 flex items-center justify-center">
+          <svg
+            width="8"
+            height="8"
+            viewBox="0 0 8 8"
+            fill="none"
+            className="text-gray-500 group-hover:text-white"
+          >
+            <path
+              d="M2 1L6 4L2 7"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
       </button>
 
       {/* Contact Us Modal */}

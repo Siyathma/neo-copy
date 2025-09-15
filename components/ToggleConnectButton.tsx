@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-
+import Image from "next/image";
 interface ToggleConnectButtonProps {
   isConnected: boolean;
   onToggle: (connected: boolean) => void;
@@ -96,7 +96,7 @@ export default function ToggleConnectButton({
         title={pillText}
       >
         {connectionStatus === "connected" ? (
-          <img src={iconSrc} alt={pillText} className="w-5 h-5" />
+             <img src={iconSrc} alt={pillText} className="w-5 h-5" />
         ) : connectionStatus === "disconnected" ? (
           connectionType === "bluetooth" ? (
             <svg

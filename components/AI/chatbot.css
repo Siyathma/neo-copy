@@ -10,7 +10,7 @@
   border: 1px solid rgba(0, 0, 0, 0.06);
   /* Revert to previous fixed viewport position */
   position: fixed;
-  bottom: 50px; /*chatbot position*/
+  bottom: 100px; /*chatbot position*/
   right: 150px;
   z-index: 1000;
   cursor: default;
@@ -227,10 +227,6 @@
   box-shadow: 0 0 8px rgba(0, 255, 136, 0.6);
   animation: pulse 2s infinite;
 }
-
-
-
-
 
 /* Main Chatbot Container */
 .chatbot-main {

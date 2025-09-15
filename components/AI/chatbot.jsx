@@ -179,8 +179,16 @@ const addBlockToWorkspace = (type, fields = {}, offset = [20, 20]) => {
       block.setFieldValue(value, key);
     });
     block.initSvg();
-    block.moveBy(...offset);
     block.render();
+    
+    // Calculate center position of the workspace viewport
+    const metrics = workspace.getMetricsManager().getViewMetrics(true);
+    const centerX = metrics.left + (metrics.width / 2);
+    const centerY = metrics.top + (metrics.height / 2);
+    
+    // Move block to center of canvas
+    block.moveTo(new Blockly.utils.Coordinate(centerX, centerY));
+    
     workspace.render();
     return true;
   } catch (err) {
