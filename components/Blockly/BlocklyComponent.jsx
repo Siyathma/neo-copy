@@ -517,6 +517,33 @@ const BlocklyComponent = (
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeTab, expandMenu, selectedCategory, togglePin]);
 
+  // Force trashcan position when sidebar state changes
+  useEffect(() => {
+    if (activeTab !== "Blocks") return;
+
+    const forceTrashcanPosition = () => {
+      const trashcan = document.querySelector(".blocklyTrashcan");
+      if (trashcan) {
+        trashcan.style.position = "fixed";
+        trashcan.style.right = "40px";
+        trashcan.style.bottom = "40px";
+        trashcan.style.zIndex = "10000";
+        trashcan.style.pointerEvents = "auto";
+        trashcan.style.transform = "none";
+        trashcan.style.left = "auto";
+        trashcan.style.top = "auto";
+      }
+    };
+
+    // Apply positioning immediately
+    forceTrashcanPosition();
+
+    // Re-apply positioning after a short delay to ensure it sticks
+    const timeoutId = setTimeout(forceTrashcanPosition, 100);
+
+    return () => clearTimeout(timeoutId);
+  }, [activeTab, sidebarCollapsed]);
+
   // Apply dynamic styles for Blocks tab
   useEffect(() => {
     if (activeTab !== "Blocks") return;
@@ -670,9 +697,9 @@ const BlocklyComponent = (
        }
      }
 
-     /* Hide scrollbars in Blockly workspace */
+     /* Hide scrollbars in Blockly workspace but allow trashcan to be visible */
      .blocklyMainWorkspace {
-       overflow: hidden !important;
+       overflow: visible !important;
      }
      
      .blocklyMainWorkspace > svg {
@@ -756,9 +783,34 @@ const BlocklyComponent = (
       font-weight: 600;
     }
     
- 
+    /* Fixed positioning for trashcan - keeps it in place regardless of sidebar state */
+    .blocklyTrashcan {
+      position: fixed !important;
+      right: 40px !important;
+      bottom: 40px !important;
+      z-index: 10000 !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      left: auto !important;
+      top: auto !important;
+    }
     
-
+    /* Ensure trashcan icon stays visible */
+    .blocklyTrashcan .blocklyIcon {
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+    
+    /* Make sure the trashcan SVG is visible */
+    .blocklyTrashcan svg {
+      display: block !important;
+      opacity: 1 !important;
+    }
+    
+    /* Override any Blockly positioning */
+    .blocklyTrashcan * {
+      position: static !important;
+    }
 
     `;
 
@@ -859,6 +911,22 @@ const BlocklyComponent = (
       });
 
       workspaceRef.current = workspace;
+
+      // Force trashcan position after workspace is ready
+      setTimeout(() => {
+        const trashcan = document.querySelector(".blocklyTrashcan");
+        if (trashcan) {
+          trashcan.style.position = "fixed";
+          trashcan.style.right = "40px";
+          trashcan.style.bottom = "40px";
+          trashcan.style.zIndex = "10000";
+          trashcan.style.pointerEvents = "auto";
+          trashcan.style.transform = "none";
+          trashcan.style.left = "auto";
+          trashcan.style.top = "auto";
+          console.log("Trashcan position forced:", trashcan.style.cssText);
+        }
+      }, 200);
 
       // Set up flyout behavior override after workspace is ready
       setTimeout(() => {
@@ -1274,19 +1342,35 @@ const BlocklyComponent = (
   };
 
   // Calculate dynamic margin based on sidebar state
-  const sidebarWidth = sidebarCollapsed
-    ? 80
-    : window.location.href.includes("missions")
-    ? 80
-    : 260;
-  const instructionColumnWidth = window.location.href.includes("missions")
-    ? -50
-    : window.location.href.includes("playground")
-    ? 30
-    : -50; // Mission page needs smaller gap (-50), playground keeps current gap (30)
-  const consistentGap = 1; // Reduced gap between instruction and Blockly
-  const containerMarginLeft =
-    sidebarWidth + instructionColumnWidth + consistentGap;
+  // For playground: Use simple, independent margin calculation
+  // For missions: Use complex calculation with sidebar and instruction panel widths
+  const isPlayground = window.location.href.includes("playground");
+
+  let containerMarginLeft;
+  let workspaceWidth;
+
+  if (isPlayground) {
+    // Playground: Simple margin that doesn't depend on sidebar/instruction calculations
+    containerMarginLeft = 20; // Fixed margin for playground independence
+
+    // Calculate responsive workspace width based on sidebar state
+    const sidebarExpandedWidth = 260;
+    const sidebarCollapsedWidth = 80;
+    const extraSpaceWhenCollapsed =
+      sidebarExpandedWidth - sidebarCollapsedWidth; // 180px
+
+    // When sidebar is collapsed, add the extra space to workspace width
+    workspaceWidth = sidebarCollapsed
+      ? `calc(100% + ${extraSpaceWhenCollapsed}px)`
+      : "100%";
+  } else {
+    // Missions: Complex calculation with sidebar and instruction panel widths
+    const sidebarWidth = sidebarCollapsed ? 80 : 80; // Missions always use collapsed sidebar width
+    const instructionColumnWidth = -50; // Mission page needs smaller gap
+    const consistentGap = 1; // Reduced gap between instruction and Blockly
+    containerMarginLeft = sidebarWidth + instructionColumnWidth + consistentGap;
+    workspaceWidth = "100%"; // Missions don't need responsive width
+  }
 
   return (
     <div className="h-full bg-white flex flex-col">
@@ -1296,6 +1380,7 @@ const BlocklyComponent = (
           borderRadius: "48px",
           marginLeft: `${containerMarginLeft}px`,
           marginRight: "12px",
+          overflow: "visible",
         }}
       >
         {/* Tab Navigation */}
@@ -1432,7 +1517,7 @@ const BlocklyComponent = (
                 ref={initializeWorkspace}
                 style={{
                   height: "100%",
-                  width: "100%",
+                  width: workspaceWidth,
                   backgroundColor: "white",
                 }}
               />

@@ -74,6 +74,8 @@ export default function BlocklySplitLayout({
   const [generatedCode, setGeneratedCode] = useState("");
   const [answeredMCQs, setAnsweredMCQs] = useState<Set<number>>(new Set());
   const [isFirstCompletion, setIsFirstCompletion] = useState(true);
+  const [isFirstCompletionForCard, setIsFirstCompletionForCard] =
+    useState(true);
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null);
   const { userData, updateUserData } = useUser();
 
@@ -173,9 +175,11 @@ export default function BlocklySplitLayout({
             isFirstCompletion: !alreadyCompleted,
           });
           setIsFirstCompletion(!alreadyCompleted);
+          setIsFirstCompletionForCard(!alreadyCompleted);
         } catch (error) {
           console.error("🎯 Error checking mission completion:", error);
           setIsFirstCompletion(true);
+          setIsFirstCompletionForCard(true);
         }
       }
     };
@@ -1032,14 +1036,14 @@ export default function BlocklySplitLayout({
               }
             }}
             headline={
-              isFirstCompletion ? "Congratulations!" : "Great Practice!"
+              isFirstCompletionForCard ? "Congratulations!" : "Great Practice!"
             }
             subtitle={
-              isFirstCompletion
+              isFirstCompletionForCard
                 ? `You completed mission ${mission.id} successfully.`
                 : `You completed mission ${mission.id} again for practice.`
             }
-            points={isFirstCompletion ? mission.totalPoints : 0}
+            points={isFirstCompletionForCard ? mission.totalPoints : 0}
             timeSpent={calculateTimeSpent()}
             robotImageSrc="/confettiBot.png"
             backText="Back"
@@ -1051,7 +1055,7 @@ export default function BlocklySplitLayout({
                 ? `Mission ${nextMissionNumber}`
                 : "Missions";
             })()}
-            isPracticeCompletion={!isFirstCompletion}
+            isPracticeCompletion={!isFirstCompletionForCard}
             hideNextMissionButton={(() => {
               const currentMissionNumber =
                 parseInt(mission.id.replace(/\D/g, "")) || 0;
