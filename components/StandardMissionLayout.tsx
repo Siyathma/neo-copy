@@ -516,7 +516,14 @@ export default function StandardMissionLayout({
 
   // Always render MissionStep in the background
   return (
-    <div className="relative h-full">
+    <div
+      className="relative overflow-hidden"
+      style={{
+        height: "100vh",
+        marginLeft: sidebarCollapsed ? "80px" : "260px",
+        width: `calc(100vw - ${sidebarCollapsed ? "80px" : "260px"})`,
+      }}
+    >
       {/* Always show header when not in intro or countdown */}
       {!showIntro && !showCountdown && (
         <StatusHeaderBar
@@ -536,12 +543,12 @@ export default function StandardMissionLayout({
         />
       )}
 
-      {/* Main Content Area - Step Image Only */}
-      <div className="pb-[220px] px-6 pt-6 mt-[65px] overflow-hidden">
-        {/* Step Image Container - Fixed Size */}
-        {currentStepData.image ? (
-          <div className="mb-6 flex items-center justify-center">
-            <div className="w-[800px] h-[400px] bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
+      {/* Main Content Area - Responsive Image Container */}
+      <div className="h-full flex flex-col px-6 pt-6 mt-[65px] pb-[200px]">
+        {/* Step Image Container - Responsive */}
+        <div className="flex-1 flex items-center justify-center mb-4">
+          {currentStepData.image ? (
+            <div className="w-full max-w-4xl h-full max-h-[50vh] bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
               <img
                 src={currentStepData.image}
                 alt={`Step ${currentStep + 1}`}
@@ -561,10 +568,8 @@ export default function StandardMissionLayout({
                 }
               />
             </div>
-          </div>
-        ) : (
-          <div className="mb-6 flex items-center justify-center">
-            <div className="w-[800px] h-[400px] bg-red-50 rounded-3xl border-2 border-dashed border-red-200 flex items-center justify-center">
+          ) : (
+            <div className="w-full max-w-4xl h-full max-h-[50vh] bg-red-50 rounded-3xl border-2 border-dashed border-red-200 flex items-center justify-center">
               <div className="text-center text-red-600">
                 <p className="text-lg font-semibold">No Image Found</p>
                 <p className="text-sm">Step {currentStep + 1}</p>
@@ -573,35 +578,42 @@ export default function StandardMissionLayout({
                 </p>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* NEW: Enhanced Instruction Panel at Bottom */}
-      <div className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#E0E6ED] py-4 px-6 z-50 min-h-[200px] max-h-[40vh] overflow-hidden shadow-lg">
+      <div
+        className="absolute bg-white border-t border-[#E0E6ED] py-4 px-6 z-40 h-[200px] overflow-y-auto shadow-lg"
+        style={{
+          bottom: "0px",
+          left: "0px",
+          right: "0px",
+        }}
+      >
         <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
             {/* Step Progress */}
-            <div className="text-sm text-gray-500">
+            <div className="text-xs text-gray-500">
               Step {currentStep + 1} of {mission.steps.length}
             </div>
 
             {/* Step Title */}
             {currentStepData.title && (
-              <h3 className="text-lg font-semibold text-[#222E3A]">
+              <h3 className="text-base font-semibold text-[#222E3A]">
                 {currentStepData.title}
               </h3>
             )}
 
             {/* Step Instructions */}
             {currentStepData.text && (
-              <p className="text-base text-[#333] leading-relaxed">
+              <p className="text-sm text-[#333] leading-tight">
                 {currentStepData.text}
               </p>
             )}
 
             {/* Navigation Buttons and Note Section - Side by Side */}
-            <div className="flex flex-col lg:flex-row gap-4 mt-4 pt-3">
+            <div className="flex flex-col lg:flex-row gap-3 mt-2 pt-2">
               {/* Step Note - Left Side */}
               {currentStepData.note &&
                 currentStepData.note.trim().length > 0 && (
@@ -620,7 +632,7 @@ export default function StandardMissionLayout({
                   {currentStep > 0 && (
                     <button
                       onClick={handlePrevious}
-                      className="px-4 py-2 bg-gray-200 text-gray-700 rounded-3xl hover:bg-gray-300 transition-colors font-medium"
+                      className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 transition-colors font-medium text-sm"
                     >
                       Previous
                     </button>
@@ -631,7 +643,7 @@ export default function StandardMissionLayout({
                     currentStep < mission.steps.length - 1 && (
                       <button
                         onClick={handleNext}
-                        className="px-6 py-2 bg-black text-white rounded-3xl hover:bg-gray-700 transition-colors font-medium"
+                        className="px-4 py-1.5 bg-black text-white rounded-2xl hover:bg-gray-700 transition-colors font-medium text-sm"
                       >
                         Next
                       </button>
@@ -641,7 +653,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && !fromNo && (
                     <button
                       onClick={handleFinish}
-                      className="px-6 py-2 bg-[#00AEEF] text-white rounded-3xl hover:bg-[#0A6CFF] transition-colors font-medium"
+                      className="px-4 py-1.5 bg-[#00AEEF] text-white rounded-2xl hover:bg-[#0A6CFF] transition-colors font-medium text-sm"
                     >
                       Finish
                     </button>
@@ -651,7 +663,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && fromNo && (
                     <button
                       onClick={handleTryAgain}
-                      className="px-6 py-2 bg-orange-600 text-white rounded-3xl hover:bg-orange-700 transition-colors font-medium"
+                      className="px-4 py-1.5 bg-orange-600 text-white rounded-2xl hover:bg-orange-700 transition-colors font-medium text-sm"
                     >
                       Try Again
                     </button>

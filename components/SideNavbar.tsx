@@ -739,11 +739,10 @@ export default function SideNavbar({
 
   return (
     <aside
-      className={`flex flex-col justify-between items-center h-screen ${
+      className={`fixed left-0 top-0 flex flex-col justify-between items-center h-screen ${
         sidebarCollapsed ? "w-[80px]" : "w-[260px]"
       } bg-[#F8F9FC] rounded-r-3xl px-2 shadow-2xl z-50`}
       style={{
-        position: "relative",
         zIndex: 50,
       }}
     >
