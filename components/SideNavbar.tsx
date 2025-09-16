@@ -741,10 +741,10 @@ export default function SideNavbar({
     <aside
       className={`flex flex-col justify-between items-center h-screen ${
         sidebarCollapsed ? "w-[80px]" : "w-[260px]"
-      } bg-[#F8F9FC] rounded-r-3xl px-2 shadow-2xl`}
+      } bg-[#F8F9FC] rounded-r-3xl px-2 shadow-2xl z-50`}
       style={{
         position: "relative",
-        zIndex: 40,
+        zIndex: 50,
       }}
     >
       {/* rounded-corner fillers */}
@@ -1034,9 +1034,7 @@ export default function SideNavbar({
               {/* tiny arrow */}
               <div
                 className={`absolute ${
-                  sidebarCollapsed
-                    ? "left-4 -bottom-2"
-                    : "right-4 -bottom-2"
+                  sidebarCollapsed ? "left-4 -bottom-2" : "right-4 -bottom-2"
                 } w-3 h-3 bg-white rotate-45 border-r border-b border-gray-100`}
               />
               <button
@@ -1120,7 +1118,6 @@ export default function SideNavbar({
           background: "transparent",
           cursor: "pointer",
           zIndex: 3,
-          
         }}
       >
         <div className="w-6 h-6 bg-white border border-gray-200 rounded-full shadow-sm group-hover:bg-[#00AEEF] group-hover:border-[#00AEEF] transition-all duration-200 flex items-center justify-center">

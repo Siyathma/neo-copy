@@ -76,19 +76,17 @@ export default function Header({
 
   return (
     <div
-      className="fixed top-0 z-50 w-full bg-[#181E2A] px-4 md:px-8 pb-0"
+      className="fixed top-0 z-40 w-full bg-[#181E2A] px-4 md:px-8 pb-0"
       style={{
         height: "65px",
         pointerEvents: "auto",
         left:
-          (sidebarCollapsed
-            ? 80
-            : isPlayground
-            ? 230
-            : 230) + leftOffsetPx + "px",
-        width: `calc(100% - ${(
-          sidebarCollapsed ? 80 : isPlayground ? 230 : 240
-        ) + leftOffsetPx}px)`,
+          (sidebarCollapsed ? 80 : isPlayground ? 230 : 230) +
+          leftOffsetPx +
+          "px",
+        width: `calc(100% - ${
+          (sidebarCollapsed ? 80 : isPlayground ? 230 : 240) + leftOffsetPx
+        }px)`,
       }}
     >
       <div className="flex items-center justify-between max-w-8xl mx-auto relative h-full transition-all duration-300 ease-in-out">
