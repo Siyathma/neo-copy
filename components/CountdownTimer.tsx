@@ -88,7 +88,7 @@ export default function CountdownTimer({
           alt="GO!"
           width={550}
           height={550}
-          className="animate-pulse w-[250px] h-[250px] sm:w-[350px] sm:h-[350px] md:w-[450px] md:h-[450px] lg:w-[550px] lg:h-[550px] object-contain"
+          className="w-[250px] h-[250px] sm:w-[350px] sm:h-[350px] md:w-[450px] md:h-[450px] lg:w-[550px] lg:h-[550px] object-contain"
           style={
             {
               border: "none !important",
