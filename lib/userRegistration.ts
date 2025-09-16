@@ -19,6 +19,26 @@ export async function saveUserToSupabase(userData: UserRegistrationData) {
   try {
     console.log('💾 Saving user data to Supabase:', userData);
 
+    // Hard uniqueness guard: if the email already exists in profiles, block
+    try {
+      const { data: byEmail, error: byEmailErr } = await supabase
+        .from('user_profiles')
+        .select('user_id')
+        .eq('email', userData.email.trim().toLowerCase())
+        .maybeSingle();
+      if (byEmailErr) {
+        console.warn('Email uniqueness check warning:', byEmailErr);
+      }
+      if (byEmail) {
+        throw new Error('Email already registered. Please sign in instead.');
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('Email already registered')) {
+        throw e;
+      }
+      // continue if lookup infra hiccups
+    }
+
     // First, check if user already exists in auth.users
     const { data: existingUser, error: userCheckError } = await supabase.auth.signInWithPassword({
       email: userData.email,
@@ -48,6 +68,11 @@ export async function saveUserToSupabase(userData: UserRegistrationData) {
 
       if (authError) {
         console.error('❌ Auth signup error:', authError);
+        // Surface clearer duplicate message if Supabase blocks duplicate email at auth level
+        if ((authError as any)?.message?.toLowerCase?.().includes('already registered') ||
+            (authError as any)?.status === 422) {
+          throw new Error('Email already registered. Please sign in instead.');
+        }
         throw new Error(`Authentication failed: ${authError.message}`);
       }
 

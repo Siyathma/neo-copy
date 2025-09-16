@@ -26,6 +26,7 @@ interface HeaderProps {
   connectionType?: "bluetooth" | "serial" | "none";
   isUploading?: boolean;
   isRunning?: boolean;
+  leftOffsetPx?: number; // optional extra left offset
 }
 
 export default function Header({
@@ -48,6 +49,7 @@ export default function Header({
   connectionType = "bluetooth",
   isUploading = false,
   isRunning = false,
+  leftOffsetPx = 0,
 }: HeaderProps) {
   const [timerValue, setTimerValue] = useState(0);
   const { sidebarCollapsed: contextSidebarCollapsed } = useSidebar();
@@ -74,12 +76,19 @@ export default function Header({
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-50 w-full bg-[#181E2A] px-4 md:px-8 pb-0"
+      className="fixed top-0 z-50 w-full bg-[#181E2A] px-4 md:px-8 pb-0"
       style={{
         height: "65px",
         pointerEvents: "auto",
-        marginLeft: sidebarCollapsed ? "80px" : "260px",
-        width: `calc(100% - ${sidebarCollapsed ? "80px" : "260px"})`,
+        left:
+          (sidebarCollapsed
+            ? 80
+            : isPlayground
+            ? 230
+            : 230) + leftOffsetPx + "px",
+        width: `calc(100% - ${(
+          sidebarCollapsed ? 80 : isPlayground ? 230 : 240
+        ) + leftOffsetPx}px)`,
       }}
     >
       <div className="flex items-center justify-between max-w-8xl mx-auto relative h-full transition-all duration-300 ease-in-out">

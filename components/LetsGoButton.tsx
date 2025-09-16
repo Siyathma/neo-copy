@@ -52,7 +52,7 @@ export default function LetsGoButton({
         } shadow-md ${className}`}
         style={{
           ...restStyle,
-          width: "100%",
+          width: "110%", //change size
           height: baseHeight,
           fontSize: baseFontSize,
           opacity: props.disabled || locked ? 0.9 : 1,

@@ -46,6 +46,28 @@ export default function SignupEmail() {
 
     try {
       console.log("Collecting email for signup:", email);
+      // Prevent duplicate accounts: check if email already exists in user_profiles
+      // This catches both normal signups and Google OAuth users who completed signup.
+      try {
+        const { data: existingByEmail, error: emailCheckError } = await (await import("@/lib/supabaseClient")).supabase
+          .from("user_profiles")
+          .select("user_id")
+          .eq("email", email.trim().toLowerCase())
+          .maybeSingle();
+
+        if (emailCheckError) {
+          console.warn("Email existence check error (non-fatal):", emailCheckError);
+        }
+        if (existingByEmail) {
+          setError(
+            "This email is already in use. If you signed up with Google, please sign in."
+          );
+          setLoading(false);
+          return;
+        }
+      } catch (checkErr) {
+        console.warn("Email check threw unexpectedly (continuing):", checkErr);
+      }
       
       // Just collect email - no user creation yet
       updateRegistrationData({ email });

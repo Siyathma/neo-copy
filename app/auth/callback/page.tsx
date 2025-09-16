@@ -28,38 +28,25 @@ export default function OAuthCallback() {
             console.log('✅ OAuth authentication successful');
             console.log('🔍 User data:', user);
             
-            // Check if this is a first-time user or has incomplete profile
-            let hasCompleteProfile = false;
+            // Check if this is a first-time user by looking for a profile row
+            // If a profile exists at all, treat as returning user and go home.
+            let hasProfile = false;
             try {
               const { data: profileData, error } = await supabase
                 .from('user_profiles')
-                .select('user_id, full_name, phone, age, avatar')
+                .select('user_id')
                 .eq('user_id', user.id)
                 .single();
               
               if (!error && profileData) {
-                // Check if profile is complete (has all required fields)
-                hasCompleteProfile = !!(
-                  profileData.full_name && 
-                  profileData.phone && 
-                  profileData.age && 
-                  profileData.avatar
-                );
-                console.log('🔍 Profile data:', profileData);
-                console.log('🔍 Profile completeness check:', {
-                  hasName: !!profileData.full_name,
-                  hasPhone: !!profileData.phone,
-                  hasAge: !!profileData.age,
-                  hasAvatar: !!profileData.avatar,
-                  isComplete: hasCompleteProfile
-                });
+                hasProfile = true;
               }
             } catch {
-              hasCompleteProfile = false;
+              hasProfile = false;
             }
             
-            const isFirstTimeUser = !hasCompleteProfile;
-            console.log('🔍 Is first-time user (incomplete profile):', isFirstTimeUser);
+            const isFirstTimeUser = !hasProfile;
+            console.log('🔍 Is first-time user (no profile row yet):', isFirstTimeUser);
             
             if (isFirstTimeUser) {
               console.log('🆕 Google user with incomplete profile, redirecting to signup flow');

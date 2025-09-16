@@ -51,7 +51,6 @@ const BlocklyComponent = (
   const [latestDigitalByPin, setLatestDigitalByPin] = useState({});
   const [widgetData, setWidgetData] = useState({});
   const [sensorHistory, setSensorHistory] = useState({});
-  const [isPaletteLocked, setIsPaletteLocked] = useState(false);
   const [isFlyoutPinned, setIsFlyoutPinned] = useState(false);
 
   // Python code editing state
@@ -557,7 +556,21 @@ const BlocklyComponent = (
     style.innerHTML = `
       .blocklyMainBackground {
         fill: url(#blocklyGridPattern) !important;
-        border-radius: 999px;
+        border-radius: ${borderRadiusValue};
+      }
+      /* Ensure the injected canvas/SVG fills the container height */
+      .blocklyMount,
+      .blocklyMount .injectionDiv,
+      .blocklyMount .blocklySvg,
+      .blocklyMount .blocklyWorkspaceSvg,
+      .blocklyMount .blocklyMainWorkspace,
+      .blocklyMount .blocklyWorkspace {
+        height: 100% !important;
+        width: 100% !important;
+        overflow: hidden !important;
+        border-radius: ${borderRadiusValue} !important;
+        box-sizing: border-box !important;
+        display: block !important;
       }
       .blocklyToolboxDiv {
         width: 70px !important;
@@ -581,11 +594,6 @@ const BlocklyComponent = (
         position: absolute !important;
         top: 50% !important;
         transform: translateY(-50%) !important;
-        ${
-          isPaletteLocked
-            ? "pointer-events: none !important; opacity: 0.5 !important;"
-            : ""
-        }
       }
     
     .blocklyToolboxCategory {
@@ -699,19 +707,23 @@ const BlocklyComponent = (
 
      /* Hide scrollbars in Blockly workspace but allow trashcan to be visible */
      .blocklyMainWorkspace {
-       overflow: visible !important;
+       overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      .blocklyMainWorkspace > svg {
        overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      .blocklyWorkspace {
        overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      .blocklyWorkspace > svg {
        overflow: hidden !important;
+       border-radius: ${isPlayground ? '60px' : '0px'} !important;
      }
      
      /* Hide scrollbars in flyout */
@@ -841,7 +853,7 @@ const BlocklyComponent = (
         theme: Blockly.Themes.Zelos,
         trashcan: true,
         zoom: {
-          controls: false,
+          controls: true,
           wheel: true,
           startScale: 1,
         },
@@ -985,7 +997,7 @@ const BlocklyComponent = (
           isLoadingWorkspace.current = false;
         }
       }
-    } else if (activeTab == "Code") {
+    } else if (activeTab == "Code" || activeTab == "Dashboard") {
       // Dispose workspace when leaving Blocks so it can re-init on return
       if (
         workspaceRef.current &&
@@ -996,12 +1008,16 @@ const BlocklyComponent = (
         } catch {}
         workspaceRef.current = null;
       }
-      generateCode();
-      // Initialize editable code when switching to Code tab
-      if (editableCode !== generatedCode) {
-        setEditableCode(generatedCode);
+      if (activeTab == "Code") {
+        generateCode();
       }
-      setCodeHasBeenEdited(false);
+      // Initialize editable code when switching to Code tab
+      if (activeTab == "Code") {
+        if (editableCode !== generatedCode) {
+          setEditableCode(generatedCode);
+        }
+        setCodeHasBeenEdited(false);
+      }
     }
   }, [activeTab]);
 
@@ -1341,80 +1357,42 @@ const BlocklyComponent = (
     );
   };
 
-  // Calculate dynamic margin based on sidebar state
-  // For playground: Use simple, independent margin calculation
-  // For missions: Use complex calculation with sidebar and instruction panel widths
+  // Calculate dynamic margin based on sidebar state - keep sidebar size consistent
+  const sidebarWidth = sidebarCollapsed ? 80 : 260; // Consistent sidebar size across all pages
+  
+  // Special logic for playground - no margin calculations, rely on parent container
   const isPlayground = window.location.href.includes("playground");
+  const isMissions = window.location.href.includes("missions");
+  const instructionColumnWidth = window.location.href.includes("missions")
+    ? -50
+    : -50; // Mission page needs smaller gap (-50)
+  const consistentGap = 1; // Reduced gap between instruction and Blockly
+  const containerMarginLeft = isPlayground 
+    ? 12  // Playground: small margin from sidebar
+    : isMissions
+    ? 0 // Missions: no margin needed, parent container handles sidebar positioning
+    : sidebarWidth + instructionColumnWidth + consistentGap;
 
-  let containerMarginLeft;
-  let workspaceWidth;
-
-  if (isPlayground) {
-    // Playground: Simple margin that doesn't depend on sidebar/instruction calculations
-    containerMarginLeft = 20; // Fixed margin for playground independence
-
-    // Calculate responsive workspace width based on sidebar state
-    const sidebarExpandedWidth = 260;
-    const sidebarCollapsedWidth = 80;
-    const extraSpaceWhenCollapsed =
-      sidebarExpandedWidth - sidebarCollapsedWidth; // 180px
-
-    // When sidebar is collapsed, add the extra space to workspace width
-    workspaceWidth = sidebarCollapsed
-      ? `calc(100% + ${extraSpaceWhenCollapsed}px)`
-      : "100%";
-  } else {
-    // Missions: Complex calculation with sidebar and instruction panel widths
-    const sidebarWidth = sidebarCollapsed ? 80 : 80; // Missions always use collapsed sidebar width
-    const instructionColumnWidth = -50; // Mission page needs smaller gap
-    const consistentGap = 1; // Reduced gap between instruction and Blockly
-    containerMarginLeft = sidebarWidth + instructionColumnWidth + consistentGap;
-    workspaceWidth = "100%"; // Missions don't need responsive width
-  }
+  const borderRadiusValue = isPlayground ? '60px' : isMissions ? '24px' : '0px';
 
   return (
-    <div className="h-full bg-white flex flex-col">
+    <div className="h-full bg-white flex flex-col w-full">
       <div
-        className="relative gap-3px my-2 rounded-3xl border border-blue-200 bg-white flex h-full"
+        className={`relative gap-3px my-2 rounded-3xl border border-blue-200 bg-white flex ${isPlayground ? 'w-full' : 'h-full'}`}
         style={{
-          borderRadius: "48px",
-          marginLeft: `${containerMarginLeft}px`,
-          marginRight: "12px",
-          overflow: "visible",
+          borderRadius: "60px", // Increased border radius for more rounded corners
+          marginLeft: `${containerMarginLeft}px`, // Use calculated margin for both playground and missions
+          marginRight: isPlayground ? "12px" : "12px", // Small right margin for both
+          marginTop: isPlayground ? "80px" : isMissions ? "12px" : "0px", // Add white space between header and Blockly workspace
+          marginBottom: isMissions ? "10px" : "0px",
+          padding: "0px", // Ensure canvas fits container exactly
+          width: isPlayground ? 'auto' : 'auto', // Let it size naturally
+          maxWidth: isPlayground ? 'none' : 'none', // No max width constraint
+          height: isPlayground ? 'calc(100vh - 100px)' : isMissions ? 'calc(100vh - 90px)' : '100%',
         }}
       >
         {/* Tab Navigation */}
         <div className="absolute top-0 right-4 m-2 flex items-center gap-0 z-20">
-          {/* Palette Lock Button */}
-          <button
-            onClick={() => setIsPaletteLocked(!isPaletteLocked)}
-            className={`flex items-center gap-2 px-3 py-2 font-semibold text-sm border transition-colors duration-150 ${
-              isPaletteLocked
-                ? "bg-red-100 border-red-400 text-red-800"
-                : "bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200"
-            } rounded-full mr-2`}
-            title={isPaletteLocked ? "Unlock Palette" : "Lock Palette"}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {isPaletteLocked ? (
-                <path d="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4" />
-              ) : (
-                <path d="M13.73 21a2 2 0 0 1-3.46 0M21 2v6h-6M3 10a7 7 0 0 1 10.5-6M3 10a7 7 0 0 0 6 6M3 10a7 7 0 0 1 7-7" />
-              )}
-            </svg>
-            <span className="text-xs">
-              {isPaletteLocked ? "Locked" : "Lock"}
-            </span>
-          </button>
 
           <button
             onClick={() => handleTabSwitch("Blocks")}
@@ -1515,10 +1493,15 @@ const BlocklyComponent = (
 
               <div
                 ref={initializeWorkspace}
+                className="blocklyMount"
                 style={{
                   height: "100%",
                   width: workspaceWidth,
                   backgroundColor: "white",
+                  borderRadius: borderRadiusValue, // Rounded corners for playground and missions
+                  overflow: "hidden", // Ensure content respects rounded corners
+                  border: "1px solid #CFE2FF",
+                  boxSizing: "border-box",
                 }}
               />
             </>
@@ -1878,36 +1861,6 @@ const BlocklyComponent = (
                   />
                 </div>
 
-                {/* Palette Lock Overlay */}
-                {isPaletteLocked && (
-                  <div className="absolute inset-0 bg-black bg-opacity-20 z-40 pointer-events-none">
-                    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg p-4 shadow-lg border border-gray-200 pointer-events-auto">
-                      <div className="flex items-center gap-3">
-                        <svg
-                          width="24"
-                          height="24"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-red-500"
-                        >
-                          <path d="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4" />
-                        </svg>
-                        <div>
-                          <p className="font-semibold text-gray-900">
-                            Palette Locked
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Click the lock button to unlock
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           )}

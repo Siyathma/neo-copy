@@ -11,6 +11,9 @@ import {
 } from "@/utils/normalizeMission";
 import StandardMissionLayout from "@/components/StandardMissionLayout";
 import BlocklySplitLayout from "@/components/BlocklySplitLayout";
+import AIChatbot from "@/components/AI/chatbot";
+import "@/components/AI/chatbot.css";
+import { useUser } from "@/context/UserContext";
 
 /**
  * This version obeys React Rules of Hooks:
@@ -30,11 +33,14 @@ export default function MissionPage({
 
   // ✅ All hooks at top-level (never inside if/try/catch)
   const { sidebarCollapsed } = useSidebar();
+  const { userData } = useUser();
 
   const [loading, setLoading] = useState<boolean>(true);
   const [mission, setMission] = useState<NormalizedMission | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHeader, setShowHeader] = useState<boolean>(false);
+  const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [showCountdown, setShowCountdown] = useState<boolean>(false);
 
   // ✅ Single effect to fetch data; no hooks inside try/catch
   useEffect(() => {
@@ -88,6 +94,8 @@ export default function MissionPage({
     console.log("🎯 MissionPage: State change received:", state);
     console.log("🎯 MissionPage: Should show header:", shouldShowHeader);
     setShowHeader(shouldShowHeader);
+    setShowIntro(state.showIntro);
+    setShowCountdown(state.showCountdown);
   };
 
   // Debug header state
@@ -154,6 +162,14 @@ export default function MissionPage({
           </>
         )}
       </main>
+      
+      {/* AI Chatbot - Only show when not in intro/countdown */}
+      <AIChatbot 
+        workspaceRef={null} 
+        onClose={() => {}} 
+        username={userData?.name || "there"}
+        visible={!showIntro && !showCountdown}
+      />
     </div>
   );
 }

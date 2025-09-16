@@ -45,6 +45,7 @@ type UserContextType = {
   clearRegistrationData: () => void;
   setUserData: (user: UserData | null) => void;
   updateUserData: (data: Partial<UserData>) => void;
+  refreshUserData: () => Promise<void>;
   loading: boolean;
   checkingAuth: boolean;
   logout: () => Promise<void>;
@@ -184,6 +185,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         clearRegistrationData,
         setUserData: handleSetUserData,
         updateUserData,
+        refreshUserData: checkAuthSimple,
         loading,
         checkingAuth,
         logout,

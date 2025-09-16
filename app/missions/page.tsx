@@ -13,6 +13,8 @@ import {
 } from "@/utils/queries";
 import { useUser } from "@/context/UserContext";
 import { getUserProgress } from "@/utils/queries";
+import AIChatbot from "@/components/AI/chatbot";
+import "@/components/AI/chatbot.css";
 
 // ✅ Load missions & normalize JSON (title/description/time/steps/images)
 import {
@@ -352,7 +354,7 @@ export default function MissionsPage() {
         style={{ marginLeft: "0px" }}
       >
         {/* Breadcrumb */}
-        <div className="text-2xl font-extrabold text-[#222E3A] mb-8 flex items-center gap-2 px-8 pt-8">
+        <div className="text-2xl font-extrabold text-[#222E3A] mb-6 flex items-center gap-2 px-8 pt-4">
           <span className="text-[#222E3A]">Missions</span>
           <span className="text-[#222E3A]">&gt;</span>
           <span className="text-[#00AEEF]">
@@ -361,7 +363,7 @@ export default function MissionsPage() {
         </div>
 
         {/* Progress */}
-        <div className="fixed top-8 right-8 z-50 w-[320px]">
+        <div className="fixed top-4 right-8 z-50 w-[320px]">
           <MissionProgressBar
             missionLabel={nextLabel}
             xpPoints={xpPoints}
@@ -374,7 +376,7 @@ export default function MissionsPage() {
         </div>
 
         {/* Stepper */}
-        <div className="flex-1 flex flex-col overflow-hidden max-w-full max-h-full mt-6">
+        <div className="flex-1 flex flex-col overflow-hidden max-w-full max-h-full mt-2">
           <StepperMissionProgressBar
             missionList={missionList}
             completed={currentMission}
@@ -383,6 +385,14 @@ export default function MissionsPage() {
           />
         </div>
       </main>
+      
+      {/* AI Chatbot - Hidden on missions list page */}
+      <AIChatbot 
+        workspaceRef={null} 
+        onClose={() => {}} 
+        username={userData?.name || "there"}
+        visible={false}
+      />
     </div>
   );
 }

@@ -16,6 +16,8 @@ import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import BlocklyComponent from "@/components/Blockly/BlocklyComponent";
 import { updateUserXP, isMissionAlreadyCompleted } from "@/utils/queries";
+import AIChatbot from "@/components/AI/chatbot";
+import "@/components/AI/chatbot.css";
 
 export default function BlocklySplitLayout({
   mission,
@@ -657,6 +659,7 @@ export default function BlocklySplitLayout({
           isUploading={false}
           isRunning={false}
           sidebarCollapsed={sidebarCollapsed}
+          leftOffsetPx={25 }
         />
       )}
 
@@ -1066,6 +1069,14 @@ export default function BlocklySplitLayout({
 
         {/* All overlays are now handled at the page level */}
       </div>
+      
+      {/* AI Chatbot - Only show when not in intro/countdown */}
+      <AIChatbot 
+        workspaceRef={null} 
+        onClose={() => {}} 
+        username={userData?.name || "there"}
+        visible={!showIntro && !showCountdown}
+      />
     </>
   );
 }

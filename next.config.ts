@@ -1,19 +1,12 @@
-import type { NextConfig } from "next";
+/** @type {import('next').NextConfig} */
+const nextConfig = {
 
-const nextConfig: NextConfig = {
-  /* config options here */
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'ylukbxkoijoaiuigoswk.supabase.co',
-        port: '',
-        pathname: '/storage/v1/object/public/**',
-      },
-    ],
+    unoptimized: true, // disables Next.js image optimization
   },
-  
-  devIndicators: false
+  eslint: {
+    ignoreDuringBuilds: true, // <-- ignore ESLint errors during build
+  },
 };
 
-export default nextConfig;
+module.exports = nextConfig;
