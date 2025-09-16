@@ -861,8 +861,6 @@ export default function SideNavbar({
                     style={{
                       color: "#BDC8D5",
                       fontSize: "0.95vw",
-                      minFontSize: "12px",
-                      maxFontSize: "16px",
                     }}
                   >
                     {item.label}
@@ -907,8 +905,6 @@ export default function SideNavbar({
                     className="font-semibold text-[#222E3A]"
                     style={{
                       fontSize: "0.95vw",
-                      minFontSize: "12px",
-                      maxFontSize: "16px",
                     }}
                   >
                     {item.label}
@@ -973,8 +969,6 @@ export default function SideNavbar({
                   className="font-semibold text-[#222E3A]"
                   style={{
                     fontSize: "0.95vw",
-                    minFontSize: "12px",
-                    maxFontSize: "16px",
                   }}
                 >
                   Help
@@ -1053,8 +1047,6 @@ export default function SideNavbar({
                     className="text-[#222E3A]"
                     style={{
                       fontSize: "0.8vw",
-                      minFontSize: "10px",
-                      maxFontSize: "14px",
                     }}
                   >
                     FAQ
@@ -1108,8 +1100,6 @@ export default function SideNavbar({
                     className="text-[#222E3A]"
                     style={{
                       fontSize: "0.8vw",
-                      minFontSize: "10px",
-                      maxFontSize: "14px",
                     }}
                   >
                     Contact Us
@@ -1193,8 +1183,6 @@ export default function SideNavbar({
                 className="font-semibold text-[#222E3A]"
                 style={{
                   fontSize: "0.95vw",
-                  minFontSize: "12px",
-                  maxFontSize: "16px",
                 }}
               >
                 {loading ? "Loading..." : finalName}
@@ -1300,7 +1288,7 @@ export default function SideNavbar({
 
       {/* Collapse/Expand Handle */}
       <button
-        className={`absolute top-1/2 right-[0] -translate-y-1/2 flex items-center justify-center group transition-transform ${
+        className={`absolute flex items-center justify-center group transition-transform ${
           sidebarCollapsed ? "scale-x-[-1]" : ""
         }`}
         onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
@@ -1317,6 +1305,9 @@ export default function SideNavbar({
           minHeight: "25px",
           maxWidth: "35px",
           maxHeight: "35px",
+          top: "calc(2vh + 3.5vw + 3vh + 1vw)", // Below logo: paddingTop + logoHeight + marginBottom + gap
+          right: "-0.75vw", // Position so middle line aligns with sidebar margin
+          transform: "translateY(-50%)",
         }}
       >
         <div
