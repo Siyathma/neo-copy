@@ -739,42 +739,65 @@ export default function SideNavbar({
 
   return (
     <aside
-      className={`fixed left-0 top-0 flex flex-col justify-between items-center h-screen ${
-        sidebarCollapsed ? "w-[80px]" : "w-[260px]"
-      } bg-[#F8F9FC] rounded-r-3xl px-2 shadow-2xl z-50`}
+      className={`fixed left-0 top-0 flex flex-col justify-between items-center h-screen bg-[#F8F9FC] rounded-r-3xl px-[0.5vw] shadow-2xl z-50`}
       style={{
         zIndex: 50,
+        width: sidebarCollapsed ? "5vw" : "15vw",
+        minWidth: sidebarCollapsed ? "50px" : "180px",
+        maxWidth: sidebarCollapsed ? "80px" : "280px",
       }}
     >
       {/* rounded-corner fillers */}
       <div
-        className="absolute top-0 right-0 w-6 h-6 bg-[#F8F9FC]"
+        className="absolute top-0 right-0 bg-[#F8F9FC]"
         style={{
-          borderTopRightRadius: "24px",
-          borderBottomLeftRadius: "24px",
+          width: "1.5vw",
+          height: "1.5vw",
+          minWidth: "20px",
+          minHeight: "20px",
+          maxWidth: "30px",
+          maxHeight: "30px",
+          borderTopRightRadius: "1.5vw",
+          borderBottomLeftRadius: "1.5vw",
           zIndex: 1,
         }}
       />
       <div
-        className="absolute bottom-0 right-0 w-6 h-6 bg-white"
+        className="absolute bottom-0 right-0 bg-white"
         style={{
-          borderBottomRightRadius: "24px",
-          borderTopLeftRadius: "24px",
+          width: "1.5vw",
+          height: "1.5vw",
+          minWidth: "20px",
+          minHeight: "20px",
+          maxWidth: "30px",
+          maxHeight: "30px",
+          borderBottomRightRadius: "1.5vw",
+          borderTopLeftRadius: "1.5vw",
           zIndex: 1,
         }}
       />
 
       {/* Logo */}
       <div
-        className={`mb-8 w-full flex justify-center pt-6 ${
-          sidebarCollapsed ? "px-0" : "px-2"
-        }`}
-        style={{ zIndex: 2 }}
+        className="w-full flex justify-center"
+        style={{
+          zIndex: 2,
+          marginBottom: "3vh",
+          paddingTop: "2vh",
+          paddingLeft: sidebarCollapsed ? "0" : "0.5vw",
+          paddingRight: sidebarCollapsed ? "0" : "0.5vw",
+        }}
       >
         <div
-          className={`bg-white rounded-2xl flex items-center justify-center ${
-            sidebarCollapsed ? "w-14 h-14" : "w-[150px] h-[50px]"
-          }`}
+          className="bg-white rounded-2xl flex items-center justify-center"
+          style={{
+            width: sidebarCollapsed ? "3.5vw" : "10vw",
+            height: sidebarCollapsed ? "3.5vw" : "3.5vw",
+            minWidth: sidebarCollapsed ? "50px" : "120px",
+            minHeight: sidebarCollapsed ? "50px" : "40px",
+            maxWidth: sidebarCollapsed ? "70px" : "180px",
+            maxHeight: sidebarCollapsed ? "70px" : "60px",
+          }}
         >
           <Image
             src={
@@ -795,17 +818,25 @@ export default function SideNavbar({
         style={{ zIndex: 2 }}
       >
         <nav
-          className={`flex flex-col ${
-            sidebarCollapsed ? "gap-4" : "gap-6"
-          } items-start w-full ${sidebarCollapsed ? "pl-2" : "pl-8"}`}
+          className="flex flex-col items-start w-full"
+          style={{
+            gap: sidebarCollapsed ? "2.5vh" : "3vh",
+            paddingLeft: sidebarCollapsed ? "0.5vw" : "2vw",
+          }}
         >
           {navItems.map((item) =>
             "disabled" in item && item.disabled ? (
               <div
                 key={item.label}
-                className={`flex flex-row items-center gap-3 cursor-not-allowed select-none ${
-                  sidebarCollapsed ? "w-12 justify-center px-0" : "w-[80%] px-4"
-                } py-3`}
+                className="flex flex-row items-center cursor-not-allowed select-none"
+                style={{
+                  width: sidebarCollapsed ? "2.5vw" : "85%",
+                  minWidth: sidebarCollapsed ? "35px" : "110px",
+                  maxWidth: sidebarCollapsed ? "50px" : "180px",
+                  gap: "1.2vw",
+                  padding: sidebarCollapsed ? "0.8vh 0" : "0.8vh 1vw",
+                  justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                }}
                 title={sidebarCollapsed ? item.label : ""}
               >
                 <Image
@@ -813,12 +844,26 @@ export default function SideNavbar({
                   alt={item.label}
                   width={25}
                   height={25}
-                  style={{ filter: "grayscale(1)", opacity: 1 }}
+                  style={{
+                    filter: "grayscale(1)",
+                    opacity: 1,
+                    width: "1.5vw",
+                    height: "1.5vw",
+                    minWidth: "20px",
+                    minHeight: "20px",
+                    maxWidth: "30px",
+                    maxHeight: "30px",
+                  }}
                 />
                 {!sidebarCollapsed && (
                   <span
-                    className="text-base font-semibold"
-                    style={{ color: "#BDC8D5" }}
+                    className="font-semibold"
+                    style={{
+                      color: "#BDC8D5",
+                      fontSize: "0.95vw",
+                      minFontSize: "12px",
+                      maxFontSize: "16px",
+                    }}
                   >
                     {item.label}
                   </span>
@@ -829,22 +874,43 @@ export default function SideNavbar({
                 key={item.label}
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 href={(item as any).href}
-                className={`flex flex-row items-center gap-3 ${
-                  sidebarCollapsed ? "w-12 justify-center px-0" : "w-[80%] px-4"
-                } py-3 rounded-2xl ${
+                className={`flex flex-row items-center rounded-2xl ${
                   item.active
                     ? "border border-[#00AEEF] bg-white shadow-sm"
                     : "hover:bg-[#F0F4F8] transition-colors"
                 }`}
+                style={{
+                  width: sidebarCollapsed ? "2.5vw" : "85%",
+                  minWidth: sidebarCollapsed ? "35px" : "110px",
+                  maxWidth: sidebarCollapsed ? "50px" : "180px",
+                  gap: "1.2vw",
+                  padding: sidebarCollapsed ? "0.8vh 0" : "0.8vh 1vw",
+                  justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                }}
               >
                 <Image
                   src={item.icon}
                   alt={item.label}
                   width={24}
                   height={24}
+                  style={{
+                    width: "1.5vw",
+                    height: "1.5vw",
+                    minWidth: "20px",
+                    minHeight: "20px",
+                    maxWidth: "30px",
+                    maxHeight: "30px",
+                  }}
                 />
                 {!sidebarCollapsed && (
-                  <span className="text-base font-semibold text-[#222E3A]">
+                  <span
+                    className="font-semibold text-[#222E3A]"
+                    style={{
+                      fontSize: "0.95vw",
+                      minFontSize: "12px",
+                      maxFontSize: "16px",
+                    }}
+                  >
                     {item.label}
                   </span>
                 )}
@@ -854,25 +920,63 @@ export default function SideNavbar({
 
           {/* Help Menu Item */}
           <div
-            className={`flex flex-col ${
-              sidebarCollapsed ? "w-12 px-0" : "w-[80%] px-4"
-            }`}
+            className="flex flex-col"
+            style={{
+              width: sidebarCollapsed ? "2.5vw" : "85%",
+              minWidth: sidebarCollapsed ? "35px" : "110px",
+              maxWidth: sidebarCollapsed ? "50px" : "180px",
+              paddingLeft: sidebarCollapsed ? "0" : "1vw",
+              paddingRight: sidebarCollapsed ? "0" : "1vw",
+            }}
           >
             {/* Help Button */}
             <div
               ref={helpMenuRef}
-              className={`flex flex-row items-center gap-3 py-3 rounded-2xl transition-colors cursor-pointer hover:bg-[#F0F4F8] ${
-                sidebarCollapsed ? "justify-center" : ""
-              }`}
+              className="flex flex-row items-center rounded-2xl transition-colors cursor-pointer hover:bg-[#F0F4F8]"
+              style={{
+                gap: "1.2vw",
+                padding: sidebarCollapsed ? "0.8vh 0" : "0.8vh 1vw",
+                justifyContent: sidebarCollapsed ? "center" : "flex-start",
+              }}
               onClick={() => setHelpMenuOpen(!helpMenuOpen)}
             >
               {/* Help Icon */}
-              <div className="w-6 h-6 rounded-full bg-white border border-[#222E3A] flex items-center justify-center">
-                <Image src="/help.svg" alt="Help" width={25} height={25} />
+              <div
+                className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+                style={{
+                  width: "1.5vw",
+                  height: "1.5vw",
+                  minWidth: "20px",
+                  minHeight: "20px",
+                  maxWidth: "30px",
+                  maxHeight: "30px",
+                }}
+              >
+                <Image
+                  src="/help.svg"
+                  alt="Help"
+                  width={25}
+                  height={25}
+                  style={{
+                    width: "1vw",
+                    height: "1vw",
+                    minWidth: "12px",
+                    minHeight: "12px",
+                    maxWidth: "20px",
+                    maxHeight: "20px",
+                  }}
+                />
               </div>
 
               {!sidebarCollapsed && (
-                <span className="text-base font-semibold text-[#222E3A]">
+                <span
+                  className="font-semibold text-[#222E3A]"
+                  style={{
+                    fontSize: "0.95vw",
+                    minFontSize: "12px",
+                    maxFontSize: "16px",
+                  }}
+                >
                   Help
                 </span>
               )}
@@ -902,10 +1006,21 @@ export default function SideNavbar({
 
             {/* FAQ and Contact Us - Inline below Help, not in popup */}
             {helpMenuOpen && !sidebarCollapsed && (
-              <div className="ml-2 mt-1 space-y-1">
+              <div
+                className="ml-2 mt-1"
+                style={{
+                  marginLeft: "0.5vw",
+                  marginTop: "0.5vh",
+                  gap: "0.5vh",
+                }}
+              >
                 {/* FAQ Item */}
                 <div
-                  className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-[#F0F4F8] cursor-pointer"
+                  className="flex items-center rounded-lg hover:bg-[#F0F4F8] cursor-pointer"
+                  style={{
+                    gap: "1.2vw",
+                    padding: "0.6vh 0.8vw",
+                  }}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -915,7 +1030,17 @@ export default function SideNavbar({
                     router.push("/faq");
                   }}
                 >
-                  <div className="w-4 h-4 rounded-full bg-white border border-[#222E3A] flex items-center justify-center">
+                  <div
+                    className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+                    style={{
+                      width: "1vw",
+                      height: "1vw",
+                      minWidth: "12px",
+                      minHeight: "12px",
+                      maxWidth: "20px",
+                      maxHeight: "20px",
+                    }}
+                  >
                     <Image
                       src="/help-icon.png"
                       alt="FAQ"
@@ -924,12 +1049,25 @@ export default function SideNavbar({
                       className="object-contain"
                     />
                   </div>
-                  <span className="text-sm text-[#222E3A]">FAQ</span>
+                  <span
+                    className="text-[#222E3A]"
+                    style={{
+                      fontSize: "0.8vw",
+                      minFontSize: "10px",
+                      maxFontSize: "14px",
+                    }}
+                  >
+                    FAQ
+                  </span>
                 </div>
 
                 {/* Contact Us Item */}
                 <div
-                  className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-[#F0F4F8] cursor-pointer"
+                  className="flex items-center rounded-lg hover:bg-[#F0F4F8] cursor-pointer"
+                  style={{
+                    gap: "1.2vw",
+                    padding: "0.6vh 0.8vw",
+                  }}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -939,7 +1077,17 @@ export default function SideNavbar({
                     router.push("/contact");
                   }}
                 >
-                  <div className="w-4 h-4 rounded-full bg-white border border-[#222E3A] flex items-center justify-center">
+                  <div
+                    className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+                    style={{
+                      width: "1vw",
+                      height: "1vw",
+                      minWidth: "12px",
+                      minHeight: "12px",
+                      maxWidth: "20px",
+                      maxHeight: "20px",
+                    }}
+                  >
                     <svg
                       width="8"
                       height="8"
@@ -956,7 +1104,16 @@ export default function SideNavbar({
                       />
                     </svg>
                   </div>
-                  <span className="text-sm text-[#222E3A]">Contact Us</span>
+                  <span
+                    className="text-[#222E3A]"
+                    style={{
+                      fontSize: "0.8vw",
+                      minFontSize: "10px",
+                      maxFontSize: "14px",
+                    }}
+                  >
+                    Contact Us
+                  </span>
                 </div>
               </div>
             )}
@@ -966,31 +1123,61 @@ export default function SideNavbar({
 
       {/* Profile card with dropdown menu */}
       <div
-        className="w-full flex flex-col items-center mb-2 gap-2"
-        style={{ zIndex: 2 }}
+        className="w-full flex flex-col items-center"
+        style={{
+          zIndex: 2,
+          marginBottom: "1vh",
+          gap: "0.8vh",
+        }}
       >
         <div
           ref={menuContainerRef}
-          className={`relative bg-white rounded-2xl shadow-sm mt-2 ${
-            sidebarCollapsed ? "w-12 px-0" : "w-[90%] px-3"
-          } flex items-center ${
-            sidebarCollapsed
-              ? "flex-col justify-center"
-              : "flex-row justify-between"
-          }`}
+          className="relative bg-white rounded-2xl shadow-sm flex items-center"
+          style={{
+            width: sidebarCollapsed ? "2.5vw" : "95%",
+            minWidth: sidebarCollapsed ? "35px" : "140px",
+            maxWidth: sidebarCollapsed ? "50px" : "220px",
+            marginTop: "1vh",
+            paddingLeft: sidebarCollapsed ? "0" : "0.8vw",
+            paddingRight: sidebarCollapsed ? "0" : "0.8vw",
+            flexDirection: sidebarCollapsed ? "column" : "row",
+            justifyContent: sidebarCollapsed ? "center" : "space-between",
+          }}
         >
           {/* Avatar + Name link */}
           <Link
             href="/profile"
-            className={`flex ${
-              sidebarCollapsed
-                ? "flex-col items-center gap-1"
-                : "flex-row items-center gap-2"
-            } py-2`}
+            className="flex"
+            style={{
+              flexDirection: sidebarCollapsed ? "column" : "row",
+              alignItems: "center",
+              gap: sidebarCollapsed ? "0.5vh" : "0.9vw",
+              padding: "0.8vh 0",
+            }}
           >
-            <div className="w-10 h-10 rounded-full bg-[#FFFBEA] flex items-center justify-center overflow-hidden">
+            <div
+              className="rounded-full bg-[#FFFBEA] flex items-center justify-center overflow-hidden"
+              style={{
+                width: "2.5vw",
+                height: "2.5vw",
+                minWidth: "35px",
+                minHeight: "35px",
+                maxWidth: "50px",
+                maxHeight: "50px",
+              }}
+            >
               {loading ? (
-                <div className="w-6 h-6 border-2 border-[#222E3A] border-t-transparent rounded-full animate-spin" />
+                <div
+                  className="border-2 border-[#222E3A] border-t-transparent rounded-full animate-spin"
+                  style={{
+                    width: "1.5vw",
+                    height: "1.5vw",
+                    minWidth: "20px",
+                    minHeight: "20px",
+                    maxWidth: "30px",
+                    maxHeight: "30px",
+                  }}
+                />
               ) : (
                 <Image
                   src={finalAvatar}
@@ -1002,7 +1189,14 @@ export default function SideNavbar({
               )}
             </div>
             {!sidebarCollapsed && (
-              <span className="text-base font-semibold text-[#222E3A]">
+              <span
+                className="font-semibold text-[#222E3A]"
+                style={{
+                  fontSize: "0.95vw",
+                  minFontSize: "12px",
+                  maxFontSize: "16px",
+                }}
+              >
                 {loading ? "Loading..." : finalName}
               </span>
             )}
@@ -1106,7 +1300,7 @@ export default function SideNavbar({
 
       {/* Collapse/Expand Handle */}
       <button
-        className={`absolute top-1/2 right-[0] -translate-y-1/2 w-8 h-8 flex items-center justify-center group transition-transform ${
+        className={`absolute top-1/2 right-[0] -translate-y-1/2 flex items-center justify-center group transition-transform ${
           sidebarCollapsed ? "scale-x-[-1]" : ""
         }`}
         onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
@@ -1117,15 +1311,39 @@ export default function SideNavbar({
           background: "transparent",
           cursor: "pointer",
           zIndex: 3,
+          width: "2vw",
+          height: "2vw",
+          minWidth: "25px",
+          minHeight: "25px",
+          maxWidth: "35px",
+          maxHeight: "35px",
         }}
       >
-        <div className="w-6 h-6 bg-white border border-gray-200 rounded-full shadow-sm group-hover:bg-[#00AEEF] group-hover:border-[#00AEEF] transition-all duration-200 flex items-center justify-center">
+        <div
+          className="bg-white border border-gray-200 rounded-full shadow-sm group-hover:bg-[#00AEEF] group-hover:border-[#00AEEF] transition-all duration-200 flex items-center justify-center"
+          style={{
+            width: "1.5vw",
+            height: "1.5vw",
+            minWidth: "20px",
+            minHeight: "20px",
+            maxWidth: "30px",
+            maxHeight: "30px",
+          }}
+        >
           <svg
             width="8"
             height="8"
             viewBox="0 0 8 8"
             fill="none"
             className="text-gray-500 group-hover:text-white"
+            style={{
+              width: "0.5vw",
+              height: "0.5vw",
+              minWidth: "6px",
+              minHeight: "6px",
+              maxWidth: "10px",
+              maxHeight: "10px",
+            }}
           >
             <path
               d="M2 1L6 4L2 7"
