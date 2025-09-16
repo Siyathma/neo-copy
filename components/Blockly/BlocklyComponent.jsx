@@ -1496,7 +1496,7 @@ const BlocklyComponent = (
                 className="blocklyMount"
                 style={{
                   height: "100%",
-                  width: workspaceWidth,
+                  // width: 0,
                   backgroundColor: "white",
                   borderRadius: borderRadiusValue, // Rounded corners for playground and missions
                   overflow: "hidden", // Ensure content respects rounded corners
