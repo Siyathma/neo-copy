@@ -8,7 +8,7 @@ import LetsGoButton from "@/components/LetsGoButton";
 import TipOfTheDayCard from "@/components/TipOfTheDayCard";
 import { useUser } from "@/context/UserContext";
 import { useSidebar } from "@/context/SidebarContext";
-import BasicAuthGuard from "@/components/BasicAuthGuard";
+// import BasicAuthGuard from "@/components/BasicAuthGuard"; // Removed - UserContext handles auth
 import { supabase } from "@/lib/supabaseClient";
 import { getAllMissionsMeta, getNextMissionId } from "@/utils/queries";
 import SegmentedProgressBar from "@/components/SegmentedProgressBar";
@@ -764,39 +764,35 @@ export default function HomePage() {
   });
 
   return (
-    <BasicAuthGuard>
-      <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
-        {/* Side Navbar */}
-        <SideNavbar />
-        {/* Main Content */}
-        <main
-          className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
-          style={{
-            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
-            width: sidebarCollapsed
-              ? "calc(100vw - 5vw)"
-              : "calc(100vw - 15vw)",
-            minWidth: sidebarCollapsed
-              ? "calc(100vw - 80px)"
-              : "calc(100vw - 280px)",
-            maxWidth: sidebarCollapsed
-              ? "calc(100vw - 50px)"
-              : "calc(100vw - 180px)",
-          }}
-        >
-          {/* Profile Update Notification for Google Users */}
+    <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
+      {/* Side Navbar */}
+      <SideNavbar />
+      {/* Main Content */}
+      <main
+        className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
+        style={{
+          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
+          minWidth: sidebarCollapsed
+            ? "calc(100vw - 80px)"
+            : "calc(100vw - 280px)",
+          maxWidth: sidebarCollapsed
+            ? "calc(100vw - 50px)"
+            : "calc(100vw - 180px)",
+        }}
+      >
+        {/* Profile Update Notification for Google Users */}
 
-          {/* Smart Content Routing */}
-          {shouldShowOnboarding
-            ? // New user from signup process - show onboarding (clean layout)
-              newUserContent
-            : shouldShowNewUserHome
-            ? // Show new user home until Mission 2 is completed
-              newUserContent
-            : // Show default home once Mission 2 is completed
-              defaultHomeContent}
-        </main>
-      </div>
-    </BasicAuthGuard>
+        {/* Smart Content Routing */}
+        {shouldShowOnboarding
+          ? // New user from signup process - show onboarding (clean layout)
+            newUserContent
+          : shouldShowNewUserHome
+          ? // Show new user home until Mission 2 is completed
+            newUserContent
+          : // Show default home once Mission 2 is completed
+            defaultHomeContent}
+      </main>
+    </div>
   );
 }
