@@ -593,9 +593,9 @@ export default function HomePage() {
             </button>
           </div>
           {/* Project of the week - new layout */}
-          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full">
+          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full h-[160px] sm:h-[180px] md:h-[200px]">
             {/* Left: Text */}
-            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px] h-full">
+            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px]">
               <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4">
                 <span className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-black shadow-lg">
                   <Image
@@ -614,11 +614,12 @@ export default function HomePage() {
                 Boxing Champ
               </div>
               <div className="text-sm sm:text-base text-[#555] font-normal">
-              Neo's gonna punch! Test your speed and strength with Boxing Champion.
+                Neo's gonna punch! Test your speed and strength with Boxing
+                Champion.
               </div>
             </div>
             {/* Right: Image */}
-            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0">
+            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0 rounded-r-2xl">
               <Image
                 src="/project-image-4.png"
                 alt="Project of the Week"
@@ -631,6 +632,8 @@ export default function HomePage() {
                   height: "100%",
                   margin: 0,
                   padding: 0,
+                  borderTopRightRadius: "16px",
+                  borderBottomRightRadius: "16px",
                 }}
               />
             </div>
