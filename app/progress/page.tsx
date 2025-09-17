@@ -243,7 +243,18 @@ export default function ProgressPage() {
           <SideNavbar />
           <main
             className="flex-1 flex flex-col transition-all duration-300 ease-in-out"
-            style={{ marginLeft: "0px" }}
+            style={{
+              marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+              width: sidebarCollapsed
+                ? "calc(100vw - 5vw)"
+                : "calc(100vw - 15vw)",
+              minWidth: sidebarCollapsed
+                ? "calc(100vw - 80px)"
+                : "calc(100vw - 280px)",
+              maxWidth: sidebarCollapsed
+                ? "calc(100vw - 50px)"
+                : "calc(100vw - 180px)",
+            }}
           >
             <div className="flex items-center justify-center h-full">
               <div className="text-center">
@@ -265,7 +276,18 @@ export default function ProgressPage() {
           <SideNavbar />
           <main
             className="flex-1 flex flex-col transition-all duration-300 ease-in-out"
-            style={{ marginLeft: "0px" }}
+            style={{
+              marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+              width: sidebarCollapsed
+                ? "calc(100vw - 5vw)"
+                : "calc(100vw - 15vw)",
+              minWidth: sidebarCollapsed
+                ? "calc(100vw - 80px)"
+                : "calc(100vw - 280px)",
+              maxWidth: sidebarCollapsed
+                ? "calc(100vw - 50px)"
+                : "calc(100vw - 180px)",
+            }}
           >
             <div className="flex items-center justify-center h-full">
               <div className="text-center">
@@ -290,7 +312,18 @@ export default function ProgressPage() {
         <SideNavbar />
         <main
           className="flex-1 flex flex-col transition-all duration-300 ease-in-out"
-          style={{ marginLeft: "0px" }}
+          style={{
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
+          }}
         >
           {/* Top Badge Card */}
           <div className="p-8">

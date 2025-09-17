@@ -761,7 +761,16 @@ export default function SettingsPage() {
         <main
           className="flex-1 px-6 lg:px-8 xl:px-10 py-8 transition-all duration-300 ease-in-out"
           style={{
-            marginLeft: "0px",
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
           }}
         >
           <div className="flex items-center justify-center h-64">
@@ -779,7 +788,16 @@ export default function SettingsPage() {
         <main
           className="flex-1 px-6 lg:px-8 xl:px-10 py-8 transition-all duration-300 ease-in-out"
           style={{
-            marginLeft: "0px",
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
           }}
         >
           <div className="flex flex-col items-center justify-center h-64 gap-4">

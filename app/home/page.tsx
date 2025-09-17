@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import LetsGoButton from "@/components/LetsGoButton";
 import TipOfTheDayCard from "@/components/TipOfTheDayCard";
 import { useUser } from "@/context/UserContext";
+import { useSidebar } from "@/context/SidebarContext";
 import BasicAuthGuard from "@/components/BasicAuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -33,7 +34,7 @@ function useTypingEffect(text: string, speed = 30) {
 export default function HomePage() {
   const [hydrated, setHydrated] = useState(false);
   const [step, setStep] = useState(0);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { sidebarCollapsed } = useSidebar();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { userData, updateUserData } = useUser();
@@ -344,25 +345,6 @@ export default function HomePage() {
 
     return () => {
       window.removeEventListener("focus", handleFocus);
-    };
-  }, []);
-
-  // Listen for sidebar collapse state changes
-  useEffect(() => {
-    const handleSidebarCollapsed = (event: CustomEvent) => {
-      setSidebarCollapsed(event.detail.collapsed);
-    };
-
-    window.addEventListener(
-      "sidebarCollapsed",
-      handleSidebarCollapsed as EventListener
-    );
-
-    return () => {
-      window.removeEventListener(
-        "sidebarCollapsed",
-        handleSidebarCollapsed as EventListener
-      );
     };
   }, []);
 
@@ -739,7 +721,18 @@ export default function HomePage() {
         {/* Main Content */}
         <main
           className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
-          style={{ marginLeft: "0px" }}
+          style={{
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
+          }}
         >
           {/* Profile Update Notification for Google Users */}
 

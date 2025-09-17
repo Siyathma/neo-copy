@@ -127,7 +127,16 @@ export default function MissionPage({
       <SideNavbar />
       <main
         className="flex-1 flex flex-col overflow-hidden"
-        style={{ marginLeft: "0px" }}
+        style={{
+          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
+          minWidth: sidebarCollapsed
+            ? "calc(100vw - 80px)"
+            : "calc(100vw - 280px)",
+          maxWidth: sidebarCollapsed
+            ? "calc(100vw - 50px)"
+            : "calc(100vw - 180px)",
+        }}
       >
         {/* Loading / Error */}
         {loading && (
@@ -162,11 +171,11 @@ export default function MissionPage({
           </>
         )}
       </main>
-      
+
       {/* AI Chatbot - Only show when not in intro/countdown */}
-      <AIChatbot 
-        workspaceRef={null} 
-        onClose={() => {}} 
+      <AIChatbot
+        workspaceRef={null}
+        onClose={() => {}}
         username={userData?.name || "there"}
         visible={!showIntro && !showCountdown}
       />

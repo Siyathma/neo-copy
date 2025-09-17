@@ -53,7 +53,14 @@ export default function ProjectsPage() {
       <main
         className="flex-1 flex flex-col items-start py-7 lg:py-10 overflow-hidden transition-all duration-300 ease-in-out"
         style={{
-          marginLeft: "0px",
+          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
+          minWidth: sidebarCollapsed
+            ? "calc(100vw - 80px)"
+            : "calc(100vw - 280px)",
+          maxWidth: sidebarCollapsed
+            ? "calc(100vw - 50px)"
+            : "calc(100vw - 180px)",
           paddingLeft: sidebarCollapsed ? "24px" : "64px",
           paddingRight: sidebarCollapsed ? "24px" : "64px",
         }}

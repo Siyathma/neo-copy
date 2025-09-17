@@ -4,7 +4,10 @@ import React, { use, useEffect, useState } from "react";
 import SideNavbar from "@/components/SideNavbar";
 import { useSidebar } from "@/context/SidebarContext";
 import { getMissionMeta, getMissionJsonPublic } from "@/utils/queries";
-import { normalizeMissionFromJson, NormalizedMission } from "@/utils/normalizeMission";
+import {
+  normalizeMissionFromJson,
+  NormalizedMission,
+} from "@/utils/normalizeMission";
 import StandardMissionLayout from "@/components/StandardMissionLayout";
 import BlocklySplitLayout from "@/components/BlocklySplitLayout";
 import AIChatbot from "@/components/AI/chatbot";
@@ -31,7 +34,10 @@ export default function MissionClient({ id }: { id: string }) {
         setLoading(true);
         const meta = await getMissionMeta(missionId);
         if (!meta) throw new Error(`Mission ${missionId} not found`);
-        const json = await getMissionJsonPublic(meta.json_bucket, meta.object_path);
+        const json = await getMissionJsonPublic(
+          meta.json_bucket,
+          meta.object_path
+        );
         const normalized = normalizeMissionFromJson(meta, json);
         if (!alive) return;
         setMission(normalized);
@@ -50,7 +56,10 @@ export default function MissionClient({ id }: { id: string }) {
     };
   }, [missionId]);
 
-  const handleStateChange = (state: { showIntro: boolean; showCountdown: boolean }) => {
+  const handleStateChange = (state: {
+    showIntro: boolean;
+    showCountdown: boolean;
+  }) => {
     const shouldShowHeader = !state.showIntro && !state.showCountdown;
     setShowHeader(shouldShowHeader);
     setShowIntro(state.showIntro);
@@ -62,14 +71,28 @@ export default function MissionClient({ id }: { id: string }) {
   return (
     <div className="flex min-h-screen bg-white">
       <SideNavbar />
-      <main className="flex-1 flex flex-col overflow-hidden" style={{ marginLeft: "0px" }}>
+      <main
+        className="flex-1 flex flex-col overflow-hidden"
+        style={{
+          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
+          minWidth: sidebarCollapsed
+            ? "calc(100vw - 80px)"
+            : "calc(100vw - 280px)",
+          maxWidth: sidebarCollapsed
+            ? "calc(100vw - 50px)"
+            : "calc(100vw - 180px)",
+        }}
+      >
         {loading && (
           <div className="flex-1 flex items-center justify-center text-sm text-[#222E3A]">
             Loading mission…
           </div>
         )}
         {!loading && error && (
-          <div className="flex-1 flex items-center justify-center text-red-600">{error}</div>
+          <div className="flex-1 flex items-center justify-center text-red-600">
+            {error}
+          </div>
         )}
         {!loading && !error && mission && (
           <>
@@ -99,5 +122,3 @@ export default function MissionClient({ id }: { id: string }) {
     </div>
   );
 }
-
-

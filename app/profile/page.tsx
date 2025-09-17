@@ -42,7 +42,16 @@ export default function ProfilePage() {
       <SideNavbar avatar={userData.avatar} name={userData.name} />
       <main
         className="flex-1 flex flex-col items-center px-4 lg:px-8 py-3 lg:py-6 overflow-hidden transition-all duration-300 ease-in-out"
-        style={{ marginLeft: "0px" }}
+        style={{
+          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
+          minWidth: sidebarCollapsed
+            ? "calc(100vw - 80px)"
+            : "calc(100vw - 280px)",
+          maxWidth: sidebarCollapsed
+            ? "calc(100vw - 50px)"
+            : "calc(100vw - 180px)",
+        }}
       >
         {/* Profile Card - Fixed at top */}
         <div className="w-full max-w-5xl rounded-2xl lg:rounded-3xl bg-[#F7F8FA] border border-[#E0E6ED] flex flex-col lg:flex-row items-center px-4 sm:px-6 lg:px-12 py-6 sm:py-8 lg:py-10 mb-6 sm:mb-8 lg:mb-12 shadow-sm flex-shrink-0">

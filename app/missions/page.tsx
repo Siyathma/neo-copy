@@ -338,7 +338,18 @@ export default function MissionsPage() {
         <SideNavbar />
         <main
           className="flex-1 flex items-center justify-center"
-          style={{ marginLeft: "0px" }}
+          style={{
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
+          }}
         >
           <div className="text-[#222E3A]">Loading missions…</div>
         </main>
@@ -351,7 +362,16 @@ export default function MissionsPage() {
       <SideNavbar />
       <main
         className="flex-1 flex flex-col overflow-hidden"
-        style={{ marginLeft: "0px" }}
+        style={{
+          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
+          minWidth: sidebarCollapsed
+            ? "calc(100vw - 80px)"
+            : "calc(100vw - 280px)",
+          maxWidth: sidebarCollapsed
+            ? "calc(100vw - 50px)"
+            : "calc(100vw - 180px)",
+        }}
       >
         {/* Breadcrumb */}
         <div className="text-2xl font-extrabold text-[#222E3A] mb-6 flex items-center gap-2 px-8 pt-4">
@@ -385,11 +405,11 @@ export default function MissionsPage() {
           />
         </div>
       </main>
-      
+
       {/* AI Chatbot - Hidden on missions list page */}
-      <AIChatbot 
-        workspaceRef={null} 
-        onClose={() => {}} 
+      <AIChatbot
+        workspaceRef={null}
+        onClose={() => {}}
         username={userData?.name || "there"}
         visible={false}
       />
