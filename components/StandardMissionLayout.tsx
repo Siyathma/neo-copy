@@ -520,8 +520,7 @@ export default function StandardMissionLayout({
       className="relative overflow-hidden"
       style={{
         height: "100vh",
-        marginLeft: sidebarCollapsed ? "80px" : "260px",
-        width: `calc(100vw - ${sidebarCollapsed ? "80px" : "260px"})`,
+        width: "100%",
       }}
     >
       {/* Always show header when not in intro or countdown */}
