@@ -259,6 +259,9 @@ export default function StandardMissionLayout({
   const handleBack = () => {
     setShowCongrats(false);
 
+    // TEMPORARILY DISABLED: Playground unlock logic - playground is now enabled from the beginning
+    // TODO: Re-enable this logic if playground unlock is needed again
+    /*
     // Check if this is Mission 2 first completion - show playground unlock
     const isMission2 =
       mission.id === "M2" || mission.id === "02" || mission.id === "2";
@@ -266,7 +269,10 @@ export default function StandardMissionLayout({
       console.log("🎯 Mission 2 - showing playground unlock overlay on back");
       setShowPlaygroundUnlock(true);
     } else if (isFirstCompletion) {
-      // For other missions, show HelpNeo overlay for first completion
+    */
+
+    if (isFirstCompletion) {
+      // For all missions (including Mission 2), show HelpNeo overlay for first completion
       setShowHelpNeo(true);
     } else {
       // For practice completion, just go back to missions list
@@ -305,6 +311,9 @@ export default function StandardMissionLayout({
     console.log("🎯 handleNextMission called for mission:", mission.id);
     console.log("🎯 isFirstCompletion:", isFirstCompletion);
 
+    // TEMPORARILY DISABLED: Playground unlock logic - playground is now enabled from the beginning
+    // TODO: Re-enable this logic if playground unlock is needed again
+    /*
     // Check if this is Mission 2 first completion - show playground unlock
     const isMission2 =
       mission.id === "M2" || mission.id === "02" || mission.id === "2";
@@ -314,7 +323,10 @@ export default function StandardMissionLayout({
       );
       setShowPlaygroundUnlock(true);
     } else if (isFirstCompletion) {
-      // For other missions, go to next mission
+    */
+
+    if (isFirstCompletion) {
+      // For all missions (including Mission 2), go directly to next mission
       // Handle different mission ID formats: "03", "3", "M3", etc.
       let currentMissionNumber: number;
       if (mission.id.startsWith("M")) {
