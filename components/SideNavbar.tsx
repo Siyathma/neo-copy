@@ -1289,7 +1289,7 @@ export default function SideNavbar({
       {/* Collapse/Expand Handle */}
       <button
         className={`absolute flex items-center justify-center group transition-transform ${
-          sidebarCollapsed ? "scale-x-[-1]" : ""
+          sidebarCollapsed ? "" : "scale-x-[-1]"
         }`}
         onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
         aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
