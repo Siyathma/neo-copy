@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import MissionIntro from "@/components/MissionIntro";
 import MissionStep from "@/components/MissionStep";
 import CongratsCard from "@/components/CongratsCard";
@@ -66,6 +66,16 @@ export default function StandardMissionLayout({
   const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
   const router = useRouter();
   const { userData, updateUserData } = useUser();
+
+  // Undo functionality state
+  const [canUndo, setCanUndo] = useState(false);
+  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
+
+  // Handle undo state changes from BlocklyComponent
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
 
   // Debug playground unlock state changes
   useEffect(() => {
@@ -624,6 +634,8 @@ export default function StandardMissionLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
+          onUndo={undoFunction}
+          canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
         />
       )}

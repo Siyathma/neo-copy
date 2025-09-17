@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import MissionIntro from "@/components/MissionIntro";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusHeaderBar from "@/components/StatusHeaderBar";
@@ -86,6 +86,16 @@ export default function BlocklySplitLayout({
     useState(true);
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null);
   const { userData, updateUserData } = useUser();
+
+  // Undo functionality state
+  const [canUndo, setCanUndo] = useState(false);
+  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
+
+  // Handle undo state changes from BlocklyComponent
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
 
   // Check if this is the last mission
   useEffect(() => {
@@ -683,6 +693,8 @@ export default function BlocklySplitLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
+          onUndo={undoFunction}
+          canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
           leftOffsetPx={25}
         />
@@ -828,6 +840,7 @@ export default function BlocklySplitLayout({
                 generatedCode={generatedCode}
                 setGeneratedCode={setGeneratedCode}
                 onWorkspaceChange={onWorkspaceChange}
+                onUndoStateChange={handleUndoStateChange}
               />
             </div>
             {/* <div className="flex-grow bg-white border-2 rounded-lg shadow-md mt-4  mr-4 mb-4">

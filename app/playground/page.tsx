@@ -104,6 +104,16 @@ export default function Playground() {
   const [hasKeyboardBlocksPresent, setHasKeyboardBlocksPresent] =
     useState(false);
 
+  // Undo functionality state
+  const [canUndo, setCanUndo] = useState(false);
+  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
+
+  // Handle undo state changes from BlocklyComponent
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
+
   // Upload toast state
   const [showUploadToast, setShowUploadToast] = useState(false);
   const [uploadToastMessage, setUploadToastMessage] = useState("");
@@ -859,6 +869,8 @@ export default function Playground() {
             connectionStatus={connectionStatus}
             setConnectionStatus={setConnectionStatus}
             onErase={clearWorkspace}
+            onUndo={undoFunction}
+            canUndo={canUndo}
             onConnectionTypeChange={onConnectionTypeChange}
             connectionType={connectionType}
             isUploading={isUploading}
@@ -1114,6 +1126,7 @@ export default function Playground() {
                   generatedCode={generatedCode}
                   setGeneratedCode={setGeneratedCode}
                   onWorkspaceChange={checkForKeyboardBlocks}
+                  onUndoStateChange={handleUndoStateChange}
                 />
               </div>
             </div>
