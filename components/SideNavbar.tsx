@@ -541,12 +541,14 @@ export default function SideNavbar({
       href: "/playground",
       active: pathname === "/playground",
     },
-    {
-      icon: "/demo.svg",
-      label: "Demo",
-      href: "/demo",
-      active: pathname === "/demo",
-    },
+    // TEMPORARILY HIDDEN: Demo page - will be re-implemented later
+    // TODO: Re-enable Demo page when needed
+    // {
+    //   icon: "/demo.svg",
+    //   label: "Demo",
+    //   href: "/demo",
+    //   active: pathname === "/demo",
+    // },
     {
       icon: "/projects.svg",
       label: "Projects",
