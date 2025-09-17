@@ -263,10 +263,12 @@ Available Magicbit blocks with parameters:
 
 **Control Blocks (ENCOURAGED):**
 - controls_repeat_ext(TIMES: number) - repeat actions N times
-- controls_forever() - repeat actions forever
+- controls_whileUntil(WHILE: condition) - repeat while condition is true
 - controls_if(IF: condition, THEN: statement, ELSE: statement) - conditional logic
 - logic_compare(OP: "="|"≠"|"<"|"≤"|">"|"≥", A: value, B: value) - comparison operations
 - procedures_defnoreturn(NAME: string, STATEMENTS: statement) - define functions
+
+**Important:** Use only the block types listed above. Do NOT use "controls_forever" as it may not be available.
 
 **Important Notes:**
 - Use Magicbit blocks for robot actions + Standard Blockly control blocks for programming logic
@@ -302,27 +304,95 @@ const getCurrentWorkspaceXML = () => {
 
 // Replace entire workspace with new XML
 const replaceWorkspaceWithXML = (xmlString) => {
+  console.log("🔧 replaceWorkspaceWithXML called");
+  console.log("🔧 XML String length:", xmlString.length);
+  console.log("🔧 XML String preview:", xmlString.substring(0, 100));
+  
   const workspace = (workspaceRef && workspaceRef.current) ? workspaceRef.current : Blockly.getMainWorkspace();
+  console.log("🔧 Workspace found:", !!workspace);
+  console.log("🔧 Workspace type:", workspace?.constructor?.name);
+  console.log("🔧 workspaceRef:", workspaceRef);
+  console.log("🔧 workspaceRef.current:", workspaceRef?.current);
+  console.log("🔧 Blockly.getMainWorkspace():", Blockly.getMainWorkspace());
+  
   if (!workspace) {
-    console.error("No Blockly workspace found");
+    console.error("❌ No Blockly workspace found");
+    console.error("❌ workspaceRef:", workspaceRef);
+    console.error("❌ workspaceRef.current:", workspaceRef?.current);
+    console.error("❌ Blockly.getMainWorkspace():", Blockly.getMainWorkspace());
     return false;
   }
+  
   try {
+    console.log("🔧 Clearing current workspace...");
     // Clear current workspace
     workspace.clear();
     
+    console.log("🔧 Parsing XML string...");
+    console.log("🔧 XML string to parse:", xmlString);
+    
     // Parse and add new XML
     const xmlDom = Blockly.utils.xml.textToDom(xmlString);
-    Blockly.Xml.domToWorkspace(xmlDom, workspace);
+    console.log("🔧 XML DOM created:", !!xmlDom);
+    console.log("🔧 XML DOM node name:", xmlDom.nodeName);
+    console.log("🔧 XML DOM children count:", xmlDom.children.length);
     
+    console.log("🔧 Adding XML to workspace...");
+    console.log("🔧 Available block types:", Object.keys(Blockly.Blocks || {}));
+    console.log("🔧 Workspace block types:", workspace.getBlockTypes ? workspace.getBlockTypes() : 'getBlockTypes not available');
+    
+    try {
+      Blockly.Xml.domToWorkspace(xmlDom, workspace);
+      console.log("🔧 XML added to workspace");
+    } catch (blockError) {
+      console.error("❌ Block creation error:", blockError);
+      console.error("❌ Error details:", {
+        message: blockError.message,
+        stack: blockError.stack
+      });
+      throw blockError;
+    }
+    
+    console.log("🔧 Rendering workspace...");
     // Render the workspace
     workspace.render();
+    console.log("🔧 Workspace rendered");
+    
+    // Check if blocks were actually added
+    const blocks = workspace.getAllBlocks(false);
+    console.log("🔧 Blocks in workspace after update:", blocks.length);
+    console.log("🔧 Block types:", blocks.map(b => b.type));
+    
+    if (blocks.length === 0) {
+      console.error("❌ No blocks were added to workspace despite successful parsing");
+      return false;
+    }
+    
     return true;
   } catch (err) {
-    console.error("Error replacing workspace:", err);
-    console.error("XML String that failed:", xmlString);
-    console.error("XML Length:", xmlString.length);
-    console.error("XML ends with:", xmlString.slice(-100));
+    console.error("❌ Error replacing workspace:", err);
+    console.error("❌ Error details:", {
+      message: err.message,
+      stack: err.stack,
+      xmlString: xmlString.substring(0, 200),
+      xmlLength: xmlString.length
+    });
+    
+    // Additional debugging for common XML issues
+    if (err.message.includes("XML")) {
+      console.error("❌ XML parsing error - checking XML validity...");
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlString, "text/xml");
+        const parseError = doc.querySelector("parsererror");
+        if (parseError) {
+          console.error("❌ XML Parse Error:", parseError.textContent);
+        }
+      } catch (xmlErr) {
+        console.error("❌ XML validation error:", xmlErr);
+      }
+    }
+    
     return false;
   }
 };
@@ -1091,14 +1161,16 @@ const handleCommand = (text) => {
     return generateRedirectResponse(text);
   }
   
-  // Debug command
+  // Debug command - delegate to Gemini API for intelligent analysis
   if (lower.includes("debug") || lower.includes("why doesn't it work") || lower.includes("what's wrong")) {
-    return generateDebugResponse(text);
+    console.log("🔍 Debug request detected - delegating to Gemini API for intelligent analysis");
+    return null; // Let Gemini handle it
   }
 
-  // Handle complaints about things not working
+  // Handle complaints about things not working - delegate to Gemini API
   if (lower.includes("not working") || lower.includes("not blinking") || lower.includes("why") || lower.includes("problem")) {
-    return generateDebugResponse(text);
+    console.log("🔍 Problem/complaint detected - delegating to Gemini API for intelligent analysis");
+    return null; // Let Gemini handle it
   }
 
   // Handle keyboard event requests
@@ -1131,12 +1203,10 @@ Added keyboard event block:
     }
   }
   
-  // Hint command
+  // Hint command - delegate to Gemini API for intelligent hints
   if (lower.includes("hint") || lower.includes("help me") || lower.includes("stuck")) {
-    const response = generateHintResponse();
-    // Advance hint level for next time
-    setHintLevel(prev => prev >= 3 ? 1 : prev + 1);
-    return response;
+    console.log("💡 Hint request detected - delegating to Gemini API for intelligent hints");
+    return null; // Let Gemini handle it
   }
   
   // Explain command
@@ -1680,26 +1750,50 @@ ${currentXMLString}
 
 **User request:** ${input}
 
+**DEBUG FUNCTIONALITY:**
+- For debug requests (like "debug", "why doesn't it work", "what's wrong", "not working", "problem"):
+  - Analyze the current workspace XML for common issues
+  - Check for missing keyboard events, disconnected blocks, invalid parameters
+  - Provide specific, actionable solutions based on the user's complexity level
+  - Respond with helpful text explanations, NOT XML blocks
+
+**HINT FUNCTIONALITY:**
+- For hint requests (like "hint", "help me", "stuck"):
+  - Provide progressive hints based on current workspace state
+  - Start with basic guidance and escalate to more detailed help
+  - Adapt hints to user's complexity level
+  - Respond with helpful text explanations, NOT XML blocks
+
 **IMPORTANT RULES:**
 1. ONLY help with Magicbit robot programming
 2. Use Magicbit blocks for robot actions + Standard Blockly control blocks for programming logic
-3. ENCOURAGE use of control blocks: controls_repeat_ext, controls_forever, controls_if, logic_compare, procedures_defnoreturn
+3. ENCOURAGE use of control blocks: controls_repeat_ext, controls_whileUntil, controls_if, logic_compare, procedures_defnoreturn
 4. For user input events, use keyboard_when_key_pressed or keyboard_when_custom_key_pressed
 5. If user asks about non-robot topics, respond with "OFF_TOPIC_REDIRECT"
+6. For debug/analysis requests: Respond with helpful text explanations, NOT XML blocks
 
 **LED BLINKING PATTERNS:**
 - For LED blinking requests, use APPROPRIATE control structure:
   - **For user-triggered blinking**: keyboard_when_custom_key_pressed(SPACE) + controls_repeat_ext(N times)
-  - **For continuous blinking**: controls_forever + controls_repeat_ext(N times)
+  - **For continuous blinking**: controls_whileUntil(true) + controls_repeat_ext(N times)
   - **For simple one-time blinking**: keyboard_when_custom_key_pressed(SPACE) + direct sequence
 - Create sequence: HIGH → delay(0.5) → LOW → delay(0.5) → repeat N times
 - Use pin 13, delay 0.5 seconds
 - Generate complete XML with proper closing tags
+- **IMPORTANT**: Do NOT use "controls_forever" - use "controls_whileUntil" instead
 - Examples:
   - User-triggered: <keyboard_when_custom_key_pressed><statement name="DO"><controls_repeat_ext><statement name="DO"><magicbit_set_digital>...</magicbit_set_digital></statement></controls_repeat_ext></statement></keyboard_when_custom_key_pressed>
-  - Continuous: <controls_forever><statement name="DO"><controls_repeat_ext><statement name="DO"><magicbit_set_digital>...</magicbit_set_digital></statement></controls_repeat_ext></statement></controls_forever>
+  - Continuous: <controls_whileUntil><value name="WHILE"><block type="logic_boolean"><field name="BOOL">TRUE</field></block></value><statement name="DO"><controls_repeat_ext><statement name="DO"><magicbit_set_digital>...</magicbit_set_digital></statement></controls_repeat_ext></statement></controls_whileUntil>
 
-6. Otherwise, reply ONLY with valid Blockly XML using only the available Magicbit blocks. Do not explain or use markdown.
+6. For debug/analysis requests: Respond with helpful text explanations, NOT XML blocks
+7. For block creation requests: Reply ONLY with valid Blockly XML using only the available Magicbit blocks. Do not explain or use markdown.
+
+**CRITICAL XML REQUIREMENTS:**
+- For block creation requests, return ONLY the XML code
+- Do NOT include explanatory text before or after the XML
+- Do NOT wrap XML in markdown code blocks (triple backticks xml)
+- Start directly with <xml and end with </xml>
+- Example format: <xml xmlns="https://developers.google.com/blockly/xml">...</xml>
 
 **RESPONSE FORMATTING BASED ON COMPLEXITY:**
 - For 'simple': Use friendly, encouraging language with clear explanations
@@ -1753,23 +1847,70 @@ generationConfig: {
     }
 
     let rawXml = aiAnswer.trim();
+    
+    // Enhanced XML extraction logic
+    let extractedXml = null;
+    
+    // First, try to extract XML from markdown code blocks
+    console.log("🔍 Looking for ```xml code blocks...");
+    const xmlCodeBlockMatch = rawXml.match(/```xml\s*([\s\S]*?)```/);
+    if (xmlCodeBlockMatch) {
+      extractedXml = xmlCodeBlockMatch[1].trim();
+      console.log("🔍 Extracted XML from ```xml block:", extractedXml.substring(0, 100));
+      console.log("🔍 XML extraction successful!");
+    } else {
+      console.log("🔍 No ```xml code block found");
+    }
+    
+    // Check for generic ``` code blocks
+    if (!extractedXml) {
+      const codeBlockMatch = rawXml.match(/```\s*([\s\S]*?)```/);
+      if (codeBlockMatch) {
+        const codeContent = codeBlockMatch[1].trim();
+        if (codeContent.startsWith("<xml")) {
+          extractedXml = codeContent;
+          console.log("🔍 Extracted XML from generic code block:", extractedXml.substring(0, 100));
+        }
+      }
+    }
+    
+    // Check for XML directly in the response
+    if (!extractedXml && rawXml.startsWith("<xml")) {
+      extractedXml = rawXml;
+      console.log("🔍 Using XML directly from response:", extractedXml.substring(0, 100));
+    }
+    
+    // Try to extract XML from anywhere in the response
+    if (!extractedXml) {
+      const xmlMatch = rawXml.match(/<xml[\s\S]*?<\/xml>/);
+      if (xmlMatch) {
+        extractedXml = xmlMatch[0];
+        console.log("🔍 Extracted XML from anywhere in response:", extractedXml.substring(0, 100));
+      }
+    }
 
-// Remove markdown fences if present
-if (rawXml.startsWith("```xml")) {
-rawXml = rawXml.replace(/^```xml/, "").replace(/```$/, "").trim();
-} else if (rawXml.startsWith("```")) {
-rawXml = rawXml.replace(/^```/, "").replace(/```$/, "").trim();
-}
-//xml
-
-if (rawXml.startsWith("<xml")) {
+    // Process the extracted XML
+    console.log("🔍 Checking if extractedXml exists:", !!extractedXml);
+    if (extractedXml) {
+      console.log("🔍 Valid XML detected, processing...");
   try {
     // Get current workspace state before update
     const currentXML = getCurrentWorkspaceXML();
     const currentXMLString = currentXML ? Blockly.Xml.domToText(currentXML) : "";
     
     // Replace the entire workspace with the new XML
-    if (replaceWorkspaceWithXML(rawXml)) {
+    console.log("🔍 Calling replaceWorkspaceWithXML with extracted XML");
+    console.log("🔍 Extracted XML length:", extractedXml.length);
+    console.log("🔍 About to call replaceWorkspaceWithXML function");
+    console.log("🔍 Current workspaceRef in scope:", workspaceRef);
+    console.log("🔍 Current workspaceRef.current:", workspaceRef?.current);
+    
+    console.log("🔍 About to call replaceWorkspaceWithXML...");
+    const updateResult = replaceWorkspaceWithXML(extractedXml);
+    console.log("🔍 replaceWorkspaceWithXML returned:", updateResult);
+    console.log("🔍 Function call completed");
+    
+    if (updateResult) {
       // Check if workspace actually changed
       const newXML = getCurrentWorkspaceXML();
       const newXMLString = newXML ? Blockly.Xml.domToText(newXML) : "";
@@ -1787,9 +1928,12 @@ if (rawXml.startsWith("<xml")) {
     console.error("XML Parse Error:", err);
     setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
     return;
-  }
+    }
+} else {
+  // If no XML was extracted, show the text response
+  console.log("🔍 No XML detected in response - showing text response");
+  setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
 }
-setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
   } catch (err) {
     console.error("❌ AI API Error:", err);
     console.error("❌ Error Details:", {
