@@ -41,8 +41,20 @@ export default function HelpAcceptedOverlay({
           onAutoNavigate();
         } else {
           // Navigate to next mission instead of home
-          const nextMissionId = String(Number(currentMissionId) + 1);
-          if (nextMissionId <= "12") {
+          // Handle different mission ID formats: "03", "3", "M3", etc.
+          let currentMissionNumber: number;
+          if (currentMissionId.startsWith("M")) {
+            // Handle "M3" format
+            currentMissionNumber = Number(currentMissionId.substring(1));
+          } else {
+            // Handle "03", "3" format
+            currentMissionNumber = Number(currentMissionId);
+          }
+
+          const nextMissionNumber = currentMissionNumber + 1;
+          const nextMissionId = String(nextMissionNumber).padStart(2, "0");
+
+          if (nextMissionNumber <= 12) {
             // Assuming there are 12 missions
             router.push(`/missions/${nextMissionId}?showIntro=true`);
           } else {

@@ -284,11 +284,26 @@ export default function StandardMissionLayout({
   const handlePlaygroundUnlockNext = () => {
     setShowPlaygroundUnlock(false);
     // Navigate to next mission (Mission 3)
-    const nextMissionId = String(Number(mission.id) + 1).padStart(2, "0");
+    // Handle different mission ID formats: "03", "3", "M3", etc.
+    let currentMissionNumber: number;
+    if (mission.id.startsWith("M")) {
+      // Handle "M3" format
+      currentMissionNumber = Number(mission.id.substring(1));
+    } else {
+      // Handle "03", "3" format
+      currentMissionNumber = Number(mission.id);
+    }
+
+    const nextMissionNumber = currentMissionNumber + 1;
+    const nextMissionId = String(nextMissionNumber).padStart(2, "0");
+
     router.push(`/missions/${nextMissionId}`);
   };
   const handleNextMission = async () => {
     setShowCongrats(false);
+
+    console.log("🎯 handleNextMission called for mission:", mission.id);
+    console.log("🎯 isFirstCompletion:", isFirstCompletion);
 
     // Check if this is Mission 2 first completion - show playground unlock
     const isMission2 =
@@ -300,10 +315,29 @@ export default function StandardMissionLayout({
       setShowPlaygroundUnlock(true);
     } else if (isFirstCompletion) {
       // For other missions, go to next mission
-      const nextMissionId = String(Number(mission.id) + 1).padStart(2, "0");
+      // Handle different mission ID formats: "03", "3", "M3", etc.
+      let currentMissionNumber: number;
+      if (mission.id.startsWith("M")) {
+        // Handle "M3" format
+        currentMissionNumber = Number(mission.id.substring(1));
+      } else {
+        // Handle "03", "3" format
+        currentMissionNumber = Number(mission.id);
+      }
+
+      const nextMissionNumber = currentMissionNumber + 1;
+      const nextMissionId = String(nextMissionNumber).padStart(2, "0");
+
+      console.log("🎯 Current mission ID:", mission.id);
+      console.log("🎯 Current mission number:", currentMissionNumber);
+      console.log("🎯 Next mission number:", nextMissionNumber);
+      console.log("🎯 Next mission ID:", nextMissionId);
+      console.log("🎯 Full URL:", `/missions/${nextMissionId}`);
+
       router.push(`/missions/${nextMissionId}`);
     } else {
       // For practice completion, go back to missions list
+      console.log("🎯 Practice completion - going back to missions list");
       router.push("/missions");
     }
   };
@@ -428,7 +462,19 @@ export default function StandardMissionLayout({
     if (showHelpAccepted) {
       const timeout = setTimeout(() => {
         // Navigate to next mission for all missions
-        const nextMissionId = String(Number(mission.id) + 1).padStart(2, "0");
+        // Handle different mission ID formats: "03", "3", "M3", etc.
+        let currentMissionNumber: number;
+        if (mission.id.startsWith("M")) {
+          // Handle "M3" format
+          currentMissionNumber = Number(mission.id.substring(1));
+        } else {
+          // Handle "03", "3" format
+          currentMissionNumber = Number(mission.id);
+        }
+
+        const nextMissionNumber = currentMissionNumber + 1;
+        const nextMissionId = String(nextMissionNumber).padStart(2, "0");
+
         router.push(`/missions/${nextMissionId}`);
       }, 1500);
       return () => clearTimeout(timeout);
@@ -789,7 +835,20 @@ export default function StandardMissionLayout({
             points={isFirstCompletion ? mission.totalPoints : 0}
             nextMissionText={
               isFirstCompletion
-                ? `Mission ${String(Number(mission.id) + 1).padStart(2, "0")}`
+                ? (() => {
+                    // Handle different mission ID formats for display text
+                    let currentMissionNumber: number;
+                    if (mission.id.startsWith("M")) {
+                      currentMissionNumber = Number(mission.id.substring(1));
+                    } else {
+                      currentMissionNumber = Number(mission.id);
+                    }
+                    const nextMissionNumber = currentMissionNumber + 1;
+                    return `Mission ${String(nextMissionNumber).padStart(
+                      2,
+                      "0"
+                    )}`;
+                  })()
                 : "Back to Missions"
             }
             isPracticeCompletion={!isFirstCompletion}

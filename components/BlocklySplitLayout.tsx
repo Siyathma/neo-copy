@@ -659,7 +659,7 @@ export default function BlocklySplitLayout({
           isUploading={false}
           isRunning={false}
           sidebarCollapsed={sidebarCollapsed}
-          leftOffsetPx={25 }
+          leftOffsetPx={25}
         />
       )}
 
@@ -1028,11 +1028,44 @@ export default function BlocklySplitLayout({
             onNextMission={() => {
               setShowCongrats(false);
               // Navigate to next mission
-              const currentMissionNumber =
-                parseInt(mission.id.replace(/\D/g, "")) || 0;
+              // Handle different mission ID formats: "03", "3", "M3", etc.
+              let currentMissionNumber: number;
+              if (mission.id.startsWith("M")) {
+                // Handle "M3" format
+                currentMissionNumber = Number(mission.id.substring(1));
+              } else {
+                // Handle "03", "3" format
+                currentMissionNumber = Number(mission.id);
+              }
+
               const nextMissionNumber = currentMissionNumber + 1;
-              if (nextMissionNumber <= 6) {
-                window.location.href = `/missions/${nextMissionNumber}`;
+              const nextMissionId = String(nextMissionNumber).padStart(2, "0");
+
+              console.log(
+                "🎯 BlocklySplitLayout: Current mission ID:",
+                mission.id
+              );
+              console.log(
+                "🎯 BlocklySplitLayout: Current mission number:",
+                currentMissionNumber
+              );
+              console.log(
+                "🎯 BlocklySplitLayout: Next mission number:",
+                nextMissionNumber
+              );
+              console.log(
+                "🎯 BlocklySplitLayout: Next mission ID:",
+                nextMissionId
+              );
+              console.log(
+                "🎯 BlocklySplitLayout: Full URL:",
+                `/missions/${nextMissionId}`
+              );
+
+              // Use router.push instead of window.location.href for better navigation
+              if (nextMissionNumber <= 12) {
+                // Assuming there are 12 missions
+                window.location.href = `/missions/${nextMissionId}`;
               } else {
                 // If it's the last mission, go back to missions list
                 window.location.href = "/missions";
@@ -1051,29 +1084,39 @@ export default function BlocklySplitLayout({
             robotImageSrc="/confettiBot.png"
             backText="Back"
             nextMissionText={(() => {
-              const currentMissionNumber =
-                parseInt(mission.id.replace(/\D/g, "")) || 0;
+              // Handle different mission ID formats for display text
+              let currentMissionNumber: number;
+              if (mission.id.startsWith("M")) {
+                currentMissionNumber = Number(mission.id.substring(1));
+              } else {
+                currentMissionNumber = Number(mission.id);
+              }
               const nextMissionNumber = currentMissionNumber + 1;
-              return nextMissionNumber <= 6
-                ? `Mission ${nextMissionNumber}`
+              return nextMissionNumber <= 12
+                ? `Mission ${String(nextMissionNumber).padStart(2, "0")}`
                 : "Missions";
             })()}
             isPracticeCompletion={!isFirstCompletionForCard}
             hideNextMissionButton={(() => {
-              const currentMissionNumber =
-                parseInt(mission.id.replace(/\D/g, "")) || 0;
-              return currentMissionNumber >= 6;
+              // Handle different mission ID formats
+              let currentMissionNumber: number;
+              if (mission.id.startsWith("M")) {
+                currentMissionNumber = Number(mission.id.substring(1));
+              } else {
+                currentMissionNumber = Number(mission.id);
+              }
+              return currentMissionNumber >= 12;
             })()}
           />
         )}
 
         {/* All overlays are now handled at the page level */}
       </div>
-      
+
       {/* AI Chatbot - Only show when not in intro/countdown */}
-      <AIChatbot 
-        workspaceRef={null} 
-        onClose={() => {}} 
+      <AIChatbot
+        workspaceRef={null}
+        onClose={() => {}}
         username={userData?.name || "there"}
         visible={!showIntro && !showCountdown}
       />
