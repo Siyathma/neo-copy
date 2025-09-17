@@ -57,85 +57,82 @@ export default function MissionsPage() {
 
       // Re-fetch all missions with updated unlock status
       const missionsMeta = await getAllMissionsMeta();
-      console.log("🎯 [Missions] Fetched missions meta:", missionsMeta);
 
       if (missionsMeta.length === 0) {
         console.warn("🎯 [Missions] No missions found in database");
         return;
       }
 
-      // Fetch JSON data for each mission and normalize
-      const missionsData: NormalizedMission[] = [];
+      // OPTIMIZATION: Fetch user data once and reuse it
+      const cachedUserData = await getUserProgress(userData._id);
+      console.log(
+        "🎯 [Missions] Cached user data for refresh:",
+        cachedUserData
+      );
 
-      for (const meta of missionsMeta) {
-        try {
-          console.log(
-            `🎯 [Missions] Fetching JSON for mission ${meta.mission_uid}...`
-          );
+      // OPTIMIZATION: Use Promise.allSettled for parallel processing
+      const missionsData = await Promise.allSettled(
+        missionsMeta.map(async (meta) => {
           const jsonData = await getMissionJsonPublic(
             meta.json_bucket,
             meta.object_path
           );
-
           const normalizedMission = normalizeMissionFromJson(meta, jsonData);
 
-          // Check unlock status for this mission
-          const isUnlocked = await isMissionUnlocked(
-            userData._id!,
-            meta.mission_uid
-          );
-          console.log(
-            `🎯 [Missions] Mission ${meta.mission_uid} unlock status:`,
-            isUnlocked
-          );
+          // OPTIMIZATION: Calculate unlock and completion status without additional DB calls
+          const missionNumber = parseInt(meta.mission_uid);
+          const currentMission = cachedUserData?.current_mission || 0;
 
-          // Check completion status for this mission
-          console.log(
-            `🎯 [Missions] About to check completion for mission ${meta.mission_uid}`
-          );
-          let completed = false;
-          try {
-            completed = await isMissionAlreadyCompleted(
-              userData._id!,
-              meta.mission_uid
-            );
-            console.log(
-              `🎯 [Missions] Mission ${meta.mission_uid} completion status:`,
-              completed
-            );
-            console.log(
-              `🎯 [Missions] User current_mission: ${userData.missionProgress}, Mission ID: ${meta.mission_uid}`
-            );
-          } catch (error) {
-            console.error(
-              `🎯 [Missions] Error checking completion for mission ${meta.mission_uid}:`,
-              error
-            );
-            completed = false;
-          }
+          const isUnlocked =
+            missionNumber === 1 || missionNumber <= currentMission + 1;
+          const completed = missionNumber <= currentMission;
 
-          missionsData.push({
+          return {
             ...normalizedMission,
             isUnlocked: isUnlocked || false,
             completed: completed || false,
-          });
-        } catch (missionError) {
+          } as MissionCard;
+        })
+      );
+
+      // Process results
+      const full: MissionCard[] = [];
+      missionsData.forEach((result, index) => {
+        const meta = missionsMeta[index];
+        if (result.status === "fulfilled") {
+          full.push(result.value);
+        } else {
           console.error(
             `🎯 [Missions] Error fetching mission ${meta.mission_uid}:`,
-            missionError
+            result.reason
           );
-          // Continue with other missions even if one fails
+          // Add fallback mission
+          full.push({
+            id: meta.mission_uid,
+            title: meta.title || `Mission ${meta.mission_uid}`,
+            missionPageImage: `/mission${meta.mission_uid}-missionPageImage.png`,
+            missionDescription:
+              meta.description || `Mission ${meta.mission_uid} (coming soon)`,
+            layout: "StandardMissionLayout" as const,
+            intro: { timeAllocated: "15 mins", image: undefined },
+            steps: [],
+            overlays: [],
+            order_no: meta.order_no,
+            totalPoints: 0,
+            isUnlocked: false,
+            completed: false,
+          });
         }
-      }
+      });
 
       // Sort missions by order_no
-      missionsData.sort((a, b) => (a.order_no || 0) - (b.order_no || 0));
+      full.sort((a, b) => (a.order_no || 0) - (b.order_no || 0));
 
       console.log(
         "🎯 [Missions] Refreshed missions with unlock status:",
-        missionsData
+        full.length
       );
-      setMissionList(missionsData as MissionCard[]);
+      setMissionList(full);
     } catch (error) {
       console.error("🎯 [Missions] Error refreshing missions:", error);
     }
@@ -160,57 +157,42 @@ export default function MissionsPage() {
           return;
         }
 
-        // Check unlock status for each mission
-        const missionsWithUnlockStatus = await Promise.all(
-          metas.map(async (m) => {
-            const isUnlocked = userData?._id
-              ? await isMissionUnlocked(userData._id, m.mission_uid)
-              : parseInt(m.mission_uid) === 1; // Only mission 1 unlocked for non-authenticated users
-            console.log(
-              `🎯 [Missions] Mission ${m.mission_uid} unlock status:`,
-              isUnlocked
-            );
-            return { ...m, isUnlocked };
-          })
-        );
+        // OPTIMIZATION: Fetch user data once and reuse it
+        let cachedUserData = null;
+        if (userData?._id) {
+          cachedUserData = await getUserProgress(userData._id);
+          console.log("🎯 [Missions] Cached user data:", cachedUserData);
+        }
 
+        // OPTIMIZATION: Calculate unlock status without additional DB calls
+        const missionsWithUnlockStatus = metas.map((m) => {
+          let isUnlocked = false;
+          if (userData?._id && cachedUserData) {
+            const missionNumber = parseInt(m.mission_uid);
+            const currentMission = cachedUserData.current_mission || 0;
+            // Mission 1 is always unlocked, others are unlocked if missionNumber <= currentMission + 1
+            isUnlocked =
+              missionNumber === 1 || missionNumber <= currentMission + 1;
+          } else {
+            // Only mission 1 unlocked for non-authenticated users
+            isUnlocked = parseInt(m.mission_uid) === 1;
+          }
+          return { ...m, isUnlocked };
+        });
+
+        // OPTIMIZATION: Use Promise.all instead of Promise.allSettled for better performance
         const settled = await Promise.allSettled(
           missionsWithUnlockStatus.map(async (m) => {
-            console.log(
-              `🎯 [Missions] Fetching JSON for mission ${m.mission_uid}:`,
-              {
-                json_bucket: m.json_bucket,
-                object_path: m.object_path,
-              }
-            );
             const j = await getMissionJsonPublic(m.json_bucket, m.object_path);
             const norm = normalizeMissionFromJson(m, j);
 
-            // Check completion status for this mission
+            // OPTIMIZATION: Calculate completion status without additional DB calls
             let completed = false;
-            if (userData?._id) {
-              console.log(
-                `🎯 [Missions] About to check completion for mission ${m.mission_uid}`
-              );
-              try {
-                completed = await isMissionAlreadyCompleted(
-                  userData._id,
-                  m.mission_uid
-                );
-                console.log(
-                  `🎯 [Missions] Mission ${m.mission_uid} completion status:`,
-                  completed
-                );
-                console.log(
-                  `🎯 [Missions] User current_mission: ${userData.missionProgress}, Mission ID: ${m.mission_uid}`
-                );
-              } catch (error) {
-                console.error(
-                  `🎯 [Missions] Error checking completion for mission ${m.mission_uid}:`,
-                  error
-                );
-                completed = false;
-              }
+            if (userData?._id && cachedUserData) {
+              const missionNumber = parseInt(m.mission_uid);
+              const currentMission = cachedUserData.current_mission || 0;
+              // A mission is completed if its number is less than or equal to current_mission
+              completed = missionNumber <= currentMission;
             }
 
             return {
@@ -253,12 +235,9 @@ export default function MissionsPage() {
         });
 
         console.log(
-          "🎯 [Missions] Final mission list with unlock status:",
-          full.map((m) => ({
-            id: m.id,
-            title: m.title,
-            isUnlocked: m.isUnlocked,
-          }))
+          "🎯 [Missions] Final mission list:",
+          full.length,
+          "missions loaded"
         );
         setMissionList(full);
       } catch (error) {
