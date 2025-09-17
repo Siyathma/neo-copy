@@ -109,7 +109,7 @@ export default function Playground() {
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
     setCanUndo(newCanUndo);
     setUndoFunction(() => newUndoFunction);
   }, []);
@@ -869,7 +869,7 @@ export default function Playground() {
             connectionStatus={connectionStatus}
             setConnectionStatus={setConnectionStatus}
             onErase={clearWorkspace}
-            onUndo={undoFunction}
+            onUndo={undoFunction || undefined}
             canUndo={canUndo}
             onConnectionTypeChange={onConnectionTypeChange}
             connectionType={connectionType}
@@ -1143,6 +1143,7 @@ export default function Playground() {
         workspaceRef={blocklyRef.current?.workspaceRef}
         onClose={() => {}}
         username={userData?.name || "there"}
+        visible={!dashboardActive}
       />
 
       {/* 1. WELCOME POPUP */}

@@ -1991,23 +1991,6 @@ generationConfig: {
               <div className="helper-arrow" />
             </div>
           )}
-          {showHelperBubble && (
-            <div className="chatbot-helper-bubble" onClick={(e) => e.stopPropagation()}>
-              <div className="helper-text">Need a hand? Looks like I can help you out!</div>
-              <button
-                className="helper-close"
-                aria-label="Dismiss assistant hint"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowHelperBubble(false);
-                  try { localStorage.setItem('neo_ai_helper_dismissed', '1'); } catch {}
-                }}
-              >
-                
-              </button>
-              <div className="helper-arrow" />
-            </div>
-          )}
          
           {showFirstTimeTip && (
             <div className="chatbot-tooltip" role="status">
