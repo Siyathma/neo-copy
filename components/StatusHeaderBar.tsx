@@ -80,12 +80,15 @@ export default function Header({
       style={{
         height: "65px",
         pointerEvents: "auto",
-        left:
-          (sidebarCollapsed ? 80 : isPlayground ? 230 : 230) +
-          leftOffsetPx +
-          "px",
+        left: sidebarCollapsed ? "5vw" : "15vw",
         right: "0px",
         width: "auto",
+        minWidth: sidebarCollapsed
+          ? "calc(100vw - 80px)"
+          : "calc(100vw - 280px)",
+        maxWidth: sidebarCollapsed
+          ? "calc(100vw - 50px)"
+          : "calc(100vw - 180px)",
       }}
     >
       <div className="flex items-center justify-between max-w-8xl mx-auto relative h-full transition-all duration-300 ease-in-out">
