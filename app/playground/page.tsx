@@ -826,14 +826,15 @@ export default function Playground() {
 
   return (
     <>
-      <div className="h-screen bg-white flex flex-row w-screen">
+      <div className="flex min-h-screen bg-white">
         <SideNavbar
           onDashboardClick={() => setDashboardActive((v) => !v)}
           dashboardActive={dashboardActive}
         />
-        <div
-          className="flex flex-col h-full"
+        <main
+          className="flex-1 flex flex-col overflow-hidden transition-all duration-300 ease-in-out"
           style={{
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
             width: sidebarCollapsed
               ? "calc(100vw - 5vw)"
               : "calc(100vw - 15vw)",
@@ -1117,7 +1118,7 @@ export default function Playground() {
               </div>
             </div>
           )}
-        </div>
+        </main>
       </div>
 
       <FirmwareInstallModal
