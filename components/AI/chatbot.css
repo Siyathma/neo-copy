@@ -118,6 +118,14 @@
   display: none !important;
 }
 
+/* Ensure chatbot is completely hidden when not visible */
+.chatbot-container-modern[style*="display: none"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 .chatbot-helper-bubble.in-panel {
   top: 68px;
   bottom: auto;
@@ -128,18 +136,6 @@
   font-weight: 600;
 }
 
-.chatbot-helper-bubble .helper-close {
-  background: transparent;
-  border: none;
-  color: rgba(255,255,255,0.9);
-  font-size: 14px;
-  cursor: pointer;
-  padding: 0 4px;
-}
-
-.chatbot-helper-bubble .helper-close:hover {
-  color: #fff;
-}
 
 .chatbot-helper-bubble .helper-arrow {
   position: absolute;
