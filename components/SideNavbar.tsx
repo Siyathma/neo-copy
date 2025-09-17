@@ -498,7 +498,9 @@ export default function SideNavbar({
     finalName: finalName,
   });
 
-  const hasCompletedMission2 = userData?.hasCompletedMission2 || false;
+  // TEMPORARILY DISABLED: Mission 2 completion check - playground is now enabled from the beginning
+  // TODO: Re-enable this logic if playground unlock is needed again
+  // const hasCompletedMission2 = userData?.hasCompletedMission2 || false;
 
   const navItems = [
     {
@@ -519,19 +521,26 @@ export default function SideNavbar({
       href: "/progress",
       active: pathname === "/progress",
     },
-    hasCompletedMission2
-      ? {
-          icon: "/playground.svg",
-          label: "Playground",
-          href: "/playground",
-          active: pathname === "/playground",
-        }
-      : {
-          icon: "/playground.svg",
-          label: "Playground",
-          href: "#",
-          disabled: true as const,
-        },
+    // TEMPORARILY DISABLED: Playground unlock logic - playground is now always enabled
+    // hasCompletedMission2
+    //   ? {
+    //       icon: "/playground.svg",
+    //       label: "Playground",
+    //       href: "/playground",
+    //       active: pathname === "/playground",
+    //     }
+    //   : {
+    //       icon: "/playground.svg",
+    //       label: "Playground",
+    //       href: "#",
+    //       disabled: true as const,
+    //     },
+    {
+      icon: "/playground.svg",
+      label: "Playground",
+      href: "/playground",
+      active: pathname === "/playground",
+    },
     {
       icon: "/demo.svg",
       label: "Demo",
