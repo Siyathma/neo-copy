@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import SideNavbar from "@/components/SideNavbar";
-import MissionProgressBar from "@/components/MissionProgressBar";
+import SegmentedProgressBar from "@/components/SegmentedProgressBar";
 import StepperMissionProgressBar from "@/components/StepperMissionProgressBar";
 import { useSidebar } from "@/context/SidebarContext";
 import {
@@ -384,14 +384,11 @@ export default function MissionsPage() {
 
         {/* Progress */}
         <div className="fixed top-4 right-8 z-50 w-[320px]">
-          <MissionProgressBar
+          <SegmentedProgressBar
             missionLabel={nextLabel}
             xpPoints={xpPoints}
-            progressPercent={
-              missionList.length > 1
-                ? (currentMission / (missionList.length - 1)) * 100
-                : 0
-            }
+            completedMissions={currentMission}
+            totalMissions={missionList.length}
           />
         </div>
 
