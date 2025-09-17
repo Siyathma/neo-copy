@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import { NormalizedMission } from "@/utils/normalizeMission";
-import { updateUserXP } from "@/utils/queries";
+import { updateUserXP, isLastMission, getNextMissionId } from "@/utils/queries";
 
 export default function StandardMissionLayout({
   mission,
@@ -63,6 +63,7 @@ export default function StandardMissionLayout({
   const [isFirstCompletion, setIsFirstCompletion] = useState(true); // Track if this is first completion
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null); // Track when mission started
   const [showPlaygroundUnlock, setShowPlaygroundUnlock] = useState(false); // Track if playground unlock should be shown
+  const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
   const router = useRouter();
   const { userData, updateUserData } = useUser();
 
@@ -70,6 +71,25 @@ export default function StandardMissionLayout({
   useEffect(() => {
     console.log("🎯 showPlaygroundUnlock changed to:", showPlaygroundUnlock);
   }, [showPlaygroundUnlock]);
+
+  // Check if this is the last mission
+  useEffect(() => {
+    const checkIfLastMission = async () => {
+      try {
+        const isLast = await isLastMission(mission.id);
+        setIsLastMissionState(isLast);
+        console.log("🎯 StandardMissionLayout: Is last mission:", isLast);
+      } catch (error) {
+        console.error(
+          "🎯 StandardMissionLayout: Error checking if last mission:",
+          error
+        );
+        setIsLastMissionState(false); // Default to not last on error
+      }
+    };
+
+    checkIfLastMission();
+  }, [mission.id]);
 
   // Load saved state on mount
   useEffect(() => {
@@ -311,42 +331,50 @@ export default function StandardMissionLayout({
     console.log("🎯 handleNextMission called for mission:", mission.id);
     console.log("🎯 isFirstCompletion:", isFirstCompletion);
 
-    // TEMPORARILY DISABLED: Playground unlock logic - playground is now enabled from the beginning
-    // TODO: Re-enable this logic if playground unlock is needed again
-    /*
-    // Check if this is Mission 2 first completion - show playground unlock
-    const isMission2 =
-      mission.id === "M2" || mission.id === "02" || mission.id === "2";
-    if (isMission2 && isFirstCompletion) {
-      console.log(
-        "🎯 Mission 2 - showing playground unlock overlay on next mission"
-      );
-      setShowPlaygroundUnlock(true);
-    } else if (isFirstCompletion) {
-    */
-
     if (isFirstCompletion) {
-      // For all missions (including Mission 2), go directly to next mission
-      // Handle different mission ID formats: "03", "3", "M3", etc.
-      let currentMissionNumber: number;
-      if (mission.id.startsWith("M")) {
-        // Handle "M3" format
-        currentMissionNumber = Number(mission.id.substring(1));
-      } else {
-        // Handle "03", "3" format
-        currentMissionNumber = Number(mission.id);
+      // Check if this is the last mission
+      try {
+        const isLast = await isLastMission(mission.id);
+        console.log("🎯 Is last mission:", isLast);
+
+        if (isLast) {
+          // Last mission completed - go to progress page to celebrate
+          console.log(
+            "🎯 Last mission completed - navigating to progress page"
+          );
+          router.push("/progress");
+        } else {
+          // Not the last mission - go to next mission
+          // Handle different mission ID formats: "03", "3", "M3", etc.
+          let currentMissionNumber: number;
+          if (mission.id.startsWith("M")) {
+            // Handle "M3" format
+            currentMissionNumber = Number(mission.id.substring(1));
+          } else {
+            // Handle "03", "3" format
+            currentMissionNumber = Number(mission.id);
+          }
+
+          // Try to get the next mission ID dynamically
+          const nextMissionId = await getNextMissionId(currentMissionNumber);
+
+          if (nextMissionId) {
+            console.log("🎯 Next mission ID:", nextMissionId);
+            console.log("🎯 Full URL:", `/missions/${nextMissionId}`);
+            router.push(`/missions/${nextMissionId}`);
+          } else {
+            // Fallback to progress page if no next mission found
+            console.log(
+              "🎯 No next mission found - navigating to progress page"
+            );
+            router.push("/progress");
+          }
+        }
+      } catch (error) {
+        console.error("🎯 Error checking if last mission:", error);
+        // Fallback to progress page on error
+        router.push("/progress");
       }
-
-      const nextMissionNumber = currentMissionNumber + 1;
-      const nextMissionId = String(nextMissionNumber).padStart(2, "0");
-
-      console.log("🎯 Current mission ID:", mission.id);
-      console.log("🎯 Current mission number:", currentMissionNumber);
-      console.log("🎯 Next mission number:", nextMissionNumber);
-      console.log("🎯 Next mission ID:", nextMissionId);
-      console.log("🎯 Full URL:", `/missions/${nextMissionId}`);
-
-      router.push(`/missions/${nextMissionId}`);
     } else {
       // For practice completion, go back to missions list
       console.log("🎯 Practice completion - going back to missions list");
@@ -848,18 +876,22 @@ export default function StandardMissionLayout({
             nextMissionText={
               isFirstCompletion
                 ? (() => {
-                    // Handle different mission ID formats for display text
-                    let currentMissionNumber: number;
-                    if (mission.id.startsWith("M")) {
-                      currentMissionNumber = Number(mission.id.substring(1));
+                    if (isLastMissionState) {
+                      return "View Progress";
                     } else {
-                      currentMissionNumber = Number(mission.id);
+                      // Show next mission number
+                      let currentMissionNumber: number;
+                      if (mission.id.startsWith("M")) {
+                        currentMissionNumber = Number(mission.id.substring(1));
+                      } else {
+                        currentMissionNumber = Number(mission.id);
+                      }
+                      const nextMissionNumber = currentMissionNumber + 1;
+                      return `Mission ${String(nextMissionNumber).padStart(
+                        2,
+                        "0"
+                      )}`;
                     }
-                    const nextMissionNumber = currentMissionNumber + 1;
-                    return `Mission ${String(nextMissionNumber).padStart(
-                      2,
-                      "0"
-                    )}`;
                   })()
                 : "Back to Missions"
             }

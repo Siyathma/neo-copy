@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { getNextMissionId } from "@/utils/queries";
 
 interface HelpAcceptedOverlayProps {
   message?: string;
@@ -51,16 +52,21 @@ export default function HelpAcceptedOverlay({
             currentMissionNumber = Number(currentMissionId);
           }
 
-          const nextMissionNumber = currentMissionNumber + 1;
-          const nextMissionId = String(nextMissionNumber).padStart(2, "0");
-
-          if (nextMissionNumber <= 12) {
-            // Assuming there are 12 missions
-            router.push(`/missions/${nextMissionId}?showIntro=true`);
-          } else {
-            // If no more missions, go to missions page
-            router.push("/missions");
-          }
+          // Try to get the next mission ID dynamically
+          getNextMissionId(currentMissionNumber)
+            .then((nextMissionId) => {
+              if (nextMissionId) {
+                router.push(`/missions/${nextMissionId}?showIntro=true`);
+              } else {
+                // If no more missions, go to progress page
+                router.push("/progress");
+              }
+            })
+            .catch((error) => {
+              console.error("Error getting next mission ID:", error);
+              // Fallback to progress page on error
+              router.push("/progress");
+            });
         }
       }, autoNavigateDelay);
 

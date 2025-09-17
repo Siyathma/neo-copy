@@ -10,6 +10,7 @@ import { useUser } from "@/context/UserContext";
 import { useSidebar } from "@/context/SidebarContext";
 import BasicAuthGuard from "@/components/BasicAuthGuard";
 import { supabase } from "@/lib/supabaseClient";
+import { getAllMissionsMeta, getNextMissionId } from "@/utils/queries";
 
 function useTypingEffect(text: string, speed = 30) {
   const [displayed, setDisplayed] = useState("");
@@ -33,6 +34,8 @@ function useTypingEffect(text: string, speed = 30) {
 
 export default function HomePage() {
   const [hydrated, setHydrated] = useState(false);
+  const [totalMissions, setTotalMissions] = useState(5); // Default fallback
+  const [nextMissionId, setNextMissionId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const { sidebarCollapsed } = useSidebar();
   const router = useRouter();
@@ -397,16 +400,43 @@ export default function HomePage() {
     };
   }, [userData?._id, updateUserData]);
 
+  // Fetch mission data to determine total missions and next mission
+  useEffect(() => {
+    const fetchMissionData = async () => {
+      try {
+        const allMissions = await getAllMissionsMeta();
+        if (allMissions.length > 0) {
+          setTotalMissions(allMissions.length);
+
+          // Get next mission ID dynamically
+          const currentMission = userData?.missionProgress || 0;
+          const nextId = await getNextMissionId(currentMission);
+          setNextMissionId(nextId);
+        }
+      } catch (error) {
+        console.error("Error fetching mission data:", error);
+        // Keep default values on error
+      }
+    };
+
+    if (userData) {
+      fetchMissionData();
+    }
+  }, [userData]);
+
   // Real user data for mission progress
-  const totalSteps = 5; // Total number of missions
+  const totalSteps = totalMissions; // Dynamic total number of missions
   const completedSteps = userData?.missionProgress || 0; // Current mission progress
   const xpPoints = userData?.xp || 0; // User's XP points
 
-  // Determine the next mission (assuming missionProgress is the last completed mission)
-  // Mission UIDs are strings like "01", "02", etc.
-  const nextMissionNumber = (userData?.missionProgress ?? 0) + 1;
-  const nextMission = String(nextMissionNumber).padStart(2, "0");
-  const missionLabel = `Mission ${nextMission}`;
+  // Determine if all missions are completed
+  const isAllMissionsComplete = completedSteps >= totalSteps;
+
+  // Determine the next mission or completion state
+  const nextMission = nextMissionId || "01"; // Fallback to Mission 01
+  const missionLabel = isAllMissionsComplete
+    ? "All Missions Complete!"
+    : `Mission ${nextMission}`;
 
   const progressPercent =
     totalSteps > 0 ? ((userData?.missionProgress || 0) / totalSteps) * 100 : 0;
@@ -438,9 +468,15 @@ export default function HomePage() {
           </div>
           <LetsGoButton
             style={{ width: 200, height: 60 }}
-            onClick={() => router.push(`/missions/${nextMission}`)}
+            onClick={() => {
+              if (isAllMissionsComplete) {
+                router.push("/progress");
+              } else {
+                router.push(`/missions/${nextMission}`);
+              }
+            }}
           >
-            Lets Go
+            {isAllMissionsComplete ? "View Progress" : "Lets Go"}
           </LetsGoButton>
         </div>
         <motion.div
@@ -460,7 +496,14 @@ export default function HomePage() {
         </motion.div>
       </div>
     );
-  }, [router, mainTextStep, subTextStep, nextMission, userName]);
+  }, [
+    router,
+    mainTextStep,
+    subTextStep,
+    nextMission,
+    userName,
+    isAllMissionsComplete,
+  ]);
 
   // Default Home (after Mission 2)
   const defaultHomeContent = (
@@ -505,17 +548,27 @@ export default function HomePage() {
           {/* Mission Card */}
           <div className="rounded-2xl overflow-hidden shadow bg-white relative flex flex-col max-w-3xl w-full">
             <Image
-              src="/continue mission-image.png"
-              alt="Mission"
+              src={
+                isAllMissionsComplete
+                  ? "/all-missions-complete-image.png"
+                  : "/continue mission-image.png"
+              }
+              alt={isAllMissionsComplete ? "All Missions Complete" : "Mission"}
               width={500}
               height={300}
               className="object-cover w-full h-[200px] sm:h-[250px] md:h-[300px]"
             />
             <button
-              onClick={() => router.push(`/missions/${nextMission}`)}
+              onClick={() => {
+                if (isAllMissionsComplete) {
+                  router.push("/progress");
+                } else {
+                  router.push(`/missions/${nextMission}`);
+                }
+              }}
               className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 bg-black text-white font-bold rounded-full px-4 sm:px-6 md:px-8 py-2 sm:py-3 flex items-center gap-2 text-sm sm:text-base md:text-lg shadow-lg hover:bg-[#222] transition"
             >
-              Continue mission{" "}
+              {isAllMissionsComplete ? "View Progress" : "Continue mission"}{" "}
               <span className="inline-block">
                 <svg
                   width="20"
