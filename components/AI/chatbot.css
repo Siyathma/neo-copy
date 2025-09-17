@@ -113,6 +113,11 @@
   z-index: 2;
 }
 
+/* Hide helper bubble when chatbot is expanded */
+.chatbot-container-modern.expanded .chatbot-helper-bubble {
+  display: none !important;
+}
+
 .chatbot-helper-bubble.in-panel {
   top: 68px;
   bottom: auto;
