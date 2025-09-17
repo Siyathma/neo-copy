@@ -401,18 +401,27 @@ export default function HomePage() {
     };
   }, [userData?._id, updateUserData]);
 
-  // Fetch mission data to determine total missions and next mission
+  // OPTIMIZATION: Fetch mission data to determine total missions and next mission
   useEffect(() => {
     const fetchMissionData = async () => {
       try {
+        // OPTIMIZATION: Only fetch mission count, not all mission data
         const allMissions = await getAllMissionsMeta();
         if (allMissions.length > 0) {
           setTotalMissions(allMissions.length);
 
-          // Get next mission ID dynamically
+          // OPTIMIZATION: Calculate next mission ID locally instead of database call
           const currentMission = userData?.missionProgress || 0;
-          const nextId = await getNextMissionId(currentMission);
-          setNextMissionId(nextId);
+          const nextMissionNumber = currentMission + 1;
+
+          // Check if next mission exists
+          const nextMissionExists = nextMissionNumber <= allMissions.length;
+          if (nextMissionExists) {
+            const nextId = String(nextMissionNumber).padStart(2, "0");
+            setNextMissionId(nextId);
+          } else {
+            setNextMissionId(null); // No next mission
+          }
         }
       } catch (error) {
         console.error("Error fetching mission data:", error);
@@ -420,10 +429,12 @@ export default function HomePage() {
       }
     };
 
-    if (userData) {
+    // OPTIMIZATION: Only fetch mission data once when userData is available
+    if (userData && totalMissions === 5) {
+      // Only fetch if still using default value
       fetchMissionData();
     }
-  }, [userData]);
+  }, [userData, totalMissions]);
 
   // Real user data for mission progress
   const totalSteps = totalMissions; // Dynamic total number of missions
