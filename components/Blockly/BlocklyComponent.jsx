@@ -32,7 +32,7 @@ import { useUser } from "@/context/UserContext";
 Blockly.setLocale(En);
 
 const BlocklyComponent = (
-  { generatedCode, setGeneratedCode, onWorkspaceChange },
+  { generatedCode, setGeneratedCode, onWorkspaceChange, onUndoStateChange },
   ref
 ) => {
   // Sidebar context
@@ -64,6 +64,16 @@ const BlocklyComponent = (
   // Undo system state
   const [undoStack, setUndoStack] = useState([]);
   const [canUndo, setCanUndo] = useState(false);
+
+  // Notify parent component when undo state changes
+  useEffect(() => {
+    if (onUndoStateChange) {
+      onUndoStateChange({
+        canUndo,
+        undoFunction: undoLastAction
+      });
+    }
+  }, [canUndo, onUndoStateChange]);
 
   // Pin toggle function
   const togglePin = useCallback(() => {
@@ -1447,36 +1457,6 @@ const BlocklyComponent = (
           </button>
         </div>
 
-        {/* Undo Button - Only show in Blocks tab */}
-        {activeTab === "Blocks" && (
-          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-20">
-            <button
-              onClick={undoLastAction}
-              disabled={!canUndo}
-              className={`flex items-center gap-2 px-4 py-2 font-semibold text-sm border transition-colors duration-150 ${
-                canUndo
-                  ? "bg-blue-500 border-blue-500 text-white hover:bg-blue-600 shadow-lg"
-                  : "bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed"
-              } rounded-full`}
-              title={canUndo ? "Undo last action (Ctrl+Z)" : "No actions to undo"}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M3 7v6h6" />
-                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
-              </svg>
-              <span className="ml-1 font-bold">Undo</span>
-            </button>
-          </div>
-        )}
 
         {/* Main Content Area */}
         <div className="z-5 flex-grow w-full">
