@@ -927,29 +927,32 @@ export default function SideNavbar({
 
           {/* Help Menu Item */}
           <div
+            ref={helpMenuRef}
             className="flex flex-col"
             style={{
               width: sidebarCollapsed ? "2.5vw" : "85%",
               minWidth: sidebarCollapsed ? "35px" : "110px",
               maxWidth: sidebarCollapsed ? "50px" : "180px",
-              paddingLeft: sidebarCollapsed ? "0" : "1vw",
-              paddingRight: sidebarCollapsed ? "0" : "1vw",
             }}
           >
             {/* Help Button */}
             <div
-              ref={helpMenuRef}
               className="flex flex-row items-center rounded-2xl transition-colors cursor-pointer hover:bg-[#F0F4F8]"
               style={{
+                width: "100%",
                 gap: "1.2vw",
                 padding: sidebarCollapsed ? "0.8vh 0" : "0.8vh 1vw",
                 justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                flexDirection: sidebarCollapsed ? "column" : "row",
               }}
               onClick={() => setHelpMenuOpen(!helpMenuOpen)}
             >
-              {/* Help Icon */}
-              <div
-                className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
                 style={{
                   width: "1.5vw",
                   height: "1.5vw",
@@ -959,21 +962,22 @@ export default function SideNavbar({
                   maxHeight: "30px",
                 }}
               >
-                <Image
-                  src="/help.svg"
-                  alt="Help"
-                  width={25}
-                  height={25}
-                  style={{
-                    width: "1vw",
-                    height: "1vw",
-                    minWidth: "12px",
-                    minHeight: "12px",
-                    maxWidth: "20px",
-                    maxHeight: "20px",
-                  }}
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="#222E3A"
+                  strokeWidth="2"
+                  fill="none"
                 />
-              </div>
+                <path
+                  d="M12 6v6M12 16h.01"
+                  stroke="#222E3A"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
 
               {!sidebarCollapsed && (
                 <span
@@ -986,11 +990,36 @@ export default function SideNavbar({
                 </span>
               )}
 
-              {/* Caret Icon */}
+              {/* Caret Icon - Show below help icon when collapsed */}
+              {sidebarCollapsed && (
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  className={`transition-transform ${
+                    helpMenuOpen ? "rotate-180" : ""
+                  }`}
+                  style={{
+                    marginTop: "0.2vh",
+                  }}
+                >
+                  <path
+                    d="M6 9l6 6 6-6"
+                    stroke="#222E3A"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+
+              {/* Caret Icon - Show inline when expanded */}
               {!sidebarCollapsed && (
                 <svg
-                  width="12"
-                  height="12"
+                  width="14"
+                  height="14"
                   viewBox="0 0 24 24"
                   fill="none"
                   aria-hidden="true"
@@ -1010,21 +1039,25 @@ export default function SideNavbar({
             </div>
 
             {/* FAQ and Contact Us - Inline below Help, not in popup */}
-            {helpMenuOpen && !sidebarCollapsed && (
+            {helpMenuOpen && (
               <div
-                className="ml-2 mt-1"
+                className="mt-1"
                 style={{
-                  marginLeft: "0.5vw",
+                  marginLeft: sidebarCollapsed ? "0" : "0.5vw",
                   marginTop: "0.5vh",
                   gap: "0.5vh",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: sidebarCollapsed ? "center" : "flex-start",
                 }}
               >
                 {/* FAQ Item */}
                 <div
                   className="flex items-center rounded-lg hover:bg-[#F0F4F8] cursor-pointer"
                   style={{
-                    gap: "1.2vw",
-                    padding: "0.6vh 0.8vw",
+                    gap: sidebarCollapsed ? "0" : "1.2vw",
+                    padding: sidebarCollapsed ? "0.6vh 0" : "0.6vh 0.8vw",
+                    justifyContent: sidebarCollapsed ? "center" : "flex-start",
                   }}
                   onMouseDown={(e) => {
                     e.preventDefault();
@@ -1036,40 +1069,43 @@ export default function SideNavbar({
                   }}
                 >
                   <div
-                    className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+                    className="rounded-full bg-white flex items-center justify-center"
                     style={{
-                      width: "1vw",
-                      height: "1vw",
-                      minWidth: "12px",
-                      minHeight: "12px",
-                      maxWidth: "20px",
-                      maxHeight: "20px",
+                      width: "1.5vw",
+                      height: "1.5vw",
+                      minWidth: "20px",
+                      minHeight: "20px",
+                      maxWidth: "30px",
+                      maxHeight: "30px",
                     }}
                   >
                     <Image
                       src="/help-icon.png"
                       alt="FAQ"
-                      width={8}
-                      height={8}
+                      width={16}
+                      height={16}
                       className="object-contain"
                     />
                   </div>
-                  <span
-                    className="text-[#222E3A]"
-                    style={{
-                      fontSize: "0.8vw",
-                    }}
-                  >
-                    FAQ
-                  </span>
+                  {!sidebarCollapsed && (
+                    <span
+                      className="text-[#222E3A]"
+                      style={{
+                        fontSize: "0.8vw",
+                      }}
+                    >
+                      FAQ
+                    </span>
+                  )}
                 </div>
 
                 {/* Contact Us Item */}
                 <div
                   className="flex items-center rounded-lg hover:bg-[#F0F4F8] cursor-pointer"
                   style={{
-                    gap: "1.2vw",
-                    padding: "0.6vh 0.8vw",
+                    gap: sidebarCollapsed ? "0" : "1.2vw",
+                    padding: sidebarCollapsed ? "0.6vh 0" : "0.6vh 0.8vw",
+                    justifyContent: sidebarCollapsed ? "center" : "flex-start",
                   }}
                   onMouseDown={(e) => {
                     e.preventDefault();
@@ -1081,19 +1117,19 @@ export default function SideNavbar({
                   }}
                 >
                   <div
-                    className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+                    className="rounded-full bg-white flex items-center justify-center"
                     style={{
-                      width: "1vw",
-                      height: "1vw",
-                      minWidth: "12px",
-                      minHeight: "12px",
-                      maxWidth: "20px",
-                      maxHeight: "20px",
+                      width: "1.5vw",
+                      height: "1.5vw",
+                      minWidth: "20px",
+                      minHeight: "20px",
+                      maxWidth: "30px",
+                      maxHeight: "30px",
                     }}
                   >
                     <svg
-                      width="8"
-                      height="8"
+                      width="16"
+                      height="16"
                       viewBox="0 0 24 24"
                       fill="none"
                       aria-hidden="true"
@@ -1107,14 +1143,16 @@ export default function SideNavbar({
                       />
                     </svg>
                   </div>
-                  <span
-                    className="text-[#222E3A]"
-                    style={{
-                      fontSize: "0.8vw",
-                    }}
-                  >
-                    Contact Us
-                  </span>
+                  {!sidebarCollapsed && (
+                    <span
+                      className="text-[#222E3A]"
+                      style={{
+                        fontSize: "0.8vw",
+                      }}
+                    >
+                      Contact Us
+                    </span>
+                  )}
                 </div>
               </div>
             )}
