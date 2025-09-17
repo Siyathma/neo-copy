@@ -614,7 +614,7 @@ export default function HomePage() {
                 Boxing Champ
               </div>
               <div className="text-sm sm:text-base text-[#555] font-normal">
-                Lorem ipsum dolor sit amet consectetur.
+              Neo's gonna punch! Test your speed and strength with Boxing Champion.
               </div>
             </div>
             {/* Right: Image */}
