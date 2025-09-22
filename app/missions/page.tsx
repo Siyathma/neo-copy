@@ -286,11 +286,9 @@ export default function MissionsPage() {
               hasCompletedMission2: (freshUserData.current_mission || 0) >= 2,
             });
 
-            // Trigger a refresh of missions with a small delay to ensure user data is updated
+            // Trigger a refresh of missions by updating the refresh trigger
             console.log("🎯 [Missions] Triggering mission list refresh");
-            setTimeout(() => {
-              refreshMissions();
-            }, 100);
+            setRefreshTrigger((prev) => prev + 1);
           }
         } catch (error) {
           console.error("🎯 [Missions] Failed to refresh user data:", error);
@@ -309,7 +307,7 @@ export default function MissionsPage() {
         handleMissionCompleted as unknown as EventListener
       );
     };
-  }, [userData?._id, updateUserData]);
+  }, [userData?._id, updateUserData, refreshMissions]);
 
   if (loading) {
     return (

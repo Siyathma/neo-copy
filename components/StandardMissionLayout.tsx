@@ -15,6 +15,7 @@ import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import { NormalizedMission } from "@/utils/normalizeMission";
 import { updateUserXP, isLastMission, getNextMissionId } from "@/utils/queries";
+import { supabase } from "@/lib/supabaseClient";
 
 export default function StandardMissionLayout({
   mission,
@@ -72,10 +73,19 @@ export default function StandardMissionLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
-    setCanUndo(newCanUndo);
-    setUndoFunction(() => newUndoFunction);
-  }, []);
+  const handleUndoStateChange = useCallback(
+    ({
+      canUndo: newCanUndo,
+      undoFunction: newUndoFunction,
+    }: {
+      canUndo: boolean;
+      undoFunction: (() => void) | null;
+    }) => {
+      setCanUndo(newCanUndo);
+      setUndoFunction(() => newUndoFunction);
+    },
+    []
+  );
 
   // Debug playground unlock state changes
   useEffect(() => {
@@ -431,81 +441,167 @@ export default function StandardMissionLayout({
   };
 
   const handleFinish = async () => {
-    try {
-      // Update user XP with mission total points
-      if (userData?._id) {
+    // Debug user data state
+    console.log("🎯 handleFinish called - User data debug:", {
+      userData: userData,
+      userId: userData?._id,
+      hasUserData: !!userData,
+      userDataKeys: userData ? Object.keys(userData) : [],
+      missionId: mission.id,
+    });
+
+    // Get user ID from Supabase auth directly as fallback
+    let userId = userData?._id;
+
+    if (!userId) {
+      console.log(
+        "🔄 No user ID in userData, trying to get from Supabase auth..."
+      );
+      try {
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser();
+        if (user && !error) {
+          userId = user.id;
+          console.log("✅ Got user ID from Supabase auth:", userId);
+        } else {
+          console.error("❌ Failed to get user from Supabase auth:", error);
+        }
+      } catch (error) {
+        console.error("❌ Error getting user from Supabase auth:", error);
+      }
+    }
+
+    if (!userId) {
+      console.error("❌ No user ID available for mission completion");
+      console.error("❌ User data state:", {
+        userData,
+        userId,
+        hasUserData: !!userData,
+        userDataType: typeof userData,
+        userDataKeys: userData ? Object.keys(userData) : [],
+      });
+
+      // Still show congrats card for user experience
+      setIsFirstCompletion(true);
+      onFinish?.();
+      setShowCongrats(true);
+      return;
+    }
+
+    let retries = 3;
+    let success = false;
+    let finalResult = null;
+
+    console.log(
+      `🎯 Starting mission completion for ${mission.id} with user ID: ${userId}`
+    );
+
+    // Retry logic for mission completion
+    while (retries > 0 && !success) {
+      try {
+        console.log(
+          `🔄 Retry ${4 - retries}: Attempting mission completion for ${
+            mission.id
+          }`
+        );
+
         const result = await updateUserXP(
-          userData._id,
+          userId,
           mission.id,
           mission.totalPoints
         );
 
         if (result.success) {
           console.log(
-            `🎯 Mission ${mission.id} completed successfully: ${result.message}`
+            `✅ Mission ${mission.id} completed successfully: ${result.message}`
           );
-          console.log(
-            "🎯 Setting isFirstCompletion to TRUE (first completion)"
-          );
-          setIsFirstCompletion(true); // This is first completion
-
-          // Update local user data
-          const isMission2 =
-            mission.id === "M2" || mission.id === "02" || mission.id === "2";
-          updateUserData({
-            xp: (userData.xp || 0) + result.xpAdded,
-            missionProgress: result.missionProgress,
-            hasCompletedMission2: isMission2
-              ? true
-              : userData.hasCompletedMission2,
-          });
-
-          // Trigger a custom event to refresh user data in parent components
-          window.dispatchEvent(
-            new CustomEvent("missionCompleted", {
-              detail: {
-                missionId: mission.id,
-                xpAdded: result.xpAdded,
-                newMissionProgress: result.missionProgress,
-              },
-            })
-          );
+          success = true;
+          finalResult = result;
+          break;
         } else {
           console.log(
-            `🎯 Mission ${mission.id} already completed: ${result.message}`
+            `🔄 Retry ${4 - retries}: Mission completion failed: ${
+              result.message
+            }`
           );
-          console.log(
-            "🎯 Setting isFirstCompletion to FALSE (practice completion)"
-          );
-          setIsFirstCompletion(false); // This is practice completion
-          // Still show congrats for practice completion
+          retries--;
+
+          if (retries > 0) {
+            console.log(`⏳ Waiting 1 second before retry...`);
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+        }
+      } catch (error) {
+        console.error(
+          `🔄 Retry ${4 - retries}: Error completing mission:`,
+          error
+        );
+        retries--;
+
+        if (retries > 0) {
+          console.log(`⏳ Waiting 1 second before retry...`);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
         }
       }
-
-      onFinish?.(); // Notify parent that finish was clicked
-
-      // Stop the mission timer
-      if (
-        typeof window !== "undefined" &&
-        (window as any).missionTimerControls
-      ) {
-        (window as any).missionTimerControls.pause();
-      }
-      // Always show congrats card first
-      setShowCongrats(true);
-    } catch (error) {
-      console.error("Error updating user XP:", error);
-      // Stop the mission timer
-      if (
-        typeof window !== "undefined" &&
-        (window as any).missionTimerControls
-      ) {
-        (window as any).missionTimerControls.pause();
-      }
-      // Still show congrats even if XP update fails
-      onFinish?.();
-      setShowCongrats(true);
     }
+
+    // Handle the result
+    if (success && finalResult) {
+      console.log("🎯 Setting isFirstCompletion to TRUE (first completion)");
+      setIsFirstCompletion(true); // This is first completion
+
+      // Update local user data
+      const isMission2 =
+        mission.id === "M2" || mission.id === "02" || mission.id === "2";
+      updateUserData({
+        xp: (userData?.xp || 0) + finalResult.xpAdded,
+        missionProgress: finalResult.missionProgress,
+        hasCompletedMission2: isMission2
+          ? true
+          : userData?.hasCompletedMission2 || false,
+      });
+
+      // Trigger a custom event to refresh user data in parent components
+      console.log("🎯 Dispatching missionCompleted event:", {
+        missionId: mission.id,
+        xpAdded: finalResult.xpAdded,
+        newMissionProgress: finalResult.missionProgress,
+      });
+      window.dispatchEvent(
+        new CustomEvent("missionCompleted", {
+          detail: {
+            missionId: mission.id,
+            xpAdded: finalResult.xpAdded,
+            newMissionProgress: finalResult.missionProgress,
+          },
+        })
+      );
+    } else if (finalResult && !finalResult.success) {
+      // Mission already completed (practice completion)
+      console.log(
+        `🎯 Mission ${mission.id} already completed: ${finalResult.message}`
+      );
+      console.log(
+        "🎯 Setting isFirstCompletion to FALSE (practice completion)"
+      );
+      setIsFirstCompletion(false); // This is practice completion
+    } else {
+      // All retries failed
+      console.error("❌ Failed to complete mission after 3 retries");
+      // Still show congrats card for user experience
+      setIsFirstCompletion(true);
+    }
+
+    onFinish?.(); // Notify parent that finish was clicked
+
+    // Stop the mission timer
+    if (typeof window !== "undefined" && (window as any).missionTimerControls) {
+      (window as any).missionTimerControls.pause();
+    }
+    // Always show congrats card first
+    setShowCongrats(true);
   };
 
   useEffect(() => {
@@ -634,7 +730,7 @@ export default function StandardMissionLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
-          onUndo={undoFunction}
+          onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
         />
