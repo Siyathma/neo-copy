@@ -116,46 +116,59 @@ const BlocklyComponent = (
     const xml = Blockly.Xml.workspaceToDom(workspaceRef.current);
     const xmlText = Blockly.Xml.domToText(xml);
     
+    console.log("💾 Saving workspace state for undo");
+    
     setUndoStack(prev => {
       const newStack = [...prev, xmlText];
       // Keep only last 10 states to prevent memory issues
-      return newStack.slice(-10);
+      const limitedStack = newStack.slice(-10);
+      console.log("💾 Undo stack updated, length:", limitedStack.length);
+      return limitedStack;
     });
     setCanUndo(true);
   }, []);
 
   const undoLastAction = useCallback(() => {
-    if (!workspaceRef.current || undoStack.length === 0) return;
+    if (!workspaceRef.current || undoStack.length === 0) {
+      console.log("❌ Cannot undo: no workspace or empty undo stack");
+      return;
+    }
     
-    // Get the last saved state
-    const lastState = undoStack[undoStack.length - 1];
+    console.log("🔄 Attempting undo, undo stack length:", undoStack.length);
     
-    // Save current state before undoing (for potential redo)
-    const currentXml = Blockly.Xml.workspaceToDom(workspaceRef.current);
-    const currentXmlText = Blockly.Xml.domToText(currentXml);
+    // Get the previous state (second to last in stack)
+    const previousState = undoStack[undoStack.length - 1];
     
     try {
       // Load the previous state
-      const xml = Blockly.utils.xml.textToDom(lastState);
+      const xml = Blockly.utils.xml.textToDom(previousState);
       isLoadingWorkspace.current = true;
+      
+      // Clear workspace and load the previous state
       Blockly.Xml.clearWorkspaceAndLoadFromXml(xml, workspaceRef.current);
       isLoadingWorkspace.current = false;
       
-      // Update undo stack
+      // Update undo stack - remove the state we just used
       setUndoStack(prev => {
         const newStack = [...prev];
         newStack.pop(); // Remove the state we just used
+        console.log("🔄 Updated undo stack length:", newStack.length);
+        
+        // Update canUndo state based on the new stack length
+        setCanUndo(newStack.length > 0);
+        
         return newStack;
       });
       
-      // Update canUndo state
-      setCanUndo(undoStack.length > 1);
-      
       // Save the restored state to localStorage
-      const xmlText = Blockly.Xml.domToText(xml);
-      localStorage.setItem("blocklyWorkspace", xmlText);
+      localStorage.setItem("blocklyWorkspace", previousState);
       
-      console.log("✅ Undo successful");
+      // Trigger workspace change to update code generation
+      setTimeout(() => {
+        generateCode();
+      }, 100);
+      
+      console.log("✅ Undo successful - blocks restored to workspace");
     } catch (error) {
       console.error("❌ Error during undo:", error);
       isLoadingWorkspace.current = false;
@@ -899,9 +912,9 @@ const BlocklyComponent = (
         // Ignore events fired while programmatically loading/restoring workspace
         if (isLoadingWorkspace.current) return;
         
-        // Save state before deletion for undo functionality
-        if (event.type === "delete") {
-          console.log("🔄 Block deletion detected, saving state for undo");
+        // Save state before deletion or creation for undo functionality
+        if (event.type === "delete" || event.type === "create") {
+          console.log("🔄 Block", event.type, "detected, saving state for undo");
           saveWorkspaceState();
         }
         
