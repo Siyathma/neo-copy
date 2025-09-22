@@ -5,8 +5,10 @@ interface ToggleConnectButtonProps {
   onToggle: (connected: boolean) => void;
   connectionStatus: string;
   setConnectionStatus: React.Dispatch<string>;
-  onConnectionTypeChange?: (type: "bluetooth" | "serial" | "none") => void;
-  connectionType: "bluetooth" | "serial" | "none";
+  onConnectionTypeChange?: (type: "bluetooth" | "serial") => void;
+  connectionType: "bluetooth" | "serial";
+  showPowerUp?: boolean;
+  onPowerUp?: () => void;
 }
 
 export default function ToggleConnectButton({
@@ -14,6 +16,8 @@ export default function ToggleConnectButton({
   onConnectionTypeChange,
   connectionStatus,
   connectionType,
+  showPowerUp = false,
+  onPowerUp,
 }: ToggleConnectButtonProps) {
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -38,12 +42,13 @@ export default function ToggleConnectButton({
   }, [showDropdown]);
 
   const handleConnectionTypeClick = () => {
-    if (connectionStatus === "disconnected") {
-      setShowDropdown(!showDropdown);
+    if (showPowerUp || connectionStatus === "disconnected") {
+      // Show power up popup when disconnected
+      onPowerUp?.();
     }
   };
 
-  const handleConnectionTypeSelect = (type: "bluetooth" | "serial" | "none") => {
+  const handleConnectionTypeSelect = (type: "bluetooth" | "serial") => {
     setShowDropdown(false);
     onConnectionTypeChange?.(type);
   };
@@ -67,14 +72,21 @@ export default function ToggleConnectButton({
   let pillText = "";
   let textColor = "";
 
-  if (connectionStatus === "connected") {
+  if (showPowerUp) {
+    // Power Up state - red Connect button
+    pillColor = "bg-[#FF4D4F] border-[#FF4D4F]";
+    iconBg = "bg-transparent border-[#FF4D4F]";
+    pillText = "Connect";
+    textColor = "text-white";
+  } else if (connectionStatus === "connected") {
     pillColor = "bg-[#00EF34] border-[#00EF34]";
     iconBg = "bg-[#00EF34] border-[#00EF34]";
     iconSrc = "/connected-icon.png";
     pillText = "Connected";
     textColor = "text-black";
   } else if (connectionStatus === "disconnected") {
-    pillColor = "bg-[#FF4D4F] border-[#FF4D4F]";
+    // Always red color for Connect button
+    pillColor = "bg-[#FF4D4F] border-[#FF4D4F]"; // Red for all connection types
     iconBg = "bg-transparent border-[#FF4D4F]";
     pillText = "Connect";
     textColor = "text-white";
@@ -93,9 +105,22 @@ export default function ToggleConnectButton({
       <div
         className={`flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer border-2 ${iconBg}`}
         onClick={handleConnectionTypeClick}
-        title={pillText}
+        title={`${pillText} - Click to change connection type`}
       >
-        {connectionStatus === "connected" ? (
+        {showPowerUp ? (
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="white"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+        ) : connectionStatus === "connected" ? (
              <img src={iconSrc} alt={pillText} className="w-5 h-5" />
         ) : connectionStatus === "disconnected" ? (
           connectionType === "bluetooth" ? (
@@ -167,17 +192,6 @@ export default function ToggleConnectButton({
               <div className="flex items-center gap-2">
                 <img src="/usb-port.png" alt="USB" className="w-4 h-4" />
                 USB
-              </div>
-            </button>
-            <button
-              onClick={() => handleConnectionTypeSelect("none")}
-              className="w-full text-left px-3 py-2 text-sm text-[#222E3A] hover:bg-[#d5efff] transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                </svg>
-                No Device
               </div>
             </button>
           </div>

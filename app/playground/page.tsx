@@ -90,12 +90,13 @@ export default function Playground() {
   const [generatedCode, setGeneratedCode] = useState("");
   const [isConnected, setIsConnected] = useState(false);
   const [connectionType, setConnectionType] = useState<
-    "bluetooth" | "serial" | "none"
+    "bluetooth" | "serial"
   >("bluetooth");
   const [connectionStatus, setConnectionStatus] = useState("disconnected");
   const [dashboardActive, setDashboardActive] = useState(false);
   const [tryingToConnect, setTryingToConnect] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [showPowerUp, setShowPowerUp] = useState(true); // Start with power up state
   const [selectedSensor, setSelectedSensor] = useState<"ldr" | "ultrasound">(
     "ldr"
   );
@@ -714,13 +715,15 @@ export default function Playground() {
     }
   }, []);
 
-  const onConnectionTypeChange = (type: "bluetooth" | "serial" | "none") => {
+  const onConnectionTypeChange = (type: "bluetooth" | "serial") => {
     if (isConnected) onConnectToggle(false);
     setConnectionType(type);
-    if (type === "none") {
-      setConnectionStatus("disconnected");
-      setIsConnected(false);
-    }
+    setShowPowerUp(false); // Exit power up state when connection type is selected
+    setShowConnectionTypePopup(false); // Close popup
+  };
+
+  const handlePowerUp = () => {
+    setShowConnectionTypePopup(true);
   };
 
   useEffect(() => {
@@ -874,7 +877,8 @@ export default function Playground() {
             onConnectionTypeChange={onConnectionTypeChange}
             connectionType={connectionType}
             isUploading={isUploading}
-            onPowerUp={() => setShowConnectionTypePopup(true)}
+            showPowerUp={showPowerUp}
+            onPowerUp={handlePowerUp}
           />
 
           {dashboardActive ? (
@@ -1229,7 +1233,16 @@ export default function Playground() {
       {/* 2. CONNECTION TYPE SELECTION POPUP */}
       {showConnectionTypePopup && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 border-2 border-blue-300">
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl p-6 w-96 mx-4 border-2 border-blue-300 relative">
+            {/* Black Close Button */}
+            <button
+              onClick={() => setShowConnectionTypePopup(false)}
+              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
             <div className="text-center mb-6">
               <div className="w-16 h-16 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg
@@ -1368,31 +1381,23 @@ export default function Playground() {
               </button>
             </div>
 
-            <div className="mt-6 flex gap-3">
-              <button
-                onClick={() => {
-                  setShowConnectionTypePopup(false);
-                }}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setShowConnectionTypePopup(false);
-                }}
-                className="flex-1 px-4 py-2 bg-[#00AEEF] text-white rounded-lg hover:bg-[#0078D4] transition-colors"
-              >
-                Confirm
-              </button>
-            </div>
           </div>
         </div>
       )}
       {/* 3. USB INSTRUCTIONS POPUP */}
       {showUsbInstructions && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300">
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
+            {/* Black Close Button */}
+            <button
+              onClick={() => setShowUsbInstructions(false)}
+              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1402,24 +1407,7 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 USB Connection Setup
               </h3>
-              <button
-                onClick={() => {
-                  setShowUsbInstructions(false);
-                }}
-                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
+              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
             </div>
 
             <div className="p-6 text-center">
@@ -1506,7 +1494,17 @@ export default function Playground() {
       {/* 4. USB PORT SELECTION POPUP */}
       {showUsbPortSelection && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300">
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
+            {/* Black Close Button */}
+            <button
+              onClick={() => setShowUsbPortSelection(false)}
+              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1516,24 +1514,7 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 Select USB Serial Port
               </h3>
-              <button
-                onClick={() => {
-                  setShowUsbPortSelection(false);
-                }}
-                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
+              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
             </div>
 
             <div className="p-4">
@@ -1622,17 +1603,6 @@ export default function Playground() {
                 </div>
               </div>
 
-              <div className="mt-6">
-                <button
-                  onClick={() => {
-                    setShowUsbPortSelection(false);
-                    setDashboardActive(false);
-                  }}
-                  className="w-full px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base"
-                >
-                  Go to Playground
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -1641,7 +1611,17 @@ export default function Playground() {
       {/* 5. BLUETOOTH INSTRUCTIONS POPUP */}
       {showBluetoothInstructions && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300">
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
+            {/* Black Close Button */}
+            <button
+              onClick={() => setShowBluetoothInstructions(false)}
+              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1651,24 +1631,7 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 Bluetooth Connection Setup
               </h3>
-              <button
-                onClick={() => {
-                  setShowBluetoothInstructions(false);
-                }}
-                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
+              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
             </div>
 
             <div className="p-6 text-center">
@@ -1763,7 +1726,17 @@ export default function Playground() {
       {/* 6. BLUETOOTH DEVICE SELECTION POPUP */}
       {showBluetoothDeviceSelection && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300">
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
+            {/* Black Close Button */}
+            <button
+              onClick={() => setShowBluetoothDeviceSelection(false)}
+              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1773,24 +1746,7 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 Select Bluetooth Device
               </h3>
-              <button
-                onClick={() => {
-                  setShowBluetoothDeviceSelection(false);
-                }}
-                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
+              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
             </div>
 
             <div className="p-4">
@@ -1949,17 +1905,6 @@ export default function Playground() {
                 </div>
               </div>
 
-              <div className="mt-6">
-                <button
-                  onClick={() => {
-                    setShowBluetoothDeviceSelection(false);
-                    setDashboardActive(false);
-                  }}
-                  className="w-full px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base"
-                >
-                  Go to Playground
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -1972,6 +1917,56 @@ export default function Playground() {
         type={uploadToastType}
         onClose={() => setShowUploadToast(false)}
       />
+
+      {/* Connection Type Selection Popup */}
+      {showConnectionTypePopup && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl p-6 w-96 mx-4 shadow-xl relative">
+            {/* Black Close Button */}
+            <button
+              onClick={() => setShowConnectionTypePopup(false)}
+              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            
+            <div className="text-center">
+              <h3 className="text-xl font-bold text-gray-900 mb-4">
+                Select Connection Type
+              </h3>
+              <p className="text-gray-600 mb-6">
+                Choose how you want to connect your Magicbit device
+              </p>
+              
+              <div className="space-y-3">
+                <button
+                  onClick={() => onConnectionTypeChange("bluetooth")}
+                  className="w-full flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-colors"
+                >
+                  <img src="/bluetooth.png" alt="Bluetooth" className="w-6 h-6" />
+                  <div className="text-left">
+                    <div className="font-medium text-gray-900">Bluetooth</div>
+                    <div className="text-sm text-gray-500">Wireless connection</div>
+                  </div>
+                </button>
+                
+                <button
+                  onClick={() => onConnectionTypeChange("serial")}
+                  className="w-full flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-colors"
+                >
+                  <img src="/usb-port.png" alt="USB" className="w-6 h-6" />
+                  <div className="text-left">
+                    <div className="font-medium text-gray-900">USB</div>
+                    <div className="text-sm text-gray-500">Wired connection</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
