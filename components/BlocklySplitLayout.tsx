@@ -92,7 +92,7 @@ export default function BlocklySplitLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: (() => void) | null }) => {
     setCanUndo(newCanUndo);
     setUndoFunction(() => newUndoFunction);
   }, []);
@@ -693,7 +693,7 @@ export default function BlocklySplitLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
-          onUndo={undoFunction}
+          onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
           leftOffsetPx={25}
