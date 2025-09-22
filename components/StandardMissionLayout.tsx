@@ -73,19 +73,10 @@ export default function StandardMissionLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(
-    ({
-      canUndo: newCanUndo,
-      undoFunction: newUndoFunction,
-    }: {
-      canUndo: boolean;
-      undoFunction: (() => void) | null;
-    }) => {
-      setCanUndo(newCanUndo);
-      setUndoFunction(() => newUndoFunction);
-    },
-    []
-  );
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: (() => void) | null }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
 
   // Debug playground unlock state changes
   useEffect(() => {
