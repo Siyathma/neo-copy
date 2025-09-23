@@ -1085,21 +1085,17 @@ What would you like your robot to do? 🚀`;
 const handleCommand = (text) => {
   const lower = text.toLowerCase().trim();
   console.log(`🔍 handleCommand called with: "${text}" -> "${lower}"`);
+  console.log(`🔍 Checking patterns for: "${lower}"`);
   
   // Check for off-topic queries first
   if (isOffTopic(text)) {
     return generateRedirectResponse(text);
   }
   
-  // Debug command
-  if (lower.includes("debug") || lower.includes("why doesn't it work") || lower.includes("what's wrong")) {
-    return generateDebugResponse(text);
-  }
+  // Debug command - let Gemini API handle this for real analysis
+  // Removed hardcoded debug response - now goes to API
 
-  // Handle complaints about things not working
-  if (lower.includes("not working") || lower.includes("not blinking") || lower.includes("why") || lower.includes("problem")) {
-    return generateDebugResponse(text);
-  }
+  // Remove hardcoded debug responses - let Gemini API handle all debugging
 
   // Handle keyboard event requests
   const keyboardEventMatch = lower.match(/add\s+keyboard\s+event\s+(?:for\s+)?(?:the\s+)?(up|down|left|right|space|a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u|v|w|x|y|z|\d+)/i);
@@ -1131,16 +1127,16 @@ Added keyboard event block:
     }
   }
   
-  // Hint command
-  if (lower.includes("hint") || lower.includes("help me") || lower.includes("stuck")) {
+  // Hint command (only for very specific hint requests)
+  if (lower.includes("give me a hint") || (lower.includes("hint") && lower.includes("level"))) {
     const response = generateHintResponse();
     // Advance hint level for next time
     setHintLevel(prev => prev >= 3 ? 1 : prev + 1);
     return response;
   }
   
-  // Explain command
-  if (lower.includes("explain") || lower.includes("what does") || lower.includes("how does")) {
+  // Explain command (only for very specific explain requests)
+  if (lower.includes("explain these blocks") || lower.includes("explain my blocks")) {
     return generateExplainResponse();
   }
   
@@ -1197,24 +1193,7 @@ Try asking me to help you create a robot that moves when you press a key! 🚀`;
 }
 // turn right
   
-const turnRightMatch = lower.match(/turn\s+right\s+(\d+)(?:\s+degrees?)?/i);
-  if (turnRightMatch) {
-const angle = turnRightMatch[1];
-if (addBlockToWorkspace("magicbit_motor", { SIDE: "LEFT", DIR: "FWD", SPEED: 50 })) {
-  return `✅ **Block Added**\n\nAdded \`turn right\` block (left motor forward at 50% speed) to your workspace.`;
-}
-return "⚠️ **Failed to Add Block**\n\nCould not add turn right block. Please try again.";
-}
-
-//turn left
-const turnLeftMatch = lower.match(/turn\s+left\s+(\d+)(?:\s+degrees?)?/i);
-if (turnLeftMatch) {
-const angle = turnLeftMatch[1];
-if (addBlockToWorkspace("magicbit_motor", { SIDE: "RIGHT", DIR: "FWD", SPEED: 50 })) {  
-  return `✅ **Block Added**\n\nAdded \`turn left\` block (right motor forward at 50% speed) to your workspace.`;
-}
-return "⚠️ **Failed to Add Block**\n\nCould not add turn left block. Please try again.";
-}
+// Remove overly specific turn patterns - let Gemini API handle these
 
 // match "read analog pin 32"
 const analogMatch = lower.match(/read\s+analog\s+pin\s+(\d+)/i);
@@ -1226,83 +1205,19 @@ if (analogMatch) {
   return "⚠️ Failed to add analog read block.";
 }
 
-// match: set pwm pin 15 as 120
-const pwmMatch = lower.match(/set\s+pwm\s+pin\s+(\d+)\s+as\s+(\d+)/i);
-if (pwmMatch) {
-const pin = pwmMatch[1];
-const value = pwmMatch[2];
-if (addBlockToWorkspace("magicbit_set_pwm", { PIN: pin, VALUE: value })) {
-  return `✅ Added *set PWM pin ${pin} as ${value}* block.`;
-}
-return "⚠️ Failed to add set PWM block.";
-}
+// Remove overly specific PWM pattern - let Gemini API handle these
 
-// match: set servo on pin 15 angle 90
-const servoMatch = lower.match(/set\s+servo\s+(?:on\s+)?pin\s+(\d+)\s+angle\s+(\d+)/i);
-if (servoMatch) {
-const pin = servoMatch[1];
-const angle = servoMatch[2];
-if (addBlockToWorkspace("magicbit_set_servo", { PIN: pin, ANGLE: angle })) {
-  return `✅ **Block Added**\n\nAdded \`set servo on pin ${pin} angle ${angle}\` block to your workspace.`;
-}
-return "⚠️ **Failed to Add Block**\n\nCould not add servo block. Please try again.";
-}
+// Remove overly specific servo pattern - let Gemini API handle these
 
 
-// match: sense touch on pin 4
-const touchMatch = lower.match(/sense\s+touch\s+on\s+pin\s+(\d+)/i);
-if (touchMatch) {
-const pin = touchMatch[1];
-if (addBlockToWorkspace("magicbit_touch", { PIN: pin })) {
-  return `✅ Added *sense touch on pin ${pin}* block.`;
-}
-return "⚠️ Failed to add sense touch block.";
-}
-
-// match: read button left
-const buttonMatch = lower.match(/read\s+button\s+(left|right)/i);
-if (buttonMatch) {
-const button = buttonMatch[1];
-if (addBlockToWorkspace("magicbit_read_button", { BUTTON: button })) {
-  return `✅ Added *read button ${button}* block.`;
-}
-return "⚠️ Failed to add read button block.";
-}
-
-// match: read ultrasonic at pin 5
-const ultrasonicMatch = lower.match(/read\s+ultrasonic\s+(?:at\s+)?pin\s+(\d+)/i);
-if (ultrasonicMatch) {
-const pin = ultrasonicMatch[1];
-if (addBlockToWorkspace("magicbit_ultrasonic", { PIN: pin })) {
-  return `✅ Added *read ultrasonic at pin ${pin}* block.`;
-}
-return "⚠️ Failed to add ultrasonic block.";
-}
+// Remove overly specific sensor patterns - let Gemini API handle these
 
 
 
-//move
-
-  const moveMatch = lower.match(/move (\d+) steps/);
-  if (moveMatch) {
-    const steps = moveMatch[1];
-    if (addBlockToWorkspace("magicbit_motor", { SIDE: "LEFT", DIR: "FWD", SPEED: 50 })) {
-      return `✅ Added *move forward* block with left motor at 50% speed.`;
-    }
-    return "⚠️ Failed to add move block.";
-  }
+// Remove overly specific move pattern - let Gemini API handle these
   //display
 
-  const displayTextMatch = lower.match(/display text ["']?(.+?)["']? at x (\d+) y (\d+)/);
-  if (displayTextMatch) {
-    const message = displayTextMatch[1];
-    const x = displayTextMatch[2];
-    const y = displayTextMatch[3];
-    if (addBlockToWorkspace("magicbit_display_text", { TEXT: message, X: x, Y: y })) {
-      return `✅ **Block Added**\n\nAdded \`display text "${message}" at (${x},${y})\` block to your workspace.`;
-    }
-    return "⚠️ **Failed to Add Block**\n\nCould not add display text block. Please try again.";
-  }
+// Remove overly specific display pattern - let Gemini API handle these
 
   // simple info command
   if (lower.includes("magicbit blocks") || lower.includes("list blocks")) {
@@ -1476,101 +1391,11 @@ Created complete LED blink program:
     }
   }
 
-  // Handle simple LED blinking requests (without specifying times)
-  if ((lower.includes("led blink") || lower.includes("blink led")) && 
-      !lower.includes("times") && !lower.includes("repeat")) {
-    const pin = "13"; // Default pin for LED
-    
-    // First add keyboard event block
-    if (!addBlockToWorkspace("keyboard_when_custom_key_pressed", { CUSTOM_KEY: "space" })) {
-      return "⚠️ **Failed to Create LED Blink**\n\nCould not add keyboard event block. Please try again.";
-    }
-    
-    // Create simple LED blink sequence (1 cycle) with proper connections
-    let success = true;
-    if (!addBlockToWorkspace("magicbit_set_digital", { PIN: pin, LEVEL: "HIGH" }, [20, 20], true)) {
-      success = false;
-    }
-    if (success && !addBlockToWorkspace("delay_block", { DELAY: "0.5" }, [20, 20], true)) {
-      success = false;
-    }
-    if (success && !addBlockToWorkspace("magicbit_set_digital", { PIN: pin, LEVEL: "LOW" }, [20, 20], true)) {
-      success = false;
-    }
-    if (success && !addBlockToWorkspace("delay_block", { DELAY: "0.5" }, [20, 20], true)) {
-      success = false;
-    }
-    
-    // Connect all blocks in proper sequence
-    if (success) {
-      const workspace = (workspaceRef && workspaceRef.current) ? workspaceRef.current : Blockly.getMainWorkspace();
-      if (workspace) {
-        const blocks = workspace.getAllBlocks(false);
-        
-        // Sort blocks by their position (top to bottom)
-        blocks.sort((a, b) => a.getRelativeToSurfaceXY().y - b.getRelativeToSurfaceXY().y);
-        
-        console.log("🔧 Connecting blocks in sequence:", blocks.map(b => b.type));
-        
-        // Connect keyboard event to first action block
-        const keyboardBlock = blocks.find(b => b.type === 'keyboard_when_custom_key_pressed');
-        const actionBlocks = blocks.filter(b => b.type !== 'keyboard_when_custom_key_pressed');
-        
-        if (keyboardBlock && actionBlocks.length > 0) {
-          try {
-            const doInput = keyboardBlock.getInput('DO');
-            if (doInput && doInput.connection) {
-              doInput.connection.connect(actionBlocks[0].previousConnection);
-              console.log("✅ Connected keyboard event to first action block");
-            }
-          } catch (connectErr) {
-            console.log("⚠️ Could not connect keyboard event:", connectErr.message);
-          }
-        }
-        
-        // Connect action blocks in sequence
-        for (let i = 0; i < actionBlocks.length - 1; i++) {
-          try {
-            const currentBlock = actionBlocks[i];
-            const nextBlock = actionBlocks[i + 1];
-            
-            if (currentBlock.nextConnection && nextBlock.previousConnection) {
-              currentBlock.nextConnection.connect(nextBlock.previousConnection);
-              console.log(`✅ Connected ${currentBlock.type} to ${nextBlock.type}`);
-            }
-          } catch (connectErr) {
-            console.log(`⚠️ Could not connect blocks ${i} to ${i + 1}:`, connectErr.message);
-          }
-        }
-        
-        workspace.render();
-      }
-    }
-    
-    if (success) {
-      // Verify blocks were actually added
-      const workspace = (workspaceRef && workspaceRef.current) ? workspaceRef.current : Blockly.getMainWorkspace();
-      const blocks = workspace ? workspace.getAllBlocks(false) : [];
-      
-      return `✅ **LED Blink Created!**
-
-Created LED blink program:
-• **Keyboard Event**: Press SPACE key to trigger
-• **LED Blink**: 1 cycle on pin ${pin}
-• **Pattern**: HIGH → 0.5s delay → LOW → 0.5s delay
-• **Blocks Added**: ${blocks.length} blocks in workspace
-
-**Ready to test!** Press the SPACE key to see your LED blink!
-
-💡 **Debug Info**: Check the console logs to see detailed block creation process.`;
-    } else {
-      return "⚠️ **Failed to Create LED Blink**\n\nCould not add all blocks. Please try again.";
-    }
-  }
+  // Remove LED blinking pattern - let Gemini API handle these
   */
 
-  // help command
-  if (lower.includes("help") || lower.includes("what can you do")) {
+  // help command (only for specific help requests)
+  if (lower === "help" || lower.includes("what can you do")) {
     return `🤖 **I'm your Magicbit robot programming assistant!** 
 
 🔍 **Smart Features**
@@ -1624,6 +1449,8 @@ const handleSend = async (e) => {
   console.log(`🔍 Local response: ${localResponse ? 'FOUND' : 'NULL'}`);
   if (localResponse) {
     console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
+    console.log(`🔍 Input that matched local pattern: "${input}"`);
+    console.log(`🔍 This request is being handled by hardcoded response instead of API`);
     setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
     setLoading(false);
     return;
@@ -1686,6 +1513,8 @@ ${currentXMLString}
 3. ENCOURAGE use of control blocks: controls_repeat_ext, controls_forever, controls_if, logic_compare, procedures_defnoreturn
 4. For user input events, use keyboard_when_key_pressed or keyboard_when_custom_key_pressed
 5. If user asks about non-robot topics, respond with "OFF_TOPIC_REDIRECT"
+6. For DEBUG requests: Analyze the current workspace XML and provide specific debugging information about what's wrong and how to fix it
+7. For "debug my blocks" or similar requests: Check for common issues like missing keyboard events, disconnected blocks, invalid parameters, etc.
 
 **LED BLINKING PATTERNS:**
 - For LED blinking requests, use APPROPRIATE control structure:
@@ -1723,7 +1552,6 @@ generationConfig: {
     console.log("📦 Request Payload:", JSON.stringify(payload, null, 2));
     console.log("⏰ Request Timestamp:", new Date().toISOString());
 
-
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1734,7 +1562,11 @@ generationConfig: {
     console.log("📡 API Response Status:", res.status, res.statusText);
     console.log("⏰ Response Timestamp:", new Date().toISOString());
 
-    if (!res.ok) throw new Error(`Gemini error: ${res.status}`);
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.error("❌ API Error Response:", errorText);
+      throw new Error(`Gemini API error: ${res.status} ${res.statusText} - ${errorText}`);
+    }
 
     const data = await res.json();
     console.log("📦 Raw API Response:", JSON.stringify(data, null, 2));
@@ -1754,44 +1586,48 @@ generationConfig: {
 
     let rawXml = aiAnswer.trim();
 
-// Remove markdown fences if present
-if (rawXml.startsWith("```xml")) {
-rawXml = rawXml.replace(/^```xml/, "").replace(/```$/, "").trim();
-} else if (rawXml.startsWith("```")) {
-rawXml = rawXml.replace(/^```/, "").replace(/```$/, "").trim();
-}
-//xml
-
-if (rawXml.startsWith("<xml")) {
-  try {
-    // Get current workspace state before update
-    const currentXML = getCurrentWorkspaceXML();
-    const currentXMLString = currentXML ? Blockly.Xml.domToText(currentXML) : "";
-    
-    // Replace the entire workspace with the new XML
-    if (replaceWorkspaceWithXML(rawXml)) {
-      // Check if workspace actually changed
-      const newXML = getCurrentWorkspaceXML();
-      const newXMLString = newXML ? Blockly.Xml.domToText(newXML) : "";
-      
-      if (newXMLString !== currentXMLString) {
-      setMessages((prev) => [...prev, { role: "ai", text: "✅ Workspace updated with new blocks!" }]);
-      } else {
-        setMessages((prev) => [...prev, { role: "ai", text: "⚠️ No changes made to workspace. The blocks may already exist or there was an issue with the update." }]);
-      }
-    } else {
-      setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
+    // Remove markdown fences if present
+    if (rawXml.startsWith("```xml")) {
+      rawXml = rawXml.replace(/^```xml/, "").replace(/```$/, "").trim();
+    } else if (rawXml.startsWith("```")) {
+      rawXml = rawXml.replace(/^```/, "").replace(/```$/, "").trim();
     }
+
+    // Handle XML responses
+    if (rawXml.startsWith("<xml")) {
+      try {
+        // Get current workspace state before update
+        const currentXML = getCurrentWorkspaceXML();
+        const currentXMLString = currentXML ? Blockly.Xml.domToText(currentXML) : "";
+        
+        // Replace the entire workspace with the new XML
+        if (replaceWorkspaceWithXML(rawXml)) {
+          // Check if workspace actually changed
+          const newXML = getCurrentWorkspaceXML();
+          const newXMLString = newXML ? Blockly.Xml.domToText(newXML) : "";
+          
+          if (newXMLString !== currentXMLString) {
+            setMessages((prev) => [...prev, { role: "ai", text: "✅ Workspace updated with new blocks!" }]);
+          } else {
+            setMessages((prev) => [...prev, { role: "ai", text: "⚠️ No changes made to workspace. The blocks may already exist or there was an issue with the update." }]);
+          }
+        } else {
+          setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
+        }
+        setLoading(false);
+        return;
+      } catch (xmlErr) {
+        console.error("❌ XML Parse Error:", xmlErr);
+        setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks. Please try again." }]);
+        setLoading(false);
+        return;
+      }
+    }
+    
+    // Handle non-XML responses (regular text)
+    setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
     setLoading(false);
-    return;
-  } catch (err) {
-    console.error("XML Parse Error:", err);
-    setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
-    setLoading(false);
-    return;
-  }
-}
-setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
+    
   } catch (err) {
     console.error("❌ AI API Error:", err);
     console.error("❌ Error Details:", {
@@ -1799,14 +1635,26 @@ setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
       stack: err.stack,
       timestamp: new Date().toISOString(),
       userInput: input,
-      url: url
+      url: err.url || "URL not available"
     });
+    
+    // Provide more specific error messages based on error type
+    let errorMessage = "⚠️ Sorry, an AI error occurred. Please try again later.";
+    
+    if (err.message.includes("Gemini API error")) {
+      errorMessage = `⚠️ API Error: ${err.message}`;
+    } else if (err.message.includes("fetch")) {
+      errorMessage = "⚠️ Network error: Please check your internet connection and try again.";
+    } else if (err.message.includes("JSON")) {
+      errorMessage = "⚠️ Response parsing error: The AI response was invalid. Please try again.";
+    }
+    
     setMessages((prev) => [
       ...prev,
-      { role: "ai", text: "⚠️ Sorry, an AI error occurred. Please try again later." },
+      { role: "ai", text: errorMessage },
     ]);
+    setLoading(false);
   }
-  setLoading(false);
 };
 
   // Don't render if not visible
