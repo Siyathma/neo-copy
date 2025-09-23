@@ -1782,10 +1782,12 @@ if (rawXml.startsWith("<xml")) {
     } else {
       setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
     }
+    setLoading(false);
     return;
   } catch (err) {
     console.error("XML Parse Error:", err);
     setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
+    setLoading(false);
     return;
   }
 }
