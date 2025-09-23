@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import MissionTimer, { formatTime } from "./MissionTimer";
-import ToggleConnectButton from "@/components/ToggleConnectButton";
+import SimpleConnectButton from "@/components/SimpleConnectButton";
 import { useSidebar } from "@/context/SidebarContext";
 
 interface HeaderProps {
@@ -30,6 +30,7 @@ interface HeaderProps {
   leftOffsetPx?: number; // optional extra left offset
   showPowerUp?: boolean;
   onPowerUp?: () => void;
+  onShowConnectionModal?: () => void;
 }
 
 export default function Header({
@@ -56,6 +57,7 @@ export default function Header({
   leftOffsetPx = 0,
   showPowerUp = false,
   onPowerUp,
+  onShowConnectionModal,
 }: HeaderProps) {
   const [timerValue, setTimerValue] = useState(0);
   const { sidebarCollapsed: contextSidebarCollapsed } = useSidebar();
@@ -265,15 +267,13 @@ export default function Header({
           )}
 
           {(missionNumber > 1 || isPlayground) && (
-            <ToggleConnectButton
+            <SimpleConnectButton
+              key={`simple-connect-${connectionStatus}-${isConnected}`}
+              connectionStatus={connectionStatus}
               isConnected={isConnected || false}
               onToggle={handleConnectToggle}
-              onConnectionTypeChange={onConnectionTypeChange}
-              connectionStatus={connectionStatus}
-              setConnectionStatus={setConnectionStatus}
-              connectionType={connectionType}
-              showPowerUp={showPowerUp}
-              onPowerUp={onPowerUp}
+              isPlayground={isPlayground}
+              onShowConnectionModal={onShowConnectionModal}
             />
           )}
         </div>
