@@ -25,6 +25,11 @@ import ConnectionTypeModal from "@/components/ConnectionTypeModal";
 import BluetoothSetupModal from "@/components/BluetoothSetupModal";
 import BluetoothDeviceListModal from "@/components/BluetoothDeviceListModal";
 import BluetoothDebugModal from "@/components/BluetoothDebugModal";
+import USBSetupModal from "@/components/USBSetupModal";
+import USBPortListModal from "@/components/USBPortListModal";
+import USBDebugModal from "@/components/USBDebugModal";
+import USBSuccessModal from "@/components/USBSuccessModal";
+import BluetoothSuccessModal from "@/components/BluetoothSuccessModal";
 
 // Simple type declarations
 interface BluetoothGATT {
@@ -121,6 +126,11 @@ export default function Playground() {
   const [showBluetoothSetupModal, setShowBluetoothSetupModal] = useState(false);
   const [showBluetoothDeviceListModal, setShowBluetoothDeviceListModal] = useState(false);
   const [showDebugModal, setShowDebugModal] = useState(false);
+  const [showUSBSetupModal, setShowUSBSetupModal] = useState(false);
+  const [showUSBPortListModal, setShowUSBPortListModal] = useState(false);
+  const [showUSBDebugModal, setShowUSBDebugModal] = useState(false);
+  const [showUSBSuccessModal, setShowUSBSuccessModal] = useState(false);
+  const [showBluetoothSuccessModal, setShowBluetoothSuccessModal] = useState(false);
 
   // Connection modal handlers
   const handleShowConnectionModal = () => {
@@ -134,9 +144,9 @@ export default function Playground() {
     if (type === "bluetooth") {
       // Show Bluetooth setup modal
       setShowBluetoothSetupModal(true);
-    } else {
-      // For serial/USB, trigger connection directly
-      onConnectToggle(true);
+    } else if (type === "serial") {
+      // Show USB setup modal
+      setShowUSBSetupModal(true);
     }
   };
 
@@ -195,6 +205,63 @@ export default function Playground() {
   const handleDebugModalBack = () => {
     setShowDebugModal(false);
     setShowBluetoothDeviceListModal(true); // Go back to device list modal
+  };
+
+  // USB modal handlers
+  const handleUSBSetupNext = () => {
+    setShowUSBSetupModal(false);
+    setShowUSBPortListModal(true);
+  };
+
+  const handleUSBSetupClose = () => {
+    setShowUSBSetupModal(false);
+  };
+
+  const handleUSBPortSelect = (port: string) => {
+    setShowUSBPortListModal(false);
+    
+    if (port === 'connected') {
+      // USB port successfully connected
+      setConnectionStatus('connected');
+      setIsConnected(true);
+      setShowPowerUp(false);
+      
+      // Show success popup
+      setShowUSBSuccessModal(true);
+    } else {
+      console.log("USB port selected:", port);
+    }
+  };
+
+  const handleUSBPortListClose = () => {
+    setShowUSBPortListModal(false);
+  };
+
+  const handleUSBPortListBack = () => {
+    setShowUSBPortListModal(false);
+    setShowUSBSetupModal(true);
+  };
+
+  const handleShowUSBDebugModal = () => {
+    setShowUSBDebugModal(true);
+    setShowUSBPortListModal(false);
+  };
+
+  const handleUSBDebugModalClose = () => {
+    setShowUSBDebugModal(false);
+  };
+
+  const handleUSBDebugModalBack = () => {
+    setShowUSBDebugModal(false);
+    setShowUSBPortListModal(true);
+  };
+
+  const handleUSBSuccessModalClose = () => {
+    setShowUSBSuccessModal(false);
+  };
+
+  const handleBluetoothSuccessModalClose = () => {
+    setShowBluetoothSuccessModal(false);
   };
 
   // Handle undo state changes from BlocklyComponent
@@ -629,6 +696,9 @@ export default function Playground() {
         setShowPowerUp(false);
         setTryingToConnect(false);
         
+        // Show Bluetooth success modal
+        setShowBluetoothSuccessModal(true);
+        
         try {
           window.dispatchEvent(
             new CustomEvent("bleConnection", { detail: { connected: true } })
@@ -1052,6 +1122,45 @@ export default function Playground() {
               setShowDebugModal(false);
               setShowFirmwareModal(true);
             }}
+          />
+
+          {/* USB Setup Modal */}
+          <USBSetupModal
+            isOpen={showUSBSetupModal}
+            onClose={handleUSBSetupClose}
+            onNext={handleUSBSetupNext}
+          />
+
+          {/* USB Port List Modal */}
+          <USBPortListModal
+            isOpen={showUSBPortListModal}
+            onClose={handleUSBPortListClose}
+            onPortSelect={handleUSBPortSelect}
+            onBack={handleUSBPortListBack}
+            onShowDebugModal={handleShowUSBDebugModal}
+          />
+
+          {/* USB Debug Modal */}
+          <USBDebugModal
+            isOpen={showUSBDebugModal}
+            onClose={handleUSBDebugModalClose}
+            onBack={handleUSBDebugModalBack}
+            onInstallFirmware={() => {
+              setShowUSBDebugModal(false);
+              setShowFirmwareModal(true);
+            }}
+          />
+
+          {/* USB Success Modal */}
+          <USBSuccessModal
+            isOpen={showUSBSuccessModal}
+            onClose={handleUSBSuccessModalClose}
+          />
+
+          {/* Bluetooth Success Modal */}
+          <BluetoothSuccessModal
+            isOpen={showBluetoothSuccessModal}
+            onClose={handleBluetoothSuccessModalClose}
           />
 
           {dashboardActive ? (
