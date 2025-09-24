@@ -67,6 +67,43 @@ export default function MissionsPage() {
     const newSelectedIdx = getInitialSelectedMissionIdx();
     setSelectedMissionIdx(newSelectedIdx);
   }, [currentMission]);
+
+  // Safety mechanism: Force refresh user data on page load to eliminate stale state
+  useEffect(() => {
+    const forceRefreshUserData = async () => {
+      if (userData?._id) {
+        try {
+          const freshUserData = await getUserProgress(userData._id);
+          if (freshUserData) {
+            // Only update if there's a discrepancy to avoid unnecessary updates
+            if (
+              freshUserData.current_mission !== (userData?.missionProgress || 0)
+            ) {
+              console.log(
+                "🎯 [Missions] Detected stale user data, refreshing context:",
+                {
+                  contextProgress: userData?.missionProgress,
+                  databaseProgress: freshUserData.current_mission,
+                }
+              );
+              updateUserData({
+                xp: freshUserData.xp || 0,
+                missionProgress: freshUserData.current_mission || 0,
+                hasCompletedMission2: (freshUserData.current_mission || 0) >= 2,
+              });
+            }
+          }
+        } catch (error) {
+          console.error(
+            "🎯 [Missions] Error refreshing user data on page load:",
+            error
+          );
+        }
+      }
+    };
+
+    forceRefreshUserData();
+  }, [userData?._id]); // Only run when user ID changes (page load)
   const nextLabel = `Mission ${String(currentMission + 1).padStart(2, "0")}`;
 
   // Debug: Log user data
@@ -92,12 +129,9 @@ export default function MissionsPage() {
         return;
       }
 
-      // OPTIMIZATION: Fetch user data once and reuse it
+      // OPTIMIZATION: Always fetch fresh user data from database to avoid stale state
       const cachedUserData = await getUserProgress(userData._id);
-      console.log(
-        "🎯 [Missions] Cached user data for refresh:",
-        cachedUserData
-      );
+      console.log("🎯 [Missions] Fresh user data for refresh:", cachedUserData);
 
       // OPTIMIZATION: Use Promise.allSettled for parallel processing
       const missionsData = await Promise.allSettled(
@@ -108,7 +142,7 @@ export default function MissionsPage() {
           );
           const normalizedMission = normalizeMissionFromJson(meta, jsonData);
 
-          // OPTIMIZATION: Calculate unlock and completion status without additional DB calls
+          // OPTIMIZATION: Calculate unlock and completion status using fresh database data only
           const missionNumber = parseInt(meta.mission_uid);
           const currentMission = cachedUserData?.current_mission || 0;
 
@@ -186,24 +220,28 @@ export default function MissionsPage() {
           return;
         }
 
-        // OPTIMIZATION: Fetch user data once and reuse it
+        // OPTIMIZATION: Always fetch fresh user data from database to avoid stale state
         let cachedUserData = null;
         if (userData?._id) {
           cachedUserData = await getUserProgress(userData._id);
-          console.log("🎯 [Missions] Cached user data:", cachedUserData);
+          console.log(
+            "🎯 [Missions] Fresh user data from database:",
+            cachedUserData
+          );
         }
 
-        // OPTIMIZATION: Calculate unlock status without additional DB calls
+        // OPTIMIZATION: Calculate unlock status using fresh database data only
         const missionsWithUnlockStatus = metas.map((m) => {
           let isUnlocked = false;
-          if (userData?._id && cachedUserData) {
+          if (cachedUserData) {
+            // Always use fresh database data, ignore potentially stale userData
             const missionNumber = parseInt(m.mission_uid);
             const currentMission = cachedUserData.current_mission || 0;
             // Mission 1 is always unlocked, others are unlocked if missionNumber <= currentMission + 1
             isUnlocked =
               missionNumber === 1 || missionNumber <= currentMission + 1;
           } else {
-            // Only mission 1 unlocked for non-authenticated users
+            // Only mission 1 unlocked for non-authenticated users or when no database data
             isUnlocked = parseInt(m.mission_uid) === 1;
           }
           return { ...m, isUnlocked };
@@ -215,9 +253,10 @@ export default function MissionsPage() {
             const j = await getMissionJsonPublic(m.json_bucket, m.object_path);
             const norm = normalizeMissionFromJson(m, j);
 
-            // OPTIMIZATION: Calculate completion status without additional DB calls
+            // OPTIMIZATION: Calculate completion status using fresh database data only
             let completed = false;
-            if (userData?._id && cachedUserData) {
+            if (cachedUserData) {
+              // Always use fresh database data, ignore potentially stale userData
               const missionNumber = parseInt(m.mission_uid);
               const currentMission = cachedUserData.current_mission || 0;
               // A mission is completed if its number is less than or equal to current_mission
@@ -294,6 +333,17 @@ export default function MissionsPage() {
 
     fetchMissions();
   }, [userData?._id, userData?.missionProgress, userData?.xp, refreshTrigger]);
+
+  // Additional safety: Refresh missions when user data changes to ensure consistency
+  useEffect(() => {
+    if (userData?._id && missionList.length > 0) {
+      console.log(
+        "🎯 [Missions] User data changed, ensuring mission list consistency"
+      );
+      // Trigger a refresh to ensure mission status is up to date
+      setRefreshTrigger((prev) => prev + 1);
+    }
+  }, [userData?.missionProgress]);
 
   // Listen for mission completion events to refresh user data
   useEffect(() => {
