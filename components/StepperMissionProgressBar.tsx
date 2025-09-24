@@ -58,10 +58,32 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   setSelectedMissionIdx: controlledSetSelectedMissionIdx,
 }) => {
   const [startIdx, setStartIdx] = useState(0);
+
+  // Calculate initial selected mission based on completed missions
+  const getInitialSelectedMissionIdx = () => {
+    if (controlledSelectedMissionIdx !== undefined) {
+      return controlledSelectedMissionIdx;
+    }
+
+    // If all missions are completed, default to mission 1 (index 0)
+    if (completed >= missionList.length) {
+      console.log(
+        `🎯 [StepperMissionProgressBar] All missions completed, selecting mission 1 (index 0)`
+      );
+      return 0;
+    }
+
+    // Otherwise, select the current mission (next mission to be completed)
+    // completed = number of completed missions, so current mission is at index completed
+    const selectedIdx = Math.min(completed, missionList.length - 1);
+    console.log(
+      `🎯 [StepperMissionProgressBar] Selecting current mission at index ${selectedIdx} (completed: ${completed}, total: ${missionList.length})`
+    );
+    return selectedIdx;
+  };
+
   const [internalSelectedMissionIdx, setInternalSelectedMissionIdx] = useState(
-    controlledSelectedMissionIdx !== undefined
-      ? controlledSelectedMissionIdx
-      : 0
+    getInitialSelectedMissionIdx()
   );
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   // Use default values for SSR, then update on client
@@ -85,6 +107,14 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
       totalPoints: 0,
       isUnlocked: true,
     };
+
+  // Update selected mission when completed missions count changes
+  useEffect(() => {
+    if (controlledSelectedMissionIdx === undefined) {
+      const newSelectedIdx = getInitialSelectedMissionIdx();
+      setInternalSelectedMissionIdx(newSelectedIdx);
+    }
+  }, [completed, missionList.length, controlledSelectedMissionIdx]);
 
   // Update responsive values on window resize and after mount
   useEffect(() => {

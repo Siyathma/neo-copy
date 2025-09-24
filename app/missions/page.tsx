@@ -32,12 +32,41 @@ export default function MissionsPage() {
   const [missionList, setMissionList] = useState<MissionCard[]>([]);
   const [loading, setLoading] = useState(true);
   const { userData, updateUserData } = useUser();
-  const [selectedMissionIdx, setSelectedMissionIdx] = useState(0);
+  // Calculate initial selected mission based on current progress
+  const getInitialSelectedMissionIdx = () => {
+    const currentMission = userData?.missionProgress || 0;
+    const totalMissions = 14; // Assuming 14 missions total
+
+    // If all missions are completed, default to mission 1 (index 0)
+    if (currentMission >= totalMissions) {
+      console.log(
+        `🎯 [Missions] All missions completed, selecting mission 1 (index 0)`
+      );
+      return 0;
+    }
+
+    // Otherwise, select the current mission (next mission to be completed)
+    const selectedIdx = Math.min(currentMission, totalMissions - 1);
+    console.log(
+      `🎯 [Missions] Selecting current mission at index ${selectedIdx} (currentMission: ${currentMission}, total: ${totalMissions})`
+    );
+    return selectedIdx;
+  };
+
+  const [selectedMissionIdx, setSelectedMissionIdx] = useState(
+    getInitialSelectedMissionIdx()
+  );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Use real user data for progress bar
   const xpPoints = userData?.xp || 0;
   const currentMission = userData?.missionProgress || 0;
+
+  // Update selected mission when user progress changes
+  useEffect(() => {
+    const newSelectedIdx = getInitialSelectedMissionIdx();
+    setSelectedMissionIdx(newSelectedIdx);
+  }, [currentMission]);
   const nextLabel = `Mission ${String(currentMission + 1).padStart(2, "0")}`;
 
   // Debug: Log user data
