@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import MissionIntro from "@/components/MissionIntro";
 import MissionStep from "@/components/MissionStep";
 import CongratsCard from "@/components/CongratsCard";
@@ -14,8 +14,7 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import { NormalizedMission } from "@/utils/normalizeMission";
-import { updateUserXP, isLastMission, getNextMissionId } from "@/utils/queries";
-import { supabase } from "@/lib/supabaseClient";
+import { updateUserXP } from "@/utils/queries";
 
 export default function StandardMissionLayout({
   mission,
@@ -64,52 +63,13 @@ export default function StandardMissionLayout({
   const [isFirstCompletion, setIsFirstCompletion] = useState(true); // Track if this is first completion
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null); // Track when mission started
   const [showPlaygroundUnlock, setShowPlaygroundUnlock] = useState(false); // Track if playground unlock should be shown
-  const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
   const router = useRouter();
   const { userData, updateUserData } = useUser();
-
-  // Undo functionality state
-  const [canUndo, setCanUndo] = useState(false);
-  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
-
-  // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(
-    ({
-      canUndo: newCanUndo,
-      undoFunction: newUndoFunction,
-    }: {
-      canUndo: boolean;
-      undoFunction: (() => void) | null;
-    }) => {
-      setCanUndo(newCanUndo);
-      setUndoFunction(() => newUndoFunction);
-    },
-    []
-  );
 
   // Debug playground unlock state changes
   useEffect(() => {
     console.log("🎯 showPlaygroundUnlock changed to:", showPlaygroundUnlock);
   }, [showPlaygroundUnlock]);
-
-  // Check if this is the last mission
-  useEffect(() => {
-    const checkIfLastMission = async () => {
-      try {
-        const isLast = await isLastMission(mission.id);
-        setIsLastMissionState(isLast);
-        console.log("🎯 StandardMissionLayout: Is last mission:", isLast);
-      } catch (error) {
-        console.error(
-          "🎯 StandardMissionLayout: Error checking if last mission:",
-          error
-        );
-        setIsLastMissionState(false); // Default to not last on error
-      }
-    };
-
-    checkIfLastMission();
-  }, [mission.id]);
 
   // Load saved state on mount
   useEffect(() => {
@@ -299,9 +259,6 @@ export default function StandardMissionLayout({
   const handleBack = () => {
     setShowCongrats(false);
 
-    // TEMPORARILY DISABLED: Playground unlock logic - playground is now enabled from the beginning
-    // TODO: Re-enable this logic if playground unlock is needed again
-    /*
     // Check if this is Mission 2 first completion - show playground unlock
     const isMission2 =
       mission.id === "M2" || mission.id === "02" || mission.id === "2";
@@ -309,10 +266,7 @@ export default function StandardMissionLayout({
       console.log("🎯 Mission 2 - showing playground unlock overlay on back");
       setShowPlaygroundUnlock(true);
     } else if (isFirstCompletion) {
-    */
-
-    if (isFirstCompletion) {
-      // For all missions (including Mission 2), show HelpNeo overlay for first completion
+      // For other missions, show HelpNeo overlay for first completion
       setShowHelpNeo(true);
     } else {
       // For practice completion, just go back to missions list
@@ -330,74 +284,26 @@ export default function StandardMissionLayout({
   const handlePlaygroundUnlockNext = () => {
     setShowPlaygroundUnlock(false);
     // Navigate to next mission (Mission 3)
-    // Handle different mission ID formats: "03", "3", "M3", etc.
-    let currentMissionNumber: number;
-    if (mission.id.startsWith("M")) {
-      // Handle "M3" format
-      currentMissionNumber = Number(mission.id.substring(1));
-    } else {
-      // Handle "03", "3" format
-      currentMissionNumber = Number(mission.id);
-    }
-
-    const nextMissionNumber = currentMissionNumber + 1;
-    const nextMissionId = String(nextMissionNumber).padStart(2, "0");
-
+    const nextMissionId = String(Number(mission.id) + 1).padStart(2, "0");
     router.push(`/missions/${nextMissionId}`);
   };
   const handleNextMission = async () => {
     setShowCongrats(false);
 
-    console.log("🎯 handleNextMission called for mission:", mission.id);
-    console.log("🎯 isFirstCompletion:", isFirstCompletion);
-
-    if (isFirstCompletion) {
-      // Check if this is the last mission
-      try {
-        const isLast = await isLastMission(mission.id);
-        console.log("🎯 Is last mission:", isLast);
-
-        if (isLast) {
-          // Last mission completed - go to progress page to celebrate
-          console.log(
-            "🎯 Last mission completed - navigating to progress page"
-          );
-          router.push("/progress");
-        } else {
-          // Not the last mission - go to next mission
-          // Handle different mission ID formats: "03", "3", "M3", etc.
-          let currentMissionNumber: number;
-          if (mission.id.startsWith("M")) {
-            // Handle "M3" format
-            currentMissionNumber = Number(mission.id.substring(1));
-          } else {
-            // Handle "03", "3" format
-            currentMissionNumber = Number(mission.id);
-          }
-
-          // Try to get the next mission ID dynamically
-          const nextMissionId = await getNextMissionId(currentMissionNumber);
-
-          if (nextMissionId) {
-            console.log("🎯 Next mission ID:", nextMissionId);
-            console.log("🎯 Full URL:", `/missions/${nextMissionId}`);
-            router.push(`/missions/${nextMissionId}`);
-          } else {
-            // Fallback to progress page if no next mission found
-            console.log(
-              "🎯 No next mission found - navigating to progress page"
-            );
-            router.push("/progress");
-          }
-        }
-      } catch (error) {
-        console.error("🎯 Error checking if last mission:", error);
-        // Fallback to progress page on error
-        router.push("/progress");
-      }
+    // Check if this is Mission 2 first completion - show playground unlock
+    const isMission2 =
+      mission.id === "M2" || mission.id === "02" || mission.id === "2";
+    if (isMission2 && isFirstCompletion) {
+      console.log(
+        "🎯 Mission 2 - showing playground unlock overlay on next mission"
+      );
+      setShowPlaygroundUnlock(true);
+    } else if (isFirstCompletion) {
+      // For other missions, go to next mission
+      const nextMissionId = String(Number(mission.id) + 1).padStart(2, "0");
+      router.push(`/missions/${nextMissionId}`);
     } else {
       // For practice completion, go back to missions list
-      console.log("🎯 Practice completion - going back to missions list");
       router.push("/missions");
     }
   };
@@ -441,6 +347,7 @@ export default function StandardMissionLayout({
   };
 
   const handleFinish = async () => {
+<<<<<<< HEAD
     // Debug user data state
     console.log("🎯 handleFinish called - User data debug:", {
       userData: userData,
@@ -513,8 +420,13 @@ export default function StandardMissionLayout({
         console.log(
           `🎯 [StandardMissionLayout] Calling updateUserXP with userId: ${userId}, missionId: ${mission.id}, points: ${mission.totalPoints}`
         );
+=======
+    try {
+      // Update user XP with mission total points
+      if (userData?._id) {
+>>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
         const result = await updateUserXP(
-          userId,
+          userData._id,
           mission.id,
           mission.totalPoints
         );
@@ -522,8 +434,35 @@ export default function StandardMissionLayout({
 
         if (result.success) {
           console.log(
-            `✅ Mission ${mission.id} completed successfully: ${result.message}`
+            `🎯 Mission ${mission.id} completed successfully: ${result.message}`
           );
+          console.log(
+            "🎯 Setting isFirstCompletion to TRUE (first completion)"
+          );
+          setIsFirstCompletion(true); // This is first completion
+
+          // Update local user data
+          const isMission2 =
+            mission.id === "M2" || mission.id === "02" || mission.id === "2";
+          updateUserData({
+            xp: (userData.xp || 0) + result.xpAdded,
+            missionProgress: result.missionProgress,
+            hasCompletedMission2: isMission2
+              ? true
+              : userData.hasCompletedMission2,
+          });
+
+          // Trigger a custom event to refresh user data in parent components
+          window.dispatchEvent(
+            new CustomEvent("missionCompleted", {
+              detail: {
+                missionId: mission.id,
+                xpAdded: result.xpAdded,
+                newMissionProgress: result.missionProgress,
+              },
+            })
+          );
+<<<<<<< HEAD
           success = true;
           finalResult = result;
           break;
@@ -538,32 +477,45 @@ export default function StandardMissionLayout({
           success = false; // Not a new completion
           finalResult = result;
           break; // Exit retry loop
+=======
+>>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
         } else {
           console.log(
-            `🔄 Retry ${4 - retries}: Mission completion failed: ${
-              result.message
-            }`
+            `🎯 Mission ${mission.id} already completed: ${result.message}`
           );
-          retries--;
-
-          if (retries > 0) {
-            console.log(`⏳ Waiting 1 second before retry...`);
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-          }
-        }
-      } catch (error) {
-        console.error(
-          `🔄 Retry ${4 - retries}: Error completing mission:`,
-          error
-        );
-        retries--;
-
-        if (retries > 0) {
-          console.log(`⏳ Waiting 1 second before retry...`);
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+          console.log(
+            "🎯 Setting isFirstCompletion to FALSE (practice completion)"
+          );
+          setIsFirstCompletion(false); // This is practice completion
+          // Still show congrats for practice completion
         }
       }
+
+      onFinish?.(); // Notify parent that finish was clicked
+
+      // Stop the mission timer
+      if (
+        typeof window !== "undefined" &&
+        (window as any).missionTimerControls
+      ) {
+        (window as any).missionTimerControls.pause();
+      }
+      // Always show congrats card first
+      setShowCongrats(true);
+    } catch (error) {
+      console.error("Error updating user XP:", error);
+      // Stop the mission timer
+      if (
+        typeof window !== "undefined" &&
+        (window as any).missionTimerControls
+      ) {
+        (window as any).missionTimerControls.pause();
+      }
+      // Still show congrats even if XP update fails
+      onFinish?.();
+      setShowCongrats(true);
     }
+<<<<<<< HEAD
 
     // Handle the result
     if (success && finalResult) {
@@ -633,25 +585,15 @@ export default function StandardMissionLayout({
     }
     // Always show congrats card first
     setShowCongrats(true);
+=======
+>>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
   };
 
   useEffect(() => {
     if (showHelpAccepted) {
       const timeout = setTimeout(() => {
         // Navigate to next mission for all missions
-        // Handle different mission ID formats: "03", "3", "M3", etc.
-        let currentMissionNumber: number;
-        if (mission.id.startsWith("M")) {
-          // Handle "M3" format
-          currentMissionNumber = Number(mission.id.substring(1));
-        } else {
-          // Handle "03", "3" format
-          currentMissionNumber = Number(mission.id);
-        }
-
-        const nextMissionNumber = currentMissionNumber + 1;
-        const nextMissionId = String(nextMissionNumber).padStart(2, "0");
-
+        const nextMissionId = String(Number(mission.id) + 1).padStart(2, "0");
         router.push(`/missions/${nextMissionId}`);
       }, 1500);
       return () => clearTimeout(timeout);
@@ -761,8 +703,6 @@ export default function StandardMissionLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
-          onUndo={undoFunction || undefined}
-          canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
         />
       )}
@@ -856,7 +796,7 @@ export default function StandardMissionLayout({
                   {currentStep > 0 && (
                     <button
                       onClick={handlePrevious}
-                      className="px-4 py-2 sm:px-5 sm:py-2.5 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 transition-colors font-medium text-sm sm:text-base"
+                      className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 transition-colors font-medium text-sm"
                     >
                       Previous
                     </button>
@@ -867,7 +807,7 @@ export default function StandardMissionLayout({
                     currentStep < mission.steps.length - 1 && (
                       <button
                         onClick={handleNext}
-                        className="px-5 py-2 sm:px-6 sm:py-2.5 bg-black text-white rounded-2xl hover:bg-gray-700 transition-colors font-medium text-sm sm:text-base"
+                        className="px-4 py-1.5 bg-black text-white rounded-2xl hover:bg-gray-700 transition-colors font-medium text-sm"
                       >
                         Next
                       </button>
@@ -877,7 +817,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && !fromNo && (
                     <button
                       onClick={handleFinish}
-                      className="px-5 py-2 sm:px-6 sm:py-2.5 bg-[#00AEEF] text-white rounded-2xl hover:bg-[#0A6CFF] transition-colors font-medium text-sm sm:text-base"
+                      className="px-4 py-1.5 bg-[#00AEEF] text-white rounded-2xl hover:bg-[#0A6CFF] transition-colors font-medium text-sm"
                     >
                       Finish
                     </button>
@@ -887,7 +827,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && fromNo && (
                     <button
                       onClick={handleTryAgain}
-                      className="px-5 py-2 sm:px-6 sm:py-2.5 bg-orange-600 text-white rounded-2xl hover:bg-orange-700 transition-colors font-medium text-sm sm:text-base"
+                      className="px-4 py-1.5 bg-orange-600 text-white rounded-2xl hover:bg-orange-700 transition-colors font-medium text-sm"
                     >
                       Try Again
                     </button>
@@ -1014,24 +954,7 @@ export default function StandardMissionLayout({
             points={isFirstCompletion ? mission.totalPoints : 0}
             nextMissionText={
               isFirstCompletion
-                ? (() => {
-                    if (isLastMissionState) {
-                      return "View Progress";
-                    } else {
-                      // Show next mission number
-                      let currentMissionNumber: number;
-                      if (mission.id.startsWith("M")) {
-                        currentMissionNumber = Number(mission.id.substring(1));
-                      } else {
-                        currentMissionNumber = Number(mission.id);
-                      }
-                      const nextMissionNumber = currentMissionNumber + 1;
-                      return `Mission ${String(nextMissionNumber).padStart(
-                        2,
-                        "0"
-                      )}`;
-                    }
-                  })()
+                ? `Mission ${String(Number(mission.id) + 1).padStart(2, "0")}`
                 : "Back to Missions"
             }
             isPracticeCompletion={!isFirstCompletion}

@@ -21,15 +21,6 @@ import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
 import { useUser } from "@/context/UserContext";
 import UploadToast from "@/components/UploadToast";
-import ConnectionTypeModal from "@/components/ConnectionTypeModal";
-import BluetoothSetupModal from "@/components/BluetoothSetupModal";
-import BluetoothDeviceListModal from "@/components/BluetoothDeviceListModal";
-import BluetoothDebugModal from "@/components/BluetoothDebugModal";
-import USBSetupModal from "@/components/USBSetupModal";
-import USBPortListModal from "@/components/USBPortListModal";
-import USBDebugModal from "@/components/USBDebugModal";
-import USBSuccessModal from "@/components/USBSuccessModal";
-import BluetoothSuccessModal from "@/components/BluetoothSuccessModal";
 
 // Simple type declarations
 interface BluetoothGATT {
@@ -41,7 +32,6 @@ interface BluetoothGATT {
 interface BluetoothGATTServer {
   connected: boolean;
   getPrimaryService: (serviceId: string) => Promise<BluetoothGATTService>;
-  getPrimaryServices?: () => Promise<BluetoothGATTService[]>;
 }
 
 type BleControlPayload = {
@@ -100,15 +90,12 @@ export default function Playground() {
   const [generatedCode, setGeneratedCode] = useState("");
   const [isConnected, setIsConnected] = useState(false);
   const [connectionType, setConnectionType] = useState<
-    "bluetooth" | "serial"
+    "bluetooth" | "serial" | "none"
   >("bluetooth");
   const [connectionStatus, setConnectionStatus] = useState("disconnected");
   const [dashboardActive, setDashboardActive] = useState(false);
   const [tryingToConnect, setTryingToConnect] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [showPowerUp, setShowPowerUp] = useState(false); // Start with normal state
-  
-  const [showErasePopup, setShowErasePopup] = useState(false);
   const [selectedSensor, setSelectedSensor] = useState<"ldr" | "ultrasound">(
     "ldr"
   );
@@ -116,159 +103,6 @@ export default function Playground() {
   const [showFirmwareModal, setShowFirmwareModal] = useState(false);
   const [hasKeyboardBlocksPresent, setHasKeyboardBlocksPresent] =
     useState(false);
-
-  // Undo functionality state
-  const [canUndo, setCanUndo] = useState(false);
-  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
-
-  // Connection type modal state
-  const [showConnectionModal, setShowConnectionModal] = useState(false);
-  const [showBluetoothSetupModal, setShowBluetoothSetupModal] = useState(false);
-  const [showBluetoothDeviceListModal, setShowBluetoothDeviceListModal] = useState(false);
-  const [showDebugModal, setShowDebugModal] = useState(false);
-  const [showUSBSetupModal, setShowUSBSetupModal] = useState(false);
-  const [showUSBPortListModal, setShowUSBPortListModal] = useState(false);
-  const [showUSBDebugModal, setShowUSBDebugModal] = useState(false);
-  const [showUSBSuccessModal, setShowUSBSuccessModal] = useState(false);
-  const [showBluetoothSuccessModal, setShowBluetoothSuccessModal] = useState(false);
-
-  // Connection modal handlers
-  const handleShowConnectionModal = () => {
-    setShowConnectionModal(true);
-  };
-
-  const handleConnectionTypeSelect = (type: "bluetooth" | "serial") => {
-    setConnectionType(type);
-    setShowConnectionModal(false);
-    
-    if (type === "bluetooth") {
-      // Show Bluetooth setup modal
-      setShowBluetoothSetupModal(true);
-    } else if (type === "serial") {
-      // Show USB setup modal
-      setShowUSBSetupModal(true);
-    }
-  };
-
-  // Bluetooth setup modal handlers
-  const handleBluetoothSetupNext = () => {
-    setShowBluetoothSetupModal(false);
-    // Show device list modal
-    setShowBluetoothDeviceListModal(true);
-  };
-
-  const handleBluetoothSetupClose = () => {
-    setShowBluetoothSetupModal(false);
-  };
-
-  // Bluetooth device list modal handlers
-  const handleDeviceSelect = async (device: any) => {
-    setShowBluetoothDeviceListModal(false);
-    
-    // Set the device first, then trigger connection
-    bluetoothDeviceRef.current = device;
-    
-    // Set connecting status immediately
-    setConnectionStatus("connecting");
-    setIsConnected(false);
-    
-    try {
-      await onConnectToggle(true);
-    } catch (error) {
-      console.error('onConnectToggle failed:', error);
-    }
-    
-    // Don't automatically set connected - let the actual connection process determine success
-    // The connectBluetooth function will set the proper status based on actual connection success
-  };
-
-
-  const handleDeviceListClose = () => {
-    setShowBluetoothDeviceListModal(false);
-  };
-
-  const handleDeviceListBack = () => {
-    setShowBluetoothDeviceListModal(false);
-    setShowBluetoothSetupModal(true);
-  };
-
-  // Debug modal handlers
-  const handleShowDebugModal = () => {
-    setShowDebugModal(true);
-    setShowBluetoothDeviceListModal(false); // Close device list modal
-  };
-
-  const handleDebugModalClose = () => {
-    setShowDebugModal(false);
-  };
-
-  const handleDebugModalBack = () => {
-    setShowDebugModal(false);
-    setShowBluetoothDeviceListModal(true); // Go back to device list modal
-  };
-
-  // USB modal handlers
-  const handleUSBSetupNext = () => {
-    setShowUSBSetupModal(false);
-    setShowUSBPortListModal(true);
-  };
-
-  const handleUSBSetupClose = () => {
-    setShowUSBSetupModal(false);
-  };
-
-  const handleUSBPortSelect = (port: string) => {
-    setShowUSBPortListModal(false);
-    
-    if (port === 'connected') {
-      // USB port successfully connected
-      setConnectionStatus('connected');
-      setIsConnected(true);
-      setShowPowerUp(false);
-      
-      // Show success popup
-      setShowUSBSuccessModal(true);
-    } else {
-      console.log("USB port selected:", port);
-    }
-  };
-
-  const handleUSBPortListClose = () => {
-    setShowUSBPortListModal(false);
-  };
-
-  const handleUSBPortListBack = () => {
-    setShowUSBPortListModal(false);
-    setShowUSBSetupModal(true);
-  };
-
-  const handleShowUSBDebugModal = () => {
-    setShowUSBDebugModal(true);
-    setShowUSBPortListModal(false);
-  };
-
-  const handleUSBDebugModalClose = () => {
-    setShowUSBDebugModal(false);
-  };
-
-  const handleUSBDebugModalBack = () => {
-    setShowUSBDebugModal(false);
-    setShowUSBPortListModal(true);
-  };
-
-  const handleUSBSuccessModalClose = () => {
-    setShowUSBSuccessModal(false);
-  };
-
-  const handleBluetoothSuccessModalClose = () => {
-    setShowBluetoothSuccessModal(false);
-  };
-
-  // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
-    setCanUndo(newCanUndo);
-    setUndoFunction(() => newUndoFunction);
-  }, []);
 
   // Upload toast state
   const [showUploadToast, setShowUploadToast] = useState(false);
@@ -286,6 +120,7 @@ export default function Playground() {
     useState(false);
   const [selectedBluetoothDevice, setSelectedBluetoothDevice] = useState<
     string | null
+    
   >(null);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
 
@@ -584,36 +419,30 @@ export default function Playground() {
   }, [connectionStatus, hasKeyboardBlocksPresent]);
 
   // Simple Bluetooth connection
-  const connectBluetooth = useCallback(async (device?: any) => {
+  const connectBluetooth = useCallback(async () => {
     try {
       setConnectionStatus("connecting");
-      // Use provided device or request device
+      // Request device
       if (!bluetoothDeviceRef.current) {
-        if (device) {
-          bluetoothDeviceRef.current = device;
-        } else {
-          const navBle = (
-            navigator as unknown as {
-              bluetooth: {
-                requestDevice: (options: {
-                  acceptAllDevices?: boolean;
-                  filters?: Array<{ name: string }>;
-                  optionalServices: string[];
-                }) => Promise<BluetoothDevice>;
-              };
-            }
-          ).bluetooth;
-          bluetoothDeviceRef.current = await navBle.requestDevice({
-            acceptAllDevices: true,
-            optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
-          });
-        }
+        const navBle = (
+          navigator as unknown as {
+            bluetooth: {
+              requestDevice: (options: {
+                filters: Array<{ name: string }>;
+                optionalServices: string[];
+              }) => Promise<BluetoothDevice>;
+            };
+          }
+        ).bluetooth;
+        bluetoothDeviceRef.current = await navBle.requestDevice({
+          filters: [{ name: "Neo" }],
+          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+        });
 
         // Handle disconnection
-        if (bluetoothDeviceRef.current) {
-          bluetoothDeviceRef.current.addEventListener(
-            "gattserverdisconnected",
-            async () => {
+        bluetoothDeviceRef.current.addEventListener(
+          "gattserverdisconnected",
+          async () => {
             setIsConnected(false);
             setConnectionStatus("disconnected");
             try {
@@ -625,7 +454,6 @@ export default function Playground() {
             } catch {}
           }
         );
-        }
       }
 
       if (!server.current?.connected) {
@@ -635,13 +463,18 @@ export default function Playground() {
         }
 
         server.current = await device.gatt.connect();
-        
-        // Skip service validation completely - just mark as connected
-        let service = null; // Don't try to find services at all
+        const service = await server.current?.getPrimaryService(
+          "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+        );
 
-        // Skip all characteristic validation - just mark as connected
-        let characteristic = null;
-        let notifyCharacteristic = null;
+        const characteristic = await service.getCharacteristic(
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+
+        // Subscribe to notifications from TX characteristic
+        const notifyCharacteristic = (await service.getCharacteristic(
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        )) as unknown as NotifiableCharacteristic;
         const handleNotification = (event: Event) => {
           try {
             const value = (event.target as unknown as NotifiableCharacteristic)
@@ -687,18 +520,17 @@ export default function Playground() {
             console.error("Notification parse error", e);
           }
         };
-        // Skip notification setup completely
+        await notifyCharacteristic.startNotifications();
+        notifyCharacteristic.addEventListener(
+          "characteristicvaluechanged",
+          handleNotification
+        );
+        notifyCharacteristicRef.current = notifyCharacteristic;
+
         writeCharacteristicRef.current = characteristic;
-        
-        // Set connected status - device is connected if we reach here
         setConnectionStatus("connected");
         setIsConnected(true);
-        setShowPowerUp(false);
         setTryingToConnect(false);
-        
-        // Show Bluetooth success modal
-        setShowBluetoothSuccessModal(true);
-        
         try {
           window.dispatchEvent(
             new CustomEvent("bleConnection", { detail: { connected: true } })
@@ -708,20 +540,20 @@ export default function Playground() {
     } catch (error) {
       console.error("Connection failed:", error);
 
-      // Always reset connection status on any error
-      setConnectionStatus("disconnected");
-      setIsConnected(false);
-      setTryingToConnect(false);
-      
       // Check if user cancelled the device selection
       if (
         error instanceof Error &&
         (error.name === "NotFoundError" || error.name === "NotAllowedError")
       ) {
+        setConnectionStatus("disconnected");
+        setIsConnected(false);
+        setTryingToConnect(false); // Stop trying to connect
         return; // Don't retry on user cancellation
       }
 
       // Only retry for other types of errors if still trying to connect
+      setConnectionStatus("disconnected");
+      setIsConnected(false);
       if (tryingToConnect) {
         setTimeout(async () => {
           setTryingToConnect(false);
@@ -791,18 +623,7 @@ export default function Playground() {
     if (connected) {
       try {
         if (connectionType === "bluetooth") {
-          // If we already have a device, connect directly
-          if (bluetoothDeviceRef.current) {
-            try {
-              await connectBluetooth();
-            } catch (error) {
-              console.error('connectBluetooth failed:', error);
-              setConnectionStatus("disconnected");
-              setIsConnected(false);
-            }
-          } else {
-            setTryingToConnect(true);
-          }
+          setTryingToConnect(true);
         } else {
           // Serial connection - show connecting status first
           setConnectionStatus("connecting");
@@ -884,40 +705,13 @@ export default function Playground() {
     }
   }, []);
 
-  const onConnectionTypeChange = (type: "bluetooth" | "serial") => {
+  const onConnectionTypeChange = (type: "bluetooth" | "serial" | "none") => {
     if (isConnected) onConnectToggle(false);
     setConnectionType(type);
-    setShowPowerUp(false); // Exit power up state when connection type is selected
-    setShowConnectionTypePopup(false); // Close popup
-  };
-
-  const handlePowerUp = () => {
-    setShowConnectionTypePopup(true);
-  };
-
-  // Erase functions
-  const handleBlockClear = () => {
-    clearWorkspace();
-    setShowErasePopup(false);
-    console.log("🧹 Blocks cleared from workspace");
-  };
-
-  const handleDeviceClear = () => {
-    // Disconnect device
-    if (isConnected) {
-      onConnectToggle(false);
+    if (type === "none") {
+      setConnectionStatus("disconnected");
+      setIsConnected(false);
     }
-    setShowErasePopup(false);
-    console.log("🔌 Device connection cleared");
-  };
-
-  const handleBothClear = () => {
-    clearWorkspace();
-    if (isConnected) {
-      onConnectToggle(false);
-    }
-    setShowErasePopup(false);
-    console.log("🧹 Both blocks and device cleared");
   };
 
   useEffect(() => {
@@ -941,19 +735,6 @@ export default function Playground() {
 
     return () => clearInterval(checkInterval);
   }, [checkForKeyboardBlocks]);
-
-  // Listen for firmware installation requests from debug modal
-  useEffect(() => {
-    const handleFirmwareInstallRequest = () => {
-      console.log("Firmware installation requested from debug modal");
-      setShowFirmwareModal(true);
-    };
-
-    window.addEventListener("firmwareInstallRequested", handleFirmwareInstallRequest);
-    return () => {
-      window.removeEventListener("firmwareInstallRequested", handleFirmwareInstallRequest);
-    };
-  }, []);
 
   // // Listen for batch pin requests and forward to firmware (optional future multi-stream)
   useEffect(() => {
@@ -1052,7 +833,7 @@ export default function Playground() {
           dashboardActive={dashboardActive}
         />
         <main
-          className="flex-1 flex flex-col overflow-hidden transition-all duration-300 ease-in-out relative"
+          className="flex-1 flex flex-col overflow-hidden transition-all duration-300 ease-in-out"
           style={{
             marginLeft: sidebarCollapsed ? "5vw" : "15vw",
             width: sidebarCollapsed
@@ -1078,89 +859,11 @@ export default function Playground() {
             onConnectToggle={onConnectToggle}
             connectionStatus={connectionStatus}
             setConnectionStatus={setConnectionStatus}
-            onErase={() => setShowErasePopup(true)}
-            onUndo={undoFunction || undefined}
-            canUndo={canUndo}
+            onErase={clearWorkspace}
             onConnectionTypeChange={onConnectionTypeChange}
             connectionType={connectionType}
             isUploading={isUploading}
-            showPowerUp={showPowerUp}
-            onPowerUp={handlePowerUp}
-            onShowConnectionModal={handleShowConnectionModal}
-          />
-
-
-          {/* Connection Type Selection Modal */}
-          <ConnectionTypeModal
-            isOpen={showConnectionModal}
-            onClose={() => setShowConnectionModal(false)}
-            onSelect={handleConnectionTypeSelect}
-          />
-
-          {/* Bluetooth Setup Modal */}
-          <BluetoothSetupModal
-            isOpen={showBluetoothSetupModal}
-            onClose={handleBluetoothSetupClose}
-            onNext={handleBluetoothSetupNext}
-          />
-
-          {/* Bluetooth Device List Modal */}
-          <BluetoothDeviceListModal
-            isOpen={showBluetoothDeviceListModal}
-            onClose={handleDeviceListClose}
-            onDeviceSelect={handleDeviceSelect}
-            onBack={handleDeviceListBack}
-            onShowDebugModal={handleShowDebugModal}
-          />
-
-          {/* Bluetooth Debug Modal */}
-          <BluetoothDebugModal
-            isOpen={showDebugModal}
-            onClose={handleDebugModalClose}
-            onBack={handleDebugModalBack}
-            onInstallFirmware={() => {
-              setShowDebugModal(false);
-              setShowFirmwareModal(true);
-            }}
-          />
-
-          {/* USB Setup Modal */}
-          <USBSetupModal
-            isOpen={showUSBSetupModal}
-            onClose={handleUSBSetupClose}
-            onNext={handleUSBSetupNext}
-          />
-
-          {/* USB Port List Modal */}
-          <USBPortListModal
-            isOpen={showUSBPortListModal}
-            onClose={handleUSBPortListClose}
-            onPortSelect={handleUSBPortSelect}
-            onBack={handleUSBPortListBack}
-            onShowDebugModal={handleShowUSBDebugModal}
-          />
-
-          {/* USB Debug Modal */}
-          <USBDebugModal
-            isOpen={showUSBDebugModal}
-            onClose={handleUSBDebugModalClose}
-            onBack={handleUSBDebugModalBack}
-            onInstallFirmware={() => {
-              setShowUSBDebugModal(false);
-              setShowFirmwareModal(true);
-            }}
-          />
-
-          {/* USB Success Modal */}
-          <USBSuccessModal
-            isOpen={showUSBSuccessModal}
-            onClose={handleUSBSuccessModalClose}
-          />
-
-          {/* Bluetooth Success Modal */}
-          <BluetoothSuccessModal
-            isOpen={showBluetoothSuccessModal}
-            onClose={handleBluetoothSuccessModalClose}
+            onPowerUp={() => setShowConnectionTypePopup(true)}
           />
 
           {dashboardActive ? (
@@ -1412,7 +1115,6 @@ export default function Playground() {
                   generatedCode={generatedCode}
                   setGeneratedCode={setGeneratedCode}
                   onWorkspaceChange={checkForKeyboardBlocks}
-                  onUndoStateChange={handleUndoStateChange}
                 />
               </div>
             </div>
@@ -1425,13 +1127,11 @@ export default function Playground() {
         onClose={() => setShowFirmwareModal(false)}
         portRef={portRef}
       />
-      {!dashboardActive && (
-        <AIChatbot
-          workspaceRef={blocklyRef.current?.workspaceRef}
-          onClose={() => {}}
-          username={userData?.name || "there"}
-        />
-      )}
+      <AIChatbot
+        workspaceRef={blocklyRef.current?.workspaceRef}
+        onClose={() => {}}
+        username={userData?.name || "there"}
+      />
 
       {/* 1. WELCOME POPUP */}
       {showWelcomePopup && (
@@ -1515,16 +1215,7 @@ export default function Playground() {
       {/* 2. CONNECTION TYPE SELECTION POPUP */}
       {showConnectionTypePopup && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl p-6 w-96 mx-4 border-2 border-blue-300 relative">
-            {/* Black Close Button */}
-            <button
-              onClick={() => setShowConnectionTypePopup(false)}
-              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 border-2 border-blue-300">
             <div className="text-center mb-6">
               <div className="w-16 h-16 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg
@@ -1663,23 +1354,31 @@ export default function Playground() {
               </button>
             </div>
 
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => {
+                  setShowConnectionTypePopup(false);
+                }}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setShowConnectionTypePopup(false);
+                }}
+                className="flex-1 px-4 py-2 bg-[#00AEEF] text-white rounded-lg hover:bg-[#0078D4] transition-colors"
+              >
+                Confirm
+              </button>
+            </div>
           </div>
         </div>
       )}
       {/* 3. USB INSTRUCTIONS POPUP */}
       {showUsbInstructions && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Black Close Button */}
-            <button
-              onClick={() => setShowUsbInstructions(false)}
-              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1689,7 +1388,24 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 USB Connection Setup
               </h3>
-              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
+              <button
+                onClick={() => {
+                  setShowUsbInstructions(false);
+                }}
+                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
             </div>
 
             <div className="p-6 text-center">
@@ -1776,17 +1492,7 @@ export default function Playground() {
       {/* 4. USB PORT SELECTION POPUP */}
       {showUsbPortSelection && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Black Close Button */}
-            <button
-              onClick={() => setShowUsbPortSelection(false)}
-              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1796,7 +1502,24 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 Select USB Serial Port
               </h3>
-              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
+              <button
+                onClick={() => {
+                  setShowUsbPortSelection(false);
+                }}
+                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
             </div>
 
             <div className="p-4">
@@ -1885,6 +1608,17 @@ export default function Playground() {
                 </div>
               </div>
 
+              <div className="mt-6">
+                <button
+                  onClick={() => {
+                    setShowUsbPortSelection(false);
+                    setDashboardActive(false);
+                  }}
+                  className="w-full px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base"
+                >
+                  Go to Playground
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1893,17 +1627,7 @@ export default function Playground() {
       {/* 5. BLUETOOTH INSTRUCTIONS POPUP */}
       {showBluetoothInstructions && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Black Close Button */}
-            <button
-              onClick={() => setShowBluetoothInstructions(false)}
-              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1913,7 +1637,24 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 Bluetooth Connection Setup
               </h3>
-              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
+              <button
+                onClick={() => {
+                  setShowBluetoothInstructions(false);
+                }}
+                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
             </div>
 
             <div className="p-6 text-center">
@@ -2008,17 +1749,7 @@ export default function Playground() {
       {/* 6. BLUETOOTH DEVICE SELECTION POPUP */}
       {showBluetoothDeviceSelection && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl w-96 mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Black Close Button */}
-            <button
-              onClick={() => setShowBluetoothDeviceSelection(false)}
-              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -2028,7 +1759,24 @@ export default function Playground() {
               <h3 className="text-sm font-medium text-gray-700">
                 Select Bluetooth Device
               </h3>
-              <div className="w-6 h-6"></div> {/* Spacer to maintain layout */}
+              <button
+                onClick={() => {
+                  setShowBluetoothDeviceSelection(false);
+                }}
+                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
             </div>
 
             <div className="p-4">
@@ -2187,6 +1935,17 @@ export default function Playground() {
                 </div>
               </div>
 
+              <div className="mt-6">
+                <button
+                  onClick={() => {
+                    setShowBluetoothDeviceSelection(false);
+                    setDashboardActive(false);
+                  }}
+                  className="w-full px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base"
+                >
+                  Go to Playground
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -2199,123 +1958,6 @@ export default function Playground() {
         type={uploadToastType}
         onClose={() => setShowUploadToast(false)}
       />
-
-      {/* Connection Type Selection Popup */}
-      {showConnectionTypePopup && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-96 mx-4 shadow-xl relative">
-            {/* Black Close Button */}
-            <button
-              onClick={() => setShowConnectionTypePopup(false)}
-              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
-            <div className="text-center">
-              <h3 className="text-xl font-bold text-gray-900 mb-4">
-                Select Connection Type
-              </h3>
-              <p className="text-gray-600 mb-6">
-                Choose how you want to connect your Magicbit device
-              </p>
-              
-              <div className="space-y-3">
-                <button
-                  onClick={() => onConnectionTypeChange("bluetooth")}
-                  className="w-full flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-colors"
-                >
-                  <img src="/bluetooth.png" alt="Bluetooth" className="w-6 h-6" />
-                  <div className="text-left">
-                    <div className="font-medium text-gray-900">Bluetooth</div>
-                    <div className="text-sm text-gray-500">Wireless connection</div>
-                  </div>
-                </button>
-                
-                <button
-                  onClick={() => onConnectionTypeChange("serial")}
-                  className="w-full flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-colors"
-                >
-                  <img src="/usb-port.png" alt="USB" className="w-6 h-6" />
-                  <div className="text-left">
-                    <div className="font-medium text-gray-900">USB</div>
-                    <div className="text-sm text-gray-500">Wired connection</div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Erase Options Popup */}
-      {showErasePopup && (
-        <div className="fixed inset-0 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-96 mx-4 shadow-xl relative">
-            {/* Black Close Button */}
-            <button
-              onClick={() => setShowErasePopup(false)}
-              className="absolute top-4 right-4 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center hover:bg-gray-800 transition-colors z-10"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
-            <div className="text-center">
-              <h3 className="text-xl font-bold text-gray-900 mb-4">
-                Clear Options
-              </h3>
-              <p className="text-gray-600 mb-6">
-                Choose what you want to clear
-              </p>
-              
-              <div className="space-y-3">
-                <button
-                  onClick={handleBlockClear}
-                  className="w-full flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl hover:border-orange-500 hover:bg-orange-50 transition-colors"
-                >
-                  <svg className="w-6 h-6 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  <div className="text-left">
-                    <div className="font-medium text-gray-900">Block Clear</div>
-                    <div className="text-sm text-gray-500">Clear blocks from workspace</div>
-                  </div>
-                </button>
-                
-                <button
-                  onClick={handleDeviceClear}
-                  className="w-full flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl hover:border-red-500 hover:bg-red-50 transition-colors"
-                >
-                  <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192L5.636 18.364M12 2.25a9.75 9.75 0 100 19.5 9.75 9.75 0 000-19.5z" />
-                  </svg>
-                  <div className="text-left">
-                    <div className="font-medium text-gray-900">Device Clear</div>
-                    <div className="text-sm text-gray-500">Disconnect device connection</div>
-                  </div>
-                </button>
-                
-                <button
-                  onClick={handleBothClear}
-                  className="w-full flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-colors"
-                >
-                  <svg className="w-6 h-6 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  <div className="text-left">
-                    <div className="font-medium text-gray-900">Both Clear</div>
-                    <div className="text-sm text-gray-500">Clear blocks and disconnect device</div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }
