@@ -72,10 +72,19 @@ export default function StandardMissionLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
-    setCanUndo(newCanUndo);
-    setUndoFunction(() => newUndoFunction);
-  }, []);
+  const handleUndoStateChange = useCallback(
+    ({
+      canUndo: newCanUndo,
+      undoFunction: newUndoFunction,
+    }: {
+      canUndo: boolean;
+      undoFunction: () => void;
+    }) => {
+      setCanUndo(newCanUndo);
+      setUndoFunction(() => newUndoFunction);
+    },
+    []
+  );
 
   // Debug playground unlock state changes
   useEffect(() => {
@@ -646,24 +655,107 @@ export default function StandardMissionLayout({
         <div className="flex-1 flex items-center justify-center mb-4">
           {currentStepData.image ? (
             <div className="w-full max-w-4xl h-full max-h-[50vh] bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
-              <img
-                src={currentStepData.image}
-                alt={`Step ${currentStep + 1}`}
-                className="w-full h-full object-contain"
-                onLoad={() =>
-                  console.log(
-                    `✅ Step ${currentStep + 1} image loaded successfully:`,
+              {/* For Mission 1, try video first, then fallback to image */}
+              {/* For Mission 2, handle GIFs properly */}
+              {mission.id === "01" || mission.id === "1" ? (
+                <>
+                  <video
+                    src={currentStepData.image.replace(
+                      /\.(jpg|jpeg|png|gif|webp)$/i,
+                      ".mp4"
+                    )}
+                    controls
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      // If video fails, hide video and show image
+                      const target = e.target as HTMLVideoElement;
+                      const img = target.nextElementSibling as HTMLImageElement;
+                      if (img) {
+                        img.style.display = "block";
+                        target.style.display = "none";
+                      }
+                    }}
+                  />
+                  <img
+                    src={currentStepData.image}
+                    alt={`Step ${currentStep + 1}`}
+                    className="w-full h-full object-contain"
+                    onLoad={() =>
+                      console.log(
+                        `✅ Step ${currentStep + 1} image loaded successfully:`,
+                        currentStepData.image
+                      )
+                    }
+                    onError={(e) =>
+                      console.error(
+                        `❌ Step ${currentStep + 1} image failed to load:`,
+                        currentStepData.image,
+                        e
+                      )
+                    }
+                    style={{ display: "none" }}
+                  />
+                </>
+              ) : (
+                /* For Mission 2 and other missions, show image (including GIFs) */
+                <>
+                  {console.log(
+                    `🎯 [StandardMissionLayout] Rendering Step ${
+                      currentStep + 1
+                    } with image:`,
                     currentStepData.image
-                  )
-                }
-                onError={(e) =>
-                  console.error(
-                    `❌ Step ${currentStep + 1} image failed to load:`,
-                    currentStepData.image,
-                    e
-                  )
-                }
-              />
+                  )}
+                  <img
+                    src={currentStepData.image}
+                    alt={`Step ${currentStep + 1}`}
+                    className="w-full h-full object-contain"
+                    onLoad={() =>
+                      console.log(
+                        `✅ Step ${currentStep + 1} ${
+                          currentStepData.image?.toLowerCase().includes(".gif")
+                            ? "GIF"
+                            : "image"
+                        } loaded successfully:`,
+                        currentStepData.image
+                      )
+                    }
+                    onError={(e) => {
+                      // For Mission 2, if GIF fails, try PNG fallback (only for step1-image)
+                      if (
+                        (mission.id === "02" || mission.id === "2") &&
+                        currentStepData.image?.toLowerCase().includes(".gif") &&
+                        currentStepData.image
+                          ?.toLowerCase()
+                          .includes("step1-image")
+                      ) {
+                        const pngUrl = currentStepData.image.replace(
+                          /\.gif$/i,
+                          ".png"
+                        );
+                        console.log(
+                          `🎯 [StandardMissionLayout] Step 1 GIF failed, trying PNG fallback: ${pngUrl}`
+                        );
+                        const target = e.target as HTMLImageElement;
+                        // Clear the error handler to prevent infinite loops
+                        target.onerror = null;
+                        target.src = pngUrl;
+                      } else {
+                        console.error(
+                          `❌ Step ${currentStep + 1} ${
+                            currentStepData.image
+                              ?.toLowerCase()
+                              .includes(".gif")
+                              ? "GIF"
+                              : "image"
+                          } failed to load:`,
+                          currentStepData.image,
+                          e
+                        );
+                      }
+                    }}
+                  />
+                </>
+              )}
             </div>
           ) : (
             <div className="w-full max-w-4xl h-full max-h-[50vh] bg-red-50 rounded-3xl border-2 border-dashed border-red-200 flex items-center justify-center">

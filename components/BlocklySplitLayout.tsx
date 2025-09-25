@@ -92,10 +92,19 @@ export default function BlocklySplitLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
-    setCanUndo(newCanUndo);
-    setUndoFunction(() => newUndoFunction);
-  }, []);
+  const handleUndoStateChange = useCallback(
+    ({
+      canUndo: newCanUndo,
+      undoFunction: newUndoFunction,
+    }: {
+      canUndo: boolean;
+      undoFunction: () => void;
+    }) => {
+      setCanUndo(newCanUndo);
+      setUndoFunction(() => newUndoFunction);
+    },
+    []
+  );
 
   // Check if this is the last mission
   useEffect(() => {
@@ -815,6 +824,31 @@ export default function BlocklySplitLayout({
                             src={mission.steps[currentStep].image}
                             alt={mission.steps[currentStep].title}
                             className="w-full h-auto object-contain"
+                            onLoad={() =>
+                              console.log(
+                                `✅ Step ${currentStep + 1} ${
+                                  mission.steps[currentStep].image
+                                    ?.toLowerCase()
+                                    .includes(".gif")
+                                    ? "GIF"
+                                    : "image"
+                                } loaded successfully:`,
+                                mission.steps[currentStep].image
+                              )
+                            }
+                            onError={(e) =>
+                              console.error(
+                                `❌ Step ${currentStep + 1} ${
+                                  mission.steps[currentStep].image
+                                    ?.toLowerCase()
+                                    .includes(".gif")
+                                    ? "GIF"
+                                    : "image"
+                                } failed to load:`,
+                                mission.steps[currentStep].image,
+                                e
+                              )
+                            }
                           />
                         </div>
                       )}
