@@ -281,7 +281,7 @@ export default function MissionsPage() {
 
       try {
         // Get user ID from event or current userData, with fallback to auth
-        let userId = event.detail?.userId || userDataRef.current?._id;
+        let userId = event.detail?.userId || userData.current?._id;
 
         // If still no userId, try to get from auth
         if (!userId) {
