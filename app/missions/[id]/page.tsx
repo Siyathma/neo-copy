@@ -32,7 +32,7 @@ export default function MissionPage({
   const missionId = (resolved?.id || "").toString();
 
   // ✅ All hooks at top-level (never inside if/try/catch)
-  const { sidebarCollapsed } = useSidebar();
+  const { sidebarCollapsed, setSidebarCollapsed } = useSidebar();
   const { userData } = useUser();
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -115,6 +115,19 @@ export default function MissionPage({
       setShowHeader(false); // Start with header hidden to allow intro/countdown
     }
   }, [mission, loading]);
+
+  // Auto-collapse sidebar for mission 3 and beyond
+  useEffect(() => {
+    if (mission && !loading) {
+      const missionNumber = parseInt(mission.id);
+      if (missionNumber >= 3) {
+        console.log(
+          `🎯 [MissionPage] Auto-collapsing sidebar for mission ${missionNumber}`
+        );
+        setSidebarCollapsed(true);
+      }
+    }
+  }, [mission, loading, setSidebarCollapsed]);
 
   // ✅ derive layout AFTER hooks
   const layout = mission?.layout || "StandardMissionLayout";

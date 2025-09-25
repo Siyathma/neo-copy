@@ -28,7 +28,7 @@ type MissionCard = NormalizedMission & {
 };
 
 export default function MissionsPage() {
-  const { sidebarCollapsed, setSidebarCollapsed } = useSidebar();
+  const { sidebarCollapsed } = useSidebar();
   const [missionList, setMissionList] = useState<MissionCard[]>([]);
   const [loading, setLoading] = useState(true);
   const { userData, updateUserData } = useUser();
@@ -77,17 +77,6 @@ export default function MissionsPage() {
       setSelectedMissionIdx(newSelectedIdx);
     }
   }, [userData?._id, userData?.missionProgress, missionList.length]);
-
-  // Auto-collapse sidebar for mission 3 and beyond
-  useEffect(() => {
-    const missionNumber = selectedMissionIdx + 1; // Convert 0-based index to 1-based mission number
-    if (missionNumber >= 3) {
-      console.log(
-        `🎯 [Missions] Auto-collapsing sidebar for mission ${missionNumber}`
-      );
-      setSidebarCollapsed(true);
-    }
-  }, [selectedMissionIdx, setSidebarCollapsed]);
 
   // Debug: Log user data
   console.log("🎯 [Missions] User data:", {
