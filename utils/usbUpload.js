@@ -16,8 +16,8 @@ const usbUpload = async (code, portRef) => {
   try {
     // Request port if not already open
     if (!port || !port.readable || !port.writable) {
-      port = await navigator.serial.requestPort();
-      await port.open({ baudRate: 115200 });
+      // port = await navigator.serial.requestPort();
+      // await port.open({ baudRate: 115200 });
       portRef.current = port;
     }
 

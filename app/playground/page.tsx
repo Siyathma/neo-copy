@@ -585,53 +585,29 @@ export default function Playground() {
 
   // Simple Bluetooth connection
   // Simple Bluetooth connection
-const connectBluetooth = useCallback(async (device?: BluetoothDevice) => {
-  try {
-    setConnectionStatus("connecting");
-
-    // Use provided device or request new one
-    if (!bluetoothDeviceRef.current) {
-      if (device) {
-        bluetoothDeviceRef.current = device;
-      } else {
+const connectBluetooth = useCallback(async () => {
+    try {
+      setConnectionStatus("connecting");
+      // Request device
+      if (!bluetoothDeviceRef.current) {
         const navBle = (
           navigator as unknown as {
             bluetooth: {
               requestDevice: (options: {
-                acceptAllDevices: boolean;
-                optionalServices?: string[];
+                filters: Array<{ namePrefix?: string; name?: string; services?: string[] }>;
+                optionalServices: string[];
               }) => Promise<BluetoothDevice>;
             };
           }
         ).bluetooth;
-
-        // Let user pick any device, then filter in code
-        const chosen = await navBle.requestDevice({
+        bluetoothDeviceRef.current = await navBle.requestDevice({
           filters: [
-            { namePrefix: "Magicbit" },
-            { namePrefix: "ESP32" },
-            { namePrefix: "Arduino" },
-            { namePrefix: "Neo"}
+            { namePrefix: "Neo" }
           ],
-          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] // still needed for GATT access
+          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
         });
 
-
-        // Only accept devices that match our known names
-        if (
-          chosen.name &&
-          (chosen.name.startsWith("Magicbit") ||
-            chosen.name.startsWith("ESP32") ||
-            chosen.name.startsWith("Arduino"))
-        ) {
-          bluetoothDeviceRef.current = chosen;
-        } else {
-          throw new Error("Selected device is not supported");
-        }
-      }
-
-      // Handle disconnection
-      if (bluetoothDeviceRef.current) {
+        // Handle disconnection
         bluetoothDeviceRef.current.addEventListener(
           "gattserverdisconnected",
           async () => {
@@ -647,122 +623,113 @@ const connectBluetooth = useCallback(async (device?: BluetoothDevice) => {
           }
         );
       }
-    }
 
-    // Connect GATT server
-    if (!server.current?.connected) {
-      const device = bluetoothDeviceRef.current;
-      if (!device || !device.gatt) {
-        throw new Error("No GATT available on device");
+      if (!server.current?.connected) {
+        const device = bluetoothDeviceRef.current;
+        if (!device || !device.gatt) {
+          throw new Error("No GATT available on device");
+        }
+
+        server.current = await device.gatt.connect();
+        const service = await server.current?.getPrimaryService(
+          "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+
+        const characteristic = await service.getCharacteristic(
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+
+        // Subscribe to notifications from TX characteristic
+        const notifyCharacteristic = (await service.getCharacteristic(
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        )) as unknown as NotifiableCharacteristic;
+        const handleNotification = (event: Event) => {
+          try {
+            const value = (event.target as unknown as NotifiableCharacteristic)
+              .value as DataView;
+            let str = "";
+            for (let i = 0; i < value.byteLength; i++) {
+              str += String.fromCharCode(value.getUint8(i));
+            }
+            // Notifications may stream; split by newlines
+            str
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .forEach((line) => {
+                try {
+                  const msg = JSON.parse(line);
+                  if (msg?.type === "sensors") {
+                    Object.entries(msg.analog).forEach(([pinStr, val]) => {
+                      window.dispatchEvent(
+                        new CustomEvent("sensorData", {
+                          detail: {
+                            sensor: "analog",
+                            value: val,
+                            pin: Number(pinStr),
+                          },
+                        })
+                      );
+                    });
+                    if (msg.ultrasound) {
+                      window.dispatchEvent(
+                        new CustomEvent("sensorData", {
+                          detail: {
+                            sensor: "ultrasound",
+                            value: msg.ultrasound,
+                          },
+                        })
+                      );
+                    }
+                  }
+                } catch {}
+              });
+          } catch (e) {
+            console.error("Notification parse error", e);
+          }
+        };
+        await notifyCharacteristic.startNotifications();
+        notifyCharacteristic.addEventListener(
+          "characteristicvaluechanged",
+          handleNotification
+        );
+        notifyCharacteristicRef.current = notifyCharacteristic;
+
+        writeCharacteristicRef.current = characteristic;
+        setConnectionStatus("connected");
+        setIsConnected(true);
+        setTryingToConnect(false);
+        try {
+          window.dispatchEvent(
+            new CustomEvent("bleConnection", { detail: { connected: true } })
+          );
+        } catch {}
+      }
+    } catch (error) {
+      console.error("Connection failed:", error);
+
+      // Check if user cancelled the device selection
+      if (
+        error instanceof Error &&
+        (error.name === "NotFoundError" || error.name === "NotAllowedError")
+      ) {
+        setConnectionStatus("disconnected");
+        setIsConnected(false);
+        setTryingToConnect(false); // Stop trying to connect
+        return; // Don't retry on user cancellation
       }
 
-      server.current = await device.gatt.connect();
-
-      // Get UART service
-      const service = await server.current.getPrimaryService(
-        "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-      );
-
-      // Get characteristics
-      const txCharacteristic = await service.getCharacteristic(
-        "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
-      );
-      const rxCharacteristic = await service.getCharacteristic(
-        "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-      );
-
-      // Handle notifications
-      const handleNotification = (event: Event) => {
-        try {
-          const value = (event.target as BluetoothRemoteGATTCharacteristic)
-            .value as DataView;
-          let str = "";
-          for (let i = 0; i < value.byteLength; i++) {
-            str += String.fromCharCode(value.getUint8(i));
-          }
-          str
-            .split("\n")
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .forEach((line) => {
-              try {
-                const msg = JSON.parse(line);
-                if (msg?.type === "sensors") {
-                  Object.entries(msg.analog).forEach(([pinStr, val]) => {
-                    window.dispatchEvent(
-                      new CustomEvent("sensorData", {
-                        detail: {
-                          sensor: "analog",
-                          value: val,
-                          pin: Number(pinStr),
-                        },
-                      })
-                    );
-                  });
-                  if (msg.ultrasound) {
-                    window.dispatchEvent(
-                      new CustomEvent("sensorData", {
-                        detail: {
-                          sensor: "ultrasound",
-                          value: msg.ultrasound,
-                        },
-                      })
-                    );
-                  }
-                }
-              } catch {}
-            });
-        } catch (e) {
-          console.error("Notification parse error", e);
-        }
-      };
-
-      // Setup notifications
-      await rxCharacteristic.startNotifications();
-      rxCharacteristic.addEventListener(
-        "characteristicvaluechanged",
-        handleNotification
-      );
-      writeCharacteristicRef.current = txCharacteristic;
-
-      // Update UI state
-      setConnectionStatus("connected");
-      setIsConnected(true);
-      setShowPowerUp(false);
-      setTryingToConnect(false);
-      setShowBluetoothSuccessModal(true);
-
-      try {
-        window.dispatchEvent(
-          new CustomEvent("bleConnection", { detail: { connected: true } })
-        );
-      } catch {}
+      // Only retry for other types of errors if still trying to connect
+      setConnectionStatus("disconnected");
+      setIsConnected(false);
+      if (tryingToConnect) {
+        setTimeout(async () => {
+          setTryingToConnect(false);
+          await connectBluetooth();
+        }, 2000);
+      }
     }
-  } catch (error) {
-    console.error("Connection failed:", error);
-
-    // Reset connection status
-    setConnectionStatus("disconnected");
-    setIsConnected(false);
-    setTryingToConnect(false);
-
-    // Skip retry if user cancelled selection
-    if (
-      error instanceof Error &&
-      (error.name === "NotFoundError" || error.name === "NotAllowedError")
-    ) {
-      return;
-    }
-
-    // Retry on other errors
-    if (tryingToConnect) {
-      setTimeout(async () => {
-        setTryingToConnect(false);
-        await connectBluetooth();
-      }, 2000);
-    }
-  }
-}, [tryingToConnect]);
+  }, [tryingToConnect]);
 
 
   const clearWorkspace = () => {
@@ -789,7 +756,9 @@ const connectBluetooth = useCallback(async (device?: BluetoothDevice) => {
 
     try {
       if (connectionType === "bluetooth") {
-        if (!isConnected) await connectBluetooth();
+        if (!isConnected) {
+          throw new Error("Please connect to your Bluetooth device first");
+        }
         await bluetoothUpload(codeToUpload, writeCharacteristicRef.current);
 
         // Show success toast for Bluetooth
@@ -797,8 +766,10 @@ const connectBluetooth = useCallback(async (device?: BluetoothDevice) => {
         setUploadToastType("success");
         setShowUploadToast(true);
       } else {
+        if (!isConnected) {
+          throw new Error("Please connect to your USB device first");
+        }
         await usbUpload(codeToUpload, portRef);
-        setIsConnected(true);
 
         // Show success toast for USB
         setUploadToastMessage("Code uploaded successfully via USB!");
