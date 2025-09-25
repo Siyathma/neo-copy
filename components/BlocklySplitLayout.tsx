@@ -92,7 +92,7 @@ export default function BlocklySplitLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
     setCanUndo(newCanUndo);
     setUndoFunction(() => newUndoFunction);
   }, []);
