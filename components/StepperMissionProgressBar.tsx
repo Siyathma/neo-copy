@@ -1,11 +1,12 @@
 import Image from "next/image";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import LetsGoButton from "@/components/LetsGoButton";
 import { FaLock } from "react-icons/fa";
 
 interface Mission {
   id: string | number;
+  mission_uid?: string;
   title: string;
   missionPageImage?: string;
   missionDescription?: string;
@@ -91,14 +92,59 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   const [thumbnailWidth, setThumbnailWidth] = useState(160);
   const [isClient, setIsClient] = useState(false);
 
+  // Debug: Log when missionList prop changes
+  useEffect(() => {
+    console.log("🎯 [StepperMissionProgressBar] missionList prop changed:", {
+      length: missionList.length,
+      missions: missionList.map((m) => ({
+        id: m.id,
+        completed: m.completed,
+        isUnlocked: m.isUnlocked,
+      })),
+    });
+    console.log(
+      "🎯 [StepperMissionProgressBar] Mission completion flags:",
+      missionList.map((m) => ({ id: m.id, completed: m.completed }))
+    );
+  }, [missionList]);
+
+  // Bulletproof: Always use controlled props, no local state for mission data
   const selectedMissionIdx =
     controlledSelectedMissionIdx ?? internalSelectedMissionIdx;
   const setSelectedMissionIdx =
     controlledSetSelectedMissionIdx ?? setInternalSelectedMissionIdx;
+
+  // Derive completion truth here, from the always-up-to-date currentMission
+  const steps = useMemo(() => {
+    const derivedSteps = missionList.map((m) => {
+      const missionId = m.mission_uid || m.id;
+      const n = Number.parseInt(String(missionId), 10) || 0;
+      const isCompleted = n <= completed;
+      const isUnlocked = n <= completed + 1;
+
+      // Create fresh objects so downstream children that memoize will see changes
+      return {
+        ...m,
+        completed: isCompleted,
+        isUnlocked: isUnlocked,
+      };
+    });
+
+    // Validation: log derived flags to prove it updates when currentMission changes
+    console.log("🎯 [StepperMissionProgressBar] Derived completion flags:", {
+      currentMission: completed,
+      derivedFlags: derivedSteps.map((s) => ({
+        id: s.id,
+        completed: s.completed,
+      })),
+    });
+
+    return derivedSteps;
+  }, [missionList, completed]);
   const router = useRouter();
-  const maxStart = Math.max(0, missionList.length - visibleCount);
-  const selectedMission = missionList[selectedMissionIdx] ||
-    missionList[0] || {
+  const maxStart = Math.max(0, steps.length - visibleCount);
+  const selectedMission = steps[selectedMissionIdx] ||
+    steps[0] || {
       id: "01",
       title: "Loading...",
       missionPageImage: "/mission-dummy.png",
@@ -201,9 +247,9 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   };
 
   // For visible missions
-  const visibleMissions = missionList.slice(
+  const visibleMissions = steps.slice(
     startIdx,
-    Math.min(startIdx + visibleCount, missionList.length)
+    Math.min(startIdx + visibleCount, steps.length)
   );
   // Calculate dynamic line positions for the stepper
   // Each dot center: left = idx * (thumbnailWidth + 32) + thumbnailWidth/2

@@ -510,11 +510,15 @@ export default function StandardMissionLayout({
           }`
         );
 
+        console.log(
+          `🎯 [StandardMissionLayout] Calling updateUserXP with userId: ${userId}, missionId: ${mission.id}, points: ${mission.totalPoints}`
+        );
         const result = await updateUserXP(
           userId,
           mission.id,
           mission.totalPoints
         );
+        console.log(`🎯 [StandardMissionLayout] updateUserXP result:`, result);
 
         if (result.success) {
           console.log(
@@ -523,6 +527,17 @@ export default function StandardMissionLayout({
           success = true;
           finalResult = result;
           break;
+        } else if (
+          result.message &&
+          result.message.includes("already completed")
+        ) {
+          // Mission already completed - don't retry, treat as practice completion
+          console.log(
+            `🎯 Mission ${mission.id} already completed: ${result.message}`
+          );
+          success = false; // Not a new completion
+          finalResult = result;
+          break; // Exit retry loop
         } else {
           console.log(
             `🔄 Retry ${4 - retries}: Mission completion failed: ${
@@ -578,9 +593,20 @@ export default function StandardMissionLayout({
             missionId: mission.id,
             xpAdded: finalResult.xpAdded,
             newMissionProgress: finalResult.missionProgress,
+            userId: userId,
           },
         })
       );
+
+      // Fallback: Call global refresh function after a short delay
+      setTimeout(() => {
+        if ((window as any).refreshMissions) {
+          console.log(
+            "🎯 [StandardMissionLayout] Calling global refresh as fallback"
+          );
+          (window as any).refreshMissions();
+        }
+      }, 500);
     } else if (finalResult && !finalResult.success) {
       // Mission already completed (practice completion)
       console.log(

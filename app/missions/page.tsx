@@ -13,8 +13,10 @@ import {
 } from "@/utils/queries";
 import { useUser } from "@/context/UserContext";
 import { getUserProgress } from "@/utils/queries";
+import { supabase } from "@/lib/supabaseClient";
 import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
+import { useRef } from "react";
 
 // ✅ Load missions & normalize JSON (title/description/time/steps/images)
 import {
@@ -32,6 +34,10 @@ export default function MissionsPage() {
   const [missionList, setMissionList] = useState<MissionCard[]>([]);
   const [loading, setLoading] = useState(true);
   const { userData, updateUserData } = useUser();
+
+  // Use ref to store latest userData for event handler
+  const userDataRef = useRef(userData);
+  userDataRef.current = userData;
   // Calculate initial selected mission based on current progress
   const getInitialSelectedMissionIdx = () => {
     const currentMission = userData?.missionProgress || 0;
@@ -345,6 +351,35 @@ export default function MissionsPage() {
     }
   }, [userData?.missionProgress]);
 
+  // Global refresh function for mission completion
+  useEffect(() => {
+    const refreshMissions = async () => {
+      if (userData?._id) {
+        console.log("🎯 [Missions] Global refresh triggered");
+        try {
+          const freshUserData = await getUserProgress(userData._id);
+          if (freshUserData) {
+            updateUserData({
+              xp: freshUserData.xp || 0,
+              missionProgress: freshUserData.current_mission || 0,
+              hasCompletedMission2: (freshUserData.current_mission || 0) >= 2,
+            });
+            setRefreshTrigger((prev) => prev + 1);
+          }
+        } catch (error) {
+          console.error("🎯 [Missions] Global refresh error:", error);
+        }
+      }
+    };
+
+    // Make refresh function globally available
+    (window as any).refreshMissions = refreshMissions;
+
+    return () => {
+      delete (window as any).refreshMissions;
+    };
+  }, [userData?._id, updateUserData]);
+
   // Listen for mission completion events to refresh user data
   useEffect(() => {
     const handleMissionCompleted = async (event: CustomEvent) => {
@@ -353,25 +388,135 @@ export default function MissionsPage() {
         event.detail
       );
 
-      if (userData?._id) {
-        try {
-          // Refresh user data from database
-          const freshUserData = await getUserProgress(userData._id);
+      // Force immediate refresh regardless of userData state
+      console.log("🎯 [Missions] Force refreshing all data immediately");
+
+      try {
+        // Get user ID from event or current userData, with fallback to auth
+        let userId = event.detail?.userId || userDataRef.current?._id;
+
+        // If still no userId, try to get from auth
+        if (!userId) {
+          try {
+            const {
+              data: { user },
+              error,
+            } = await supabase.auth.getUser();
+            if (user && !error) {
+              userId = user.id;
+              console.log("🎯 [Missions] Got user ID from auth:", userId);
+            }
+          } catch (authError) {
+            console.error(
+              "🎯 [Missions] Failed to get user from auth:",
+              authError
+            );
+          }
+        }
+
+        if (userId) {
+          const freshUserData = await getUserProgress(userId);
           if (freshUserData) {
-            console.log("🎯 [Missions] Refreshing user data:", freshUserData);
+            console.log("🎯 [Missions] Fresh user data:", freshUserData);
+
+            // Update user data context
             updateUserData({
               xp: freshUserData.xp || 0,
               missionProgress: freshUserData.current_mission || 0,
               hasCompletedMission2: (freshUserData.current_mission || 0) >= 2,
             });
 
-            // Trigger a refresh of missions by updating the refresh trigger
-            console.log("🎯 [Missions] Triggering mission list refresh");
-            setRefreshTrigger((prev) => prev + 1);
+            // Immediately refresh mission list with fresh data
+            console.log(
+              "🎯 [Missions] Immediately refreshing mission list with fresh data"
+            );
+            try {
+              const metas = await getAllMissionsMeta();
+              if (metas.length > 0) {
+                const missionsWithUnlockStatus = metas.map((m) => {
+                  const missionNumber = parseInt(m.mission_uid);
+                  const currentMission = freshUserData.current_mission || 0;
+                  const isUnlocked =
+                    missionNumber === 1 || missionNumber <= currentMission + 1;
+                  console.log(
+                    `🎯 [Missions] Mission ${m.mission_uid}: missionNumber=${missionNumber}, currentMission=${currentMission}, isUnlocked=${isUnlocked}`
+                  );
+                  return { ...m, isUnlocked };
+                });
+
+                const settled = await Promise.allSettled(
+                  missionsWithUnlockStatus.map(async (m) => {
+                    const j = await getMissionJsonPublic(
+                      m.json_bucket,
+                      m.object_path
+                    );
+                    const norm = normalizeMissionFromJson(m, j);
+                    const missionNumber = parseInt(m.mission_uid);
+                    const currentMission = freshUserData.current_mission || 0;
+                    const completed = missionNumber <= currentMission;
+                    console.log(
+                      `🎯 [Missions] Mission ${m.mission_uid}: completed=${completed}`
+                    );
+
+                    return {
+                      ...norm,
+                      id: m.mission_uid,
+                      order_no: m.order_no,
+                      isUnlocked: m.isUnlocked || false,
+                      completed: completed,
+                    } as MissionCard;
+                  })
+                );
+
+                const full: MissionCard[] = [];
+                settled.forEach((result) => {
+                  if (result.status === "fulfilled") {
+                    full.push(result.value);
+                  }
+                });
+
+                console.log(
+                  "🎯 [Missions] Updated mission list with fresh data:",
+                  full.length,
+                  "missions"
+                );
+                console.log(
+                  "🎯 [Missions] Mission completion status:",
+                  full.map((m) => ({
+                    id: m.id,
+                    completed: m.completed,
+                    isUnlocked: m.isUnlocked,
+                  }))
+                );
+
+                // Force state update with new array reference
+                console.log(
+                  "🎯 [Missions] Setting missionList state with fresh data"
+                );
+                console.log(
+                  "🎯 [Missions] Mission completion flags:",
+                  full.map((m) => ({ id: m.id, completed: m.completed }))
+                );
+                setMissionList([...full]);
+              }
+            } catch (error) {
+              console.error(
+                "🎯 [Missions] Error refreshing mission list:",
+                error
+              );
+              // Fallback to trigger refresh
+              setRefreshTrigger((prev) => prev + 1);
+            }
           }
-        } catch (error) {
-          console.error("🎯 [Missions] Failed to refresh user data:", error);
+        } else {
+          console.warn("🎯 [Missions] No user ID available for refresh");
+          // Fallback to trigger refresh
+          setRefreshTrigger((prev) => prev + 1);
         }
+      } catch (error) {
+        console.error("🎯 [Missions] Failed to refresh data:", error);
+        // Fallback to trigger refresh
+        setRefreshTrigger((prev) => prev + 1);
       }
     };
 
@@ -386,7 +531,7 @@ export default function MissionsPage() {
         handleMissionCompleted as unknown as EventListener
       );
     };
-  }, [userData?._id, updateUserData, refreshMissions]);
+  }, [updateUserData]);
 
   if (loading) {
     return (
@@ -451,6 +596,9 @@ export default function MissionsPage() {
         {/* Stepper */}
         <div className="flex-1 flex flex-col overflow-hidden max-w-full max-h-full mt-2">
           <StepperMissionProgressBar
+            key={`stepper-${missionList.length}-${currentMission}-${missionList
+              .map((m) => (m.completed ? "1" : "0"))
+              .join("")}`}
             missionList={missionList}
             completed={currentMission}
             selectedMissionIdx={selectedMissionIdx}

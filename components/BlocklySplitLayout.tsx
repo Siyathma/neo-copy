@@ -653,13 +653,28 @@ export default function BlocklySplitLayout({
             userId: userId,
           });
 
+          console.log(
+            `🎯 [BlocklySplitLayout] Calling updateUserXP with userId: ${userId}, missionId: ${mission.id}, points: ${totalPoints}`
+          );
           const result = await updateUserXP(userId, mission.id, totalPoints);
+          console.log(`🎯 [BlocklySplitLayout] updateUserXP result:`, result);
 
           if (result.success) {
             console.log("✅ Mission completed successfully:", result);
             success = true;
             finalResult = result;
             break;
+          } else if (
+            result.message &&
+            result.message.includes("already completed")
+          ) {
+            // Mission already completed - don't retry, treat as practice completion
+            console.log(
+              `🎯 Mission ${mission.id} already completed: ${result.message}`
+            );
+            success = false; // Not a new completion
+            finalResult = result;
+            break; // Exit retry loop
           } else {
             console.log(
               `🔄 Retry ${4 - retries}: Mission completion failed: ${
@@ -715,9 +730,20 @@ export default function BlocklySplitLayout({
               missionId: mission.id,
               xpAdded: finalResult.xpAdded,
               newMissionProgress: finalResult.missionProgress,
+              userId: userId,
             },
           })
         );
+
+        // Fallback: Call global refresh function after a short delay
+        setTimeout(() => {
+          if ((window as any).refreshMissions) {
+            console.log(
+              "🎯 [BlocklySplitLayout] Calling global refresh as fallback"
+            );
+            (window as any).refreshMissions();
+          }
+        }, 500);
       } else if (finalResult && !finalResult.success) {
         // Mission already completed (practice completion)
         console.log("⚠️ Mission completion result:", finalResult);

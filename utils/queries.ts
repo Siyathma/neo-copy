@@ -155,6 +155,8 @@ export async function updateUserXP(userId: string, missionId: string, xpToAdd: n
     } else {
       missionNumber = parseInt(missionId);
     }
+    
+    console.log(`🎯 [updateUserXP] Parsed mission number: ${missionNumber} from missionId: ${missionId}`);
     const currentMission = currentData.current_mission || 0;
     
     // Validate mission completion order - only allow completing the next mission in sequence
