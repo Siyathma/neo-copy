@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import MissionIntro from "@/components/MissionIntro";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusHeaderBar from "@/components/StatusHeaderBar";
@@ -15,7 +15,12 @@ import StepRetryCard from "@/components/StepRetryCard";
 import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import BlocklyComponent from "@/components/Blockly/BlocklyComponent";
-import { updateUserXP, isMissionAlreadyCompleted } from "@/utils/queries";
+import {
+  updateUserXP,
+  isMissionAlreadyCompleted,
+  isLastMission,
+  getNextMissionId,
+} from "@/utils/queries";
 import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
 
@@ -68,6 +73,7 @@ export default function BlocklySplitLayout({
   const [currentStep, setCurrentStep] = useState(0);
   const [showCongrats, setShowCongrats] = useState(false);
   const [showStepQuestion, setShowStepQuestion] = useState(false);
+  const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
   const [showMCQ, setShowMCQ] = useState(false);
   const [showNice, setShowNice] = useState(false);
   const [showDontWorry, setShowDontWorry] = useState(false);
@@ -80,6 +86,35 @@ export default function BlocklySplitLayout({
     useState(true);
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null);
   const { userData, updateUserData } = useUser();
+
+  // Undo functionality state
+  const [canUndo, setCanUndo] = useState(false);
+  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
+
+  // Handle undo state changes from BlocklyComponent
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
+
+  // Check if this is the last mission
+  useEffect(() => {
+    const checkIfLastMission = async () => {
+      try {
+        const isLast = await isLastMission(mission.id);
+        setIsLastMissionState(isLast);
+        console.log("🎯 BlocklySplitLayout: Is last mission:", isLast);
+      } catch (error) {
+        console.error(
+          "🎯 BlocklySplitLayout: Error checking if last mission:",
+          error
+        );
+        setIsLastMissionState(false); // Default to not last on error
+      }
+    };
+
+    checkIfLastMission();
+  }, [mission.id]);
 
   // Debug: Monitor generatedCode changes
   useEffect(() => {
@@ -658,8 +693,10 @@ export default function BlocklySplitLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
+          onUndo={undoFunction}
+          canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
-          leftOffsetPx={25 }
+          leftOffsetPx={25}
         />
       )}
 
@@ -803,6 +840,7 @@ export default function BlocklySplitLayout({
                 generatedCode={generatedCode}
                 setGeneratedCode={setGeneratedCode}
                 onWorkspaceChange={onWorkspaceChange}
+                onUndoStateChange={handleUndoStateChange}
               />
             </div>
             {/* <div className="flex-grow bg-white border-2 rounded-lg shadow-md mt-4  mr-4 mb-4">
@@ -1025,17 +1063,67 @@ export default function BlocklySplitLayout({
         {showCongrats && (
           <CongratsCard
             onBack={handleBack}
-            onNextMission={() => {
+            onNextMission={async () => {
               setShowCongrats(false);
-              // Navigate to next mission
-              const currentMissionNumber =
-                parseInt(mission.id.replace(/\D/g, "")) || 0;
-              const nextMissionNumber = currentMissionNumber + 1;
-              if (nextMissionNumber <= 6) {
-                window.location.href = `/missions/${nextMissionNumber}`;
-              } else {
-                // If it's the last mission, go back to missions list
-                window.location.href = "/missions";
+
+              console.log(
+                "🎯 BlocklySplitLayout: handleNextMission called for mission:",
+                mission.id
+              );
+
+              // Check if this is the last mission
+              try {
+                const isLast = await isLastMission(mission.id);
+                console.log("🎯 BlocklySplitLayout: Is last mission:", isLast);
+
+                if (isLast) {
+                  // Last mission completed - go to progress page to celebrate
+                  console.log(
+                    "🎯 BlocklySplitLayout: Last mission completed - navigating to progress page"
+                  );
+                  window.location.href = "/progress";
+                } else {
+                  // Not the last mission - go to next mission
+                  // Handle different mission ID formats: "03", "3", "M3", etc.
+                  let currentMissionNumber: number;
+                  if (mission.id.startsWith("M")) {
+                    // Handle "M3" format
+                    currentMissionNumber = Number(mission.id.substring(1));
+                  } else {
+                    // Handle "03", "3" format
+                    currentMissionNumber = Number(mission.id);
+                  }
+
+                  // Try to get the next mission ID dynamically
+                  const nextMissionId = await getNextMissionId(
+                    currentMissionNumber
+                  );
+
+                  if (nextMissionId) {
+                    console.log(
+                      "🎯 BlocklySplitLayout: Next mission ID:",
+                      nextMissionId
+                    );
+                    console.log(
+                      "🎯 BlocklySplitLayout: Full URL:",
+                      `/missions/${nextMissionId}`
+                    );
+                    window.location.href = `/missions/${nextMissionId}`;
+                  } else {
+                    // Fallback to progress page if no next mission found
+                    console.log(
+                      "🎯 BlocklySplitLayout: No next mission found - navigating to progress page"
+                    );
+                    window.location.href = "/progress";
+                  }
+                }
+              } catch (error) {
+                console.error(
+                  "🎯 BlocklySplitLayout: Error checking if last mission:",
+                  error
+                );
+                // Fallback to progress page on error
+                window.location.href = "/progress";
               }
             }}
             headline={
@@ -1050,30 +1138,40 @@ export default function BlocklySplitLayout({
             timeSpent={calculateTimeSpent()}
             robotImageSrc="/confettiBot.png"
             backText="Back"
-            nextMissionText={(() => {
-              const currentMissionNumber =
-                parseInt(mission.id.replace(/\D/g, "")) || 0;
-              const nextMissionNumber = currentMissionNumber + 1;
-              return nextMissionNumber <= 6
-                ? `Mission ${nextMissionNumber}`
-                : "Missions";
-            })()}
+            nextMissionText={
+              isFirstCompletionForCard
+                ? (() => {
+                    if (isLastMissionState) {
+                      return "View Progress";
+                    } else {
+                      // Show next mission number
+                      let currentMissionNumber: number;
+                      if (mission.id.startsWith("M")) {
+                        currentMissionNumber = Number(mission.id.substring(1));
+                      } else {
+                        currentMissionNumber = Number(mission.id);
+                      }
+                      const nextMissionNumber = currentMissionNumber + 1;
+                      return `Mission ${String(nextMissionNumber).padStart(
+                        2,
+                        "0"
+                      )}`;
+                    }
+                  })()
+                : "Back to Missions"
+            }
             isPracticeCompletion={!isFirstCompletionForCard}
-            hideNextMissionButton={(() => {
-              const currentMissionNumber =
-                parseInt(mission.id.replace(/\D/g, "")) || 0;
-              return currentMissionNumber >= 6;
-            })()}
+            hideNextMissionButton={false}
           />
         )}
 
         {/* All overlays are now handled at the page level */}
       </div>
-      
+
       {/* AI Chatbot - Only show when not in intro/countdown */}
-      <AIChatbot 
-        workspaceRef={null} 
-        onClose={() => {}} 
+      <AIChatbot
+        workspaceRef={null}
+        onClose={() => {}}
         username={userData?.name || "there"}
         visible={!showIntro && !showCountdown}
       />

@@ -17,6 +17,8 @@ interface HeaderProps {
   onPause?: () => void;
   onErase?: () => void;
   onPowerUp?: () => void;
+  onUndo?: () => void;
+  canUndo?: boolean;
   sidebarCollapsed?: boolean;
   enableTimerPersistence?: boolean;
   isPlayground?: boolean;
@@ -41,6 +43,8 @@ export default function Header({
   onPause,
   onErase,
   onPowerUp,
+  onUndo,
+  canUndo = false,
   sidebarCollapsed: propSidebarCollapsed = false,
   isPlayground = false,
   onConnectionTypeChange,
@@ -183,6 +187,34 @@ export default function Header({
           {/* Control buttons for mission 3+ */}
           {(missionNumber >= 3 || isPlayground) && (
             <div className="flex items-center gap-3">
+              {/* Undo button */}
+              {onUndo && (
+                <button
+                  onClick={onUndo}
+                  disabled={!canUndo}
+                  className={`p-2 rounded-full transition-colors ${
+                    canUndo
+                      ? "bg-[#6B7280] hover:bg-[#9CA3AF] cursor-pointer"
+                      : "bg-[#4B5563] opacity-50 cursor-not-allowed"
+                  }`}
+                  title={canUndo ? "Undo last action (Ctrl+Z)" : "No actions to undo"}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="white"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 7v6h6" />
+                    <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+                  </svg>
+                </button>
+              )}
+
               {/* Power Up button - only for playground */}
               {isPlayground && onPowerUp && (
                 <button
