@@ -611,6 +611,10 @@ export default function BlocklySplitLayout({
 
     if (!userId) {
       console.log("❌ No user data available for mission completion");
+      console.log(
+        "🎯 Setting isFirstCompletion to FALSE (no user ID - practice completion)"
+      );
+      setIsFirstCompletion(false); // Show practice completion card
       return;
     }
 

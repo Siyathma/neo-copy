@@ -113,8 +113,49 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
     if (controlledSelectedMissionIdx === undefined) {
       const newSelectedIdx = getInitialSelectedMissionIdx();
       setInternalSelectedMissionIdx(newSelectedIdx);
+
+      // Auto-scroll to show the selected mission
+      if (newSelectedIdx !== undefined) {
+        console.log(
+          `🎯 [StepperMissionProgressBar] Auto-scrolling to mission at index ${newSelectedIdx}`
+        );
+        // Calculate the start index to center the selected mission
+        const centerIndex = Math.max(
+          0,
+          newSelectedIdx - Math.floor(visibleCount / 2)
+        );
+
+        // Small delay to ensure smooth scrolling
+        setTimeout(() => {
+          setStartIdx(centerIndex);
+        }, 50);
+      }
     }
-  }, [completed, missionList.length, controlledSelectedMissionIdx]);
+  }, [
+    completed,
+    missionList.length,
+    controlledSelectedMissionIdx,
+    visibleCount,
+  ]);
+
+  // Auto-scroll when controlled selected mission changes
+  useEffect(() => {
+    if (controlledSelectedMissionIdx !== undefined) {
+      console.log(
+        `🎯 [StepperMissionProgressBar] Auto-scrolling to controlled mission at index ${controlledSelectedMissionIdx}`
+      );
+      // Calculate the start index to center the selected mission
+      const centerIndex = Math.max(
+        0,
+        controlledSelectedMissionIdx - Math.floor(visibleCount / 2)
+      );
+
+      // Small delay to ensure smooth scrolling
+      setTimeout(() => {
+        setStartIdx(centerIndex);
+      }, 50);
+    }
+  }, [controlledSelectedMissionIdx, visibleCount]);
 
   // Update responsive values on window resize and after mount
   useEffect(() => {
@@ -130,6 +171,26 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  // Auto-scroll to selected mission on initial mount
+  useEffect(() => {
+    if (isClient && missionList.length > 0) {
+      const currentSelectedIdx = selectedMissionIdx;
+      console.log(
+        `🎯 [StepperMissionProgressBar] Initial auto-scroll to mission at index ${currentSelectedIdx}`
+      );
+      // Calculate the start index to center the selected mission
+      const centerIndex = Math.max(
+        0,
+        currentSelectedIdx - Math.floor(visibleCount / 2)
+      );
+
+      // Small delay to ensure component is fully rendered
+      setTimeout(() => {
+        setStartIdx(centerIndex);
+      }, 100);
+    }
+  }, [isClient, missionList.length, selectedMissionIdx, visibleCount]);
 
   const handlePrev = () => setStartIdx((idx) => Math.max(0, idx - 1));
   const handleNext = () => {

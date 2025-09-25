@@ -73,10 +73,19 @@ export default function StandardMissionLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: (() => void) | null }) => {
-    setCanUndo(newCanUndo);
-    setUndoFunction(() => newUndoFunction);
-  }, []);
+  const handleUndoStateChange = useCallback(
+    ({
+      canUndo: newCanUndo,
+      undoFunction: newUndoFunction,
+    }: {
+      canUndo: boolean;
+      undoFunction: (() => void) | null;
+    }) => {
+      setCanUndo(newCanUndo);
+      setUndoFunction(() => newUndoFunction);
+    },
+    []
+  );
 
   // Debug playground unlock state changes
   useEffect(() => {
@@ -474,8 +483,11 @@ export default function StandardMissionLayout({
         userDataKeys: userData ? Object.keys(userData) : [],
       });
 
-      // Still show congrats card for user experience
-      setIsFirstCompletion(true);
+      // Show practice completion card since we can't save progress
+      console.log(
+        "🎯 Setting isFirstCompletion to FALSE (no user ID - practice completion)"
+      );
+      setIsFirstCompletion(false);
       onFinish?.();
       setShowCongrats(true);
       return;
@@ -579,10 +591,12 @@ export default function StandardMissionLayout({
       );
       setIsFirstCompletion(false); // This is practice completion
     } else {
-      // All retries failed
+      // All retries failed - show practice completion card
       console.error("❌ Failed to complete mission after 3 retries");
-      // Still show congrats card for user experience
-      setIsFirstCompletion(true);
+      console.log(
+        "🎯 Setting isFirstCompletion to FALSE (retry failure - practice completion)"
+      );
+      setIsFirstCompletion(false); // Show practice completion card
     }
 
     onFinish?.(); // Notify parent that finish was clicked
