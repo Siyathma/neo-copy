@@ -120,6 +120,7 @@ export default function Playground() {
     useState(false);
   const [selectedBluetoothDevice, setSelectedBluetoothDevice] = useState<
     string | null
+    
   >(null);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
 
