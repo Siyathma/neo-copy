@@ -2135,16 +2135,19 @@ generationConfig: {
     } else {
       setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
     }
+    setLoading(false);
     return;
   } catch (err) {
     console.error("XML Parse Error:", err);
     setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
+    setLoading(false);
     return;
     }
 } else {
   // If no XML was extracted, show the text response
   console.log("🔍 No XML detected in response - showing text response");
   setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
+  setLoading(false);
 }
   } catch (err) {
     console.error("❌ AI API Error:", err);
@@ -2159,8 +2162,8 @@ generationConfig: {
       ...prev,
       { role: "ai", text: "⚠️ Sorry, an AI error occurred. Please try again later." },
     ]);
+    setLoading(false);
   }
-  setLoading(false);
 };
 
   // Don't render if not visible
