@@ -72,7 +72,7 @@ export default function StandardMissionLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }) => {
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
     setCanUndo(newCanUndo);
     setUndoFunction(() => newUndoFunction);
   }, []);
@@ -431,90 +431,14 @@ export default function StandardMissionLayout({
   };
 
   const handleFinish = async () => {
-<<<<<<< HEAD
-    // Debug user data state
-    console.log("🎯 handleFinish called - User data debug:", {
-      userData: userData,
-      userId: userData?._id,
-      hasUserData: !!userData,
-      userDataKeys: userData ? Object.keys(userData) : [],
-      missionId: mission.id,
-    });
-
-    // Get user ID from Supabase auth directly as fallback
-    let userId = userData?._id;
-
-    if (!userId) {
-      console.log(
-        "🔄 No user ID in userData, trying to get from Supabase auth..."
-      );
-      try {
-        const {
-          data: { user },
-          error,
-        } = await supabase.auth.getUser();
-        if (user && !error) {
-          userId = user.id;
-          console.log("✅ Got user ID from Supabase auth:", userId);
-        } else {
-          console.error("❌ Failed to get user from Supabase auth:", error);
-        }
-      } catch (error) {
-        console.error("❌ Error getting user from Supabase auth:", error);
-      }
-    }
-
-    if (!userId) {
-      console.error("❌ No user ID available for mission completion");
-      console.error("❌ User data state:", {
-        userData,
-        userId,
-        hasUserData: !!userData,
-        userDataType: typeof userData,
-        userDataKeys: userData ? Object.keys(userData) : [],
-      });
-
-      // Show practice completion card since we can't save progress
-      console.log(
-        "🎯 Setting isFirstCompletion to FALSE (no user ID - practice completion)"
-      );
-      setIsFirstCompletion(false);
-      onFinish?.();
-      setShowCongrats(true);
-      return;
-    }
-
-    let retries = 3;
-    let success = false;
-    let finalResult = null;
-
-    console.log(
-      `🎯 Starting mission completion for ${mission.id} with user ID: ${userId}`
-    );
-
-    // Retry logic for mission completion
-    while (retries > 0 && !success) {
-      try {
-        console.log(
-          `🔄 Retry ${4 - retries}: Attempting mission completion for ${
-            mission.id
-          }`
-        );
-
-        console.log(
-          `🎯 [StandardMissionLayout] Calling updateUserXP with userId: ${userId}, missionId: ${mission.id}, points: ${mission.totalPoints}`
-        );
-=======
     try {
       // Update user XP with mission total points
       if (userData?._id) {
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
         const result = await updateUserXP(
           userData._id,
           mission.id,
           mission.totalPoints
         );
-        console.log(`🎯 [StandardMissionLayout] updateUserXP result:`, result);
 
         if (result.success) {
           console.log(
@@ -546,23 +470,6 @@ export default function StandardMissionLayout({
               },
             })
           );
-<<<<<<< HEAD
-          success = true;
-          finalResult = result;
-          break;
-        } else if (
-          result.message &&
-          result.message.includes("already completed")
-        ) {
-          // Mission already completed - don't retry, treat as practice completion
-          console.log(
-            `🎯 Mission ${mission.id} already completed: ${result.message}`
-          );
-          success = false; // Not a new completion
-          finalResult = result;
-          break; // Exit retry loop
-=======
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
         } else {
           console.log(
             `🎯 Mission ${mission.id} already completed: ${result.message}`
@@ -599,78 +506,6 @@ export default function StandardMissionLayout({
       onFinish?.();
       setShowCongrats(true);
     }
-<<<<<<< HEAD
-
-    // Handle the result
-    if (success && finalResult) {
-      console.log("🎯 Setting isFirstCompletion to TRUE (first completion)");
-      setIsFirstCompletion(true); // This is first completion
-
-      // Update local user data
-      const isMission2 =
-        mission.id === "M2" || mission.id === "02" || mission.id === "2";
-      updateUserData({
-        xp: (userData?.xp || 0) + finalResult.xpAdded,
-        missionProgress: finalResult.missionProgress,
-        hasCompletedMission2: isMission2
-          ? true
-          : userData?.hasCompletedMission2 || false,
-      });
-
-      // Trigger a custom event to refresh user data in parent components
-      console.log("🎯 Dispatching missionCompleted event:", {
-        missionId: mission.id,
-        xpAdded: finalResult.xpAdded,
-        newMissionProgress: finalResult.missionProgress,
-      });
-      window.dispatchEvent(
-        new CustomEvent("missionCompleted", {
-          detail: {
-            missionId: mission.id,
-            xpAdded: finalResult.xpAdded,
-            newMissionProgress: finalResult.missionProgress,
-            userId: userId,
-          },
-        })
-      );
-
-      // Fallback: Call global refresh function after a short delay
-      setTimeout(() => {
-        if ((window as any).refreshMissions) {
-          console.log(
-            "🎯 [StandardMissionLayout] Calling global refresh as fallback"
-          );
-          (window as any).refreshMissions();
-        }
-      }, 500);
-    } else if (finalResult && !finalResult.success) {
-      // Mission already completed (practice completion)
-      console.log(
-        `🎯 Mission ${mission.id} already completed: ${finalResult.message}`
-      );
-      console.log(
-        "🎯 Setting isFirstCompletion to FALSE (practice completion)"
-      );
-      setIsFirstCompletion(false); // This is practice completion
-    } else {
-      // All retries failed - show practice completion card
-      console.error("❌ Failed to complete mission after 3 retries");
-      console.log(
-        "🎯 Setting isFirstCompletion to FALSE (retry failure - practice completion)"
-      );
-      setIsFirstCompletion(false); // Show practice completion card
-    }
-
-    onFinish?.(); // Notify parent that finish was clicked
-
-    // Stop the mission timer
-    if (typeof window !== "undefined" && (window as any).missionTimerControls) {
-      (window as any).missionTimerControls.pause();
-    }
-    // Always show congrats card first
-    setShowCongrats(true);
-=======
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
   };
 
   useEffect(() => {
@@ -799,7 +634,7 @@ export default function StandardMissionLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
-          onUndo={undoFunction}
+          onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
         />

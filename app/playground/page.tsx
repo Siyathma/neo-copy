@@ -1139,13 +1139,12 @@ export default function Playground() {
         onClose={() => setShowFirmwareModal(false)}
         portRef={portRef}
       />
-      {!dashboardActive && (
-        <AIChatbot
-          workspaceRef={blocklyRef.current?.workspaceRef}
-          onClose={() => {}}
-          username={userData?.name || "there"}
-        />
-      )}
+      <AIChatbot
+        workspaceRef={blocklyRef.current?.workspaceRef}
+        onClose={() => {}}
+        username={userData?.name || "there"}
+        visible={!dashboardActive}
+      />
 
       {/* 1. WELCOME POPUP */}
       {showWelcomePopup && (

@@ -13,10 +13,8 @@ import {
 } from "@/utils/queries";
 import { useUser } from "@/context/UserContext";
 import { getUserProgress } from "@/utils/queries";
-import { supabase } from "@/lib/supabaseClient";
 import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
-import { useRef } from "react";
 
 // ✅ Load missions & normalize JSON (title/description/time/steps/images)
 import {
@@ -343,38 +341,12 @@ export default function MissionsPage() {
         event.detail
       );
 
-      // Force immediate refresh regardless of userData state
-      console.log("🎯 [Missions] Force refreshing all data immediately");
-
-      try {
-        // Get user ID from event or current userData, with fallback to auth
-        let userId = event.detail?.userId || userDataRef.current?._id;
-
-        // If still no userId, try to get from auth
-        if (!userId) {
-          try {
-            const {
-              data: { user },
-              error,
-            } = await supabase.auth.getUser();
-            if (user && !error) {
-              userId = user.id;
-              console.log("🎯 [Missions] Got user ID from auth:", userId);
-            }
-          } catch (authError) {
-            console.error(
-              "🎯 [Missions] Failed to get user from auth:",
-              authError
-            );
-          }
-        }
-
-        if (userId) {
-          const freshUserData = await getUserProgress(userId);
+      if (userData?._id) {
+        try {
+          // Refresh user data from database
+          const freshUserData = await getUserProgress(userData._id);
           if (freshUserData) {
-            console.log("🎯 [Missions] Fresh user data:", freshUserData);
-
-            // Update user data context
+            console.log("🎯 [Missions] Refreshing user data:", freshUserData);
             updateUserData({
               xp: freshUserData.xp || 0,
               missionProgress: freshUserData.current_mission || 0,
@@ -463,15 +435,9 @@ export default function MissionsPage() {
               setRefreshTrigger((prev) => prev + 1);
             }
           }
-        } else {
-          console.warn("🎯 [Missions] No user ID available for refresh");
-          // Fallback to trigger refresh
-          setRefreshTrigger((prev) => prev + 1);
+        } catch (error) {
+          console.error("🎯 [Missions] Failed to refresh user data:", error);
         }
-      } catch (error) {
-        console.error("🎯 [Missions] Failed to refresh data:", error);
-        // Fallback to trigger refresh
-        setRefreshTrigger((prev) => prev + 1);
       }
     };
 
@@ -551,9 +517,6 @@ export default function MissionsPage() {
         {/* Stepper */}
         <div className="flex-1 flex flex-col overflow-hidden max-w-full max-h-full mt-2">
           <StepperMissionProgressBar
-            key={`stepper-${missionList.length}-${currentMission}-${missionList
-              .map((m) => (m.completed ? "1" : "0"))
-              .join("")}`}
             missionList={missionList}
             completed={currentMission}
             selectedMissionIdx={selectedMissionIdx}

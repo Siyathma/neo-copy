@@ -24,6 +24,7 @@ import { pythonGenerator } from "blockly/python";
 import Editor from "@monaco-editor/react";
 import "@/components/Blockly/customblocks/magicbitblocks";
 import "@/components/Blockly/customblocks/keyboardBlocks";
+import AIChatbot from "@/components/AI/chatbot";
 import Image from "next/image";
 import { useSidebar } from "@/context/SidebarContext";
 import { useUser } from "@/context/UserContext";
@@ -1871,6 +1872,16 @@ const BlocklyComponent = (
                   </div>
                 )}
 
+                {/* AI Chatbot - Always visible in bottom-right corner */}
+                <div className="absolute bottom-6 right-6 z-30">
+                  <AIChatbot
+                    position="right"
+                    workspaceRef={workspaceRef}
+                    onClose={() => {}}
+                    username={userData?.name || "there"}
+                    userAge={userData?.age}
+                  />
+                </div>
 
               </div>
             </div>
