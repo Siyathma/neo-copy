@@ -113,9 +113,14 @@ export default function BluetoothDeviceListModal({
         throw new Error('Bluetooth is not supported in this browser');
       }
       
-      // Request Bluetooth device access
+      // Request Bluetooth device access with filters for Neo/Magicbit devices
       const device = await navigator.bluetooth.requestDevice({
-        acceptAllDevices: true,
+        filters: [
+          { name: "Neo" },
+          { namePrefix: "Neo" },
+          { name: "Magicbit" },
+          { namePrefix: "Magicbit" }
+        ],
         optionalServices: ['battery_service', 'device_information']
       });
       

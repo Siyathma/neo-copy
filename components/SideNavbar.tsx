@@ -896,6 +896,7 @@ export default function SideNavbar({
                   padding: sidebarCollapsed ? "0.8vh 0" : "0.8vh 1vw",
                   justifyContent: sidebarCollapsed ? "center" : "flex-start",
                 }}
+                title={sidebarCollapsed ? item.label : ""}
               >
                 <Image
                   src={item.icon}
@@ -946,6 +947,7 @@ export default function SideNavbar({
                 flexDirection: sidebarCollapsed ? "column" : "row",
               }}
               onClick={() => setHelpMenuOpen(!helpMenuOpen)}
+              title={sidebarCollapsed ? "Help" : ""}
             >
               <svg
                 width="24"
@@ -1193,6 +1195,7 @@ export default function SideNavbar({
               gap: sidebarCollapsed ? "0.5vh" : "0.9vw",
               padding: "0.8vh 0",
             }}
+            title={sidebarCollapsed ? "Profile" : ""}
           >
             <div
               className="rounded-full bg-[#FFFBEA] flex items-center justify-center overflow-hidden"

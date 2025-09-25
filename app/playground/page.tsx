@@ -590,22 +590,34 @@ const connectBluetooth = useCallback(async () => {
       setConnectionStatus("connecting");
       // Request device
       if (!bluetoothDeviceRef.current) {
-        const navBle = (
-          navigator as unknown as {
-            bluetooth: {
-              requestDevice: (options: {
-                filters: Array<{ namePrefix?: string; name?: string; services?: string[] }>;
-                optionalServices: string[];
-              }) => Promise<BluetoothDevice>;
-            };
-          }
-        ).bluetooth;
-        bluetoothDeviceRef.current = await navBle.requestDevice({
-          filters: [
-            { namePrefix: "Neo" }
-          ],
-          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
-        });
+        if (device) {
+          bluetoothDeviceRef.current = device;
+        } else {
+          const navBle = (
+            navigator as unknown as {
+              bluetooth: {
+                requestDevice: (options: {
+                  acceptAllDevices?: boolean;
+                  filters?: Array<{ 
+                    name?: string;
+                    namePrefix?: string;
+                    services?: string[];
+                  }>;
+                  optionalServices: string[];
+                }) => Promise<BluetoothDevice>;
+              };
+            }
+          ).bluetooth;
+          bluetoothDeviceRef.current = await navBle.requestDevice({
+            filters: [
+              { name: "Neo" },
+              { namePrefix: "Neo" },
+              { name: "Magicbit" },
+              { namePrefix: "Magicbit" }
+            ],
+            optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+          });
+        }
 
         // Handle disconnection
         bluetoothDeviceRef.current.addEventListener(
@@ -1429,6 +1441,10 @@ const connectBluetooth = useCallback(async () => {
         open={showFirmwareModal}
         onClose={() => setShowFirmwareModal(false)}
         portRef={portRef}
+        onFirmwareInstalled={() => {
+          // After firmware is installed, show connection type modal
+          setShowConnectionModal(true);
+        }}
       />
       {!dashboardActive && (
         <AIChatbot
