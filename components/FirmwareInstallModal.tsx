@@ -6,14 +6,16 @@ interface FirmwareInstallModalProps {
   onClose: () => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   portRef?: React.MutableRefObject<any>; // Accept existing port reference
+  onFirmwareInstalled?: () => void; // Callback when firmware is successfully installed
 }
 
-export default function FirmwareInstallModal({ open, onClose, portRef: externalPortRef }: FirmwareInstallModalProps) {
+export default function FirmwareInstallModal({ open, onClose, portRef: externalPortRef, onFirmwareInstalled }: FirmwareInstallModalProps) {
   const [isInstalling, setIsInstalling] = useState(false);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [firmwareInstalled, setFirmwareInstalled] = useState(false);
   
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const fallbackPortRef = useRef<any>(null);
@@ -42,6 +44,9 @@ export default function FirmwareInstallModal({ open, onClose, portRef: externalP
       }, abortControllerRef.current.signal);
       setSuccess(result.message);
       setStatus('Installation completed successfully!');
+      setFirmwareInstalled(true);
+      // Call the callback to notify parent component
+      onFirmwareInstalled?.();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       if (err.message === 'Installation cancelled by user') {
@@ -70,6 +75,7 @@ export default function FirmwareInstallModal({ open, onClose, portRef: externalP
     setStatus('');
     setError(null);
     setSuccess(null);
+    setFirmwareInstalled(false);
   };
 
   return (
@@ -83,7 +89,25 @@ export default function FirmwareInstallModal({ open, onClose, portRef: externalP
 
         <div className="mb-4">
           <h3 className="text-xl font-extrabold text-[#0F172A]">Install Firmware</h3>
-          <p className="text-sm text-[#475569] mt-1">MicroPython wasn’t detected on your device. Install firmware via USB to continue.</p>
+          <p className="text-sm text-[#475569] mt-1">MicroPython wasn't detected on your device. Install firmware via USB to continue.</p>
+        </div>
+
+        {/* Screenshot showing browser port selection dialog */}
+        <div className="mb-4">
+          <div className="text-xs text-[#6B7280] mb-2">When you click "Install Firmware", you'll see a dialog like this:</div>
+          <div className="bg-gray-50 rounded-lg p-3 border">
+            <img 
+              src="/port.png" 
+              alt="Browser serial port selection dialog example"
+              className="w-full max-w-xs mx-auto rounded border shadow-sm"
+              style={{ maxHeight: '300px', objectFit: 'contain' }}
+              onError={(e) => {
+                // Fallback if image doesn't exist
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          </div>
+          <div className="text-xs text-[#6B7280] mt-2">Select the correct COM port where your device is connected (usually COM3, COM4, or COM5).</div>
         </div>
 
         {status && (
@@ -111,9 +135,19 @@ export default function FirmwareInstallModal({ open, onClose, portRef: externalP
         <div className="flex gap-3">
           {!isInstalling ? (
             <>
-              <button onClick={handleInstall} className="flex-1 px-4 py-3 rounded-xl font-medium text-sm bg-[#00AEEF] text-white hover:bg-[#0098D4]">
-                Install Firmware
-              </button>
+              {firmwareInstalled ? (
+                <button onClick={() => {
+                  // Trigger connection type selection via callback
+                  onFirmwareInstalled?.();
+                  handleClose();
+                }} className="flex-1 px-4 py-3 rounded-xl font-medium text-sm bg-[#00AEEF] text-white hover:bg-[#0098D4]">
+                  Connect
+                </button>
+              ) : (
+                <button onClick={handleInstall} className="flex-1 px-4 py-3 rounded-xl font-medium text-sm bg-[#00AEEF] text-white hover:bg-[#0098D4]">
+                  Install Firmware
+                </button>
+              )}
               <button onClick={handleClose} className="px-4 py-3 rounded-xl font-medium text-sm border border-[#E5E7EB] text-[#374151] hover:bg-[#F9FAFB]">
                 Close
               </button>

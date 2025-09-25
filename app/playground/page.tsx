@@ -1424,6 +1424,10 @@ export default function Playground() {
         open={showFirmwareModal}
         onClose={() => setShowFirmwareModal(false)}
         portRef={portRef}
+        onFirmwareInstalled={() => {
+          // After firmware is installed, show connection type modal
+          setShowConnectionModal(true);
+        }}
       />
       {!dashboardActive && (
         <AIChatbot
