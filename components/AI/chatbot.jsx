@@ -72,8 +72,9 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
     if (localResponse) {
       console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
       setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
+      // Clear selection and loading immediately after local response
+      setSelectedButton(null);
       setLoading(false);
-      setSelectedButton(null); // Clear selection after reply
       return;
     }
 
@@ -136,8 +137,9 @@ Respond with helpful robot programming guidance.`
       // Check if AI detected off-topic request
       if (aiAnswer.trim() === "OFF_TOPIC_REDIRECT") {
         setMessages((prev) => [...prev, { role: "ai", text: generateRedirectResponse(message) }]);
+        // Clear selection and loading immediately after off-topic response
+        setSelectedButton(null);
         setLoading(false);
-        setSelectedButton(null); // Clear selection after reply
         return;
       }
 
@@ -156,25 +158,33 @@ Respond with helpful robot programming guidance.`
           } else {
             setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
           }
+          // Clear selection and loading immediately after XML response
+          setSelectedButton(null);
+          setLoading(false);
         } catch (err) {
           console.error("XML Parse Error:", err);
           setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
+          // Clear selection and loading immediately after XML error
+          setSelectedButton(null);
+          setLoading(false);
         }
       } else {
         // Show text response
         setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
+        // Clear selection and loading immediately after text response
+        setSelectedButton(null);
+        setLoading(false);
       }
-      
-      setSelectedButton(null); // Clear selection after reply
     } catch (err) {
       console.error("❌ AI API Error:", err);
       setMessages((prev) => [
         ...prev,
         { role: "ai", text: "⚠️ Sorry, an AI error occurred. Please try again later." },
       ]);
-      setSelectedButton(null); // Clear selection after error
+      // Clear selection and loading immediately after error
+      setSelectedButton(null);
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   // Function to capture screenshot of the workspace
@@ -2496,6 +2506,14 @@ generationConfig: {
           </div>
         </div>
       )}
+      
+      {/* CSS for loading animation */}
+      <style jsx>{`
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+      `}</style>
     </div>
   );
 }
