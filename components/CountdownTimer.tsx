@@ -75,78 +75,20 @@ export default function CountdownTimer({
   if (showGo) {
     return (
       <div
-        className="fixed bottom-0 left-1/2 transform -translate-x-1/2 z-[100] overflow-hidden"
+        className="relative"
         style={{
           border: "none",
           outline: "none",
           boxShadow: "none",
           filter: "none",
-          width: "100vw",
-          height: "100vh",
-          pointerEvents: "none",
-        }}
-      >
-        <div
-          className="flex items-end justify-center"
-          style={{
-            width: "100%",
-            height: "100%",
-          }}
-        >
-          <Image
-            src="/count-go.png"
-            alt="GO!"
-            width={550}
-            height={550}
-            className="object-contain"
-            style={
-              {
-                border: "none !important",
-                outline: "none !important",
-                boxShadow: "none !important",
-                filter: "none !important",
-                display: "block",
-                width: "36vw",
-                height: "36vw",
-                minWidth: "280px",
-                minHeight: "280px",
-                maxWidth: "500px",
-                maxHeight: "500px",
-                marginBottom: "0vh",
-              } as React.CSSProperties
-            }
-          />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="fixed bottom-0 left-1/2 transform -translate-x-1/2 z-[100] overflow-hidden"
-      style={{
-        border: "none",
-        outline: "none",
-        boxShadow: "none",
-        filter: "none",
-        width: "100vw",
-        height: "100vh",
-        pointerEvents: "none",
-      }}
-    >
-      <div
-        className="flex items-end justify-center"
-        style={{
-          width: "100%",
-          height: "100%",
         }}
       >
         <Image
-          src={`/count-0${count}.png`}
-          alt={`${count}`}
+          src="/count-go.png"
+          alt="GO!"
           width={550}
           height={550}
-          className="object-contain"
+          className="w-[250px] h-[250px] sm:w-[350px] sm:h-[350px] md:w-[450px] md:h-[450px] lg:w-[550px] lg:h-[550px] object-contain"
           style={
             {
               border: "none !important",
@@ -154,17 +96,39 @@ export default function CountdownTimer({
               boxShadow: "none !important",
               filter: "none !important",
               display: "block",
-              width: "36vw",
-              height: "36vw",
-              minWidth: "280px",
-              minHeight: "280px",
-              maxWidth: "500px",
-              maxHeight: "500px",
-              marginBottom: "0vh",
             } as React.CSSProperties
           }
         />
       </div>
+    );
+  }
+
+  return (
+    <div
+      className="relative"
+      style={{
+        border: "none",
+        outline: "none",
+        boxShadow: "none",
+        filter: "none",
+      }}
+    >
+      <Image
+        src={`/count-0${count}.png`}
+        alt={`${count}`}
+        width={550}
+        height={550}
+        className="w-[250px] h-[250px] sm:w-[350px] sm:h-[350px] md:w-[450px] md:h-[450px] lg:w-[550px] lg:h-[550px] object-contain"
+        style={
+          {
+            border: "none !important",
+            outline: "none !important",
+            boxShadow: "none !important",
+            filter: "none !important",
+            display: "block",
+          } as React.CSSProperties
+        }
+      />
     </div>
   );
 }

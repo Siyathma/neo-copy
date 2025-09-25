@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import MissionIntro from "@/components/MissionIntro";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusHeaderBar from "@/components/StatusHeaderBar";
@@ -15,13 +15,7 @@ import StepRetryCard from "@/components/StepRetryCard";
 import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import BlocklyComponent from "@/components/Blockly/BlocklyComponent";
-import {
-  updateUserXP,
-  isMissionAlreadyCompleted,
-  isLastMission,
-  getNextMissionId,
-} from "@/utils/queries";
-import { supabase } from "@/lib/supabaseClient";
+import { updateUserXP, isMissionAlreadyCompleted } from "@/utils/queries";
 import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
 
@@ -74,7 +68,6 @@ export default function BlocklySplitLayout({
   const [currentStep, setCurrentStep] = useState(0);
   const [showCongrats, setShowCongrats] = useState(false);
   const [showStepQuestion, setShowStepQuestion] = useState(false);
-  const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
   const [showMCQ, setShowMCQ] = useState(false);
   const [showNice, setShowNice] = useState(false);
   const [showDontWorry, setShowDontWorry] = useState(false);
@@ -87,44 +80,6 @@ export default function BlocklySplitLayout({
     useState(true);
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null);
   const { userData, updateUserData } = useUser();
-
-  // Undo functionality state
-  const [canUndo, setCanUndo] = useState(false);
-  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
-
-  // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(
-    ({
-      canUndo: newCanUndo,
-      undoFunction: newUndoFunction,
-    }: {
-      canUndo: boolean;
-      undoFunction: (() => void) | null;
-    }) => {
-      setCanUndo(newCanUndo);
-      setUndoFunction(() => newUndoFunction);
-    },
-    []
-  );
-
-  // Check if this is the last mission
-  useEffect(() => {
-    const checkIfLastMission = async () => {
-      try {
-        const isLast = await isLastMission(mission.id);
-        setIsLastMissionState(isLast);
-        console.log("🎯 BlocklySplitLayout: Is last mission:", isLast);
-      } catch (error) {
-        console.error(
-          "🎯 BlocklySplitLayout: Error checking if last mission:",
-          error
-        );
-        setIsLastMissionState(false); // Default to not last on error
-      }
-    };
-
-    checkIfLastMission();
-  }, [mission.id]);
 
   // Debug: Monitor generatedCode changes
   useEffect(() => {
@@ -586,147 +541,68 @@ export default function BlocklySplitLayout({
     });
     console.log("🎯 Is first completion:", isFirstCompletion);
 
-    // Get user ID from userData or fallback to Supabase auth
-    let userId = userData?._id;
-
-    if (!userId) {
-      console.log(
-        "🔄 No user ID in userData, trying to get from Supabase auth..."
-      );
-      try {
-        const {
-          data: { user },
-          error,
-        } = await supabase.auth.getUser();
-        if (user && !error) {
-          userId = user.id;
-          console.log("✅ Got user ID from Supabase auth:", userId);
-        } else {
-          console.error("❌ Failed to get user from Supabase auth:", error);
-        }
-      } catch (error) {
-        console.error("❌ Error getting user from Supabase auth:", error);
-      }
-    }
-
-    if (!userId) {
+    if (!userData?._id) {
       console.log("❌ No user data available for mission completion");
-      console.log(
-        "🎯 Setting isFirstCompletion to FALSE (no user ID - practice completion)"
-      );
-      setIsFirstCompletion(false); // Show practice completion card
       return;
     }
 
     // Only update XP and mission progress for first completions, not practice
     if (isFirstCompletion) {
-      let retries = 3;
-      let success = false;
-      let finalResult = null;
+      try {
+        const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
+        const totalPoints = mission.steps.reduce(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (sum: number, step: any) => sum + (step.points || 0),
+          0
+        );
 
-      console.log(
-        `🎯 Starting mission completion for ${mission.id} with user ID: ${userId}`
-      );
+        console.log(
+          `🎯 First completion - updating XP and mission progress for mission ${missionNumber} with ${totalPoints} points`
+        );
+        console.log("🎯 Mission details:", {
+          missionId: mission.id,
+          missionNumber,
+          totalPoints,
+          userId: userData._id,
+        });
 
-      // Retry logic for mission completion
-      while (retries > 0 && !success) {
-        try {
-          const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
-          const totalPoints = mission.steps.reduce(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (sum: number, step: any) => sum + (step.points || 0),
-            0
-          );
+        const result = await updateUserXP(
+          userData._id,
+          mission.id,
+          totalPoints
+        );
 
-          console.log(
-            `🔄 Retry ${4 - retries}: Attempting mission completion for ${
-              mission.id
-            }`
-          );
-          console.log(
-            `🎯 First completion - updating XP and mission progress for mission ${missionNumber} with ${totalPoints} points`
-          );
-          console.log("🎯 Mission details:", {
-            missionId: mission.id,
-            missionNumber,
-            totalPoints,
-            userId: userId,
+        if (result.success) {
+          console.log("✅ Mission completed successfully:", result);
+          // Update local user data
+          const isMission2 =
+            mission.id === "M2" || mission.id === "02" || mission.id === "2";
+          updateUserData({
+            xp: (userData.xp || 0) + result.xpAdded,
+            missionProgress: result.missionProgress,
+            hasCompletedMission2: isMission2
+              ? true
+              : userData.hasCompletedMission2,
           });
 
-          const result = await updateUserXP(userId, mission.id, totalPoints);
+          // Update isFirstCompletion to false for future attempts
+          setIsFirstCompletion(false);
 
-          if (result.success) {
-            console.log("✅ Mission completed successfully:", result);
-            success = true;
-            finalResult = result;
-            break;
-          } else {
-            console.log(
-              `🔄 Retry ${4 - retries}: Mission completion failed: ${
-                result.message
-              }`
-            );
-            retries--;
-
-            if (retries > 0) {
-              console.log(`⏳ Waiting 1 second before retry...`);
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-            }
-          }
-        } catch (error) {
-          console.error(
-            `🔄 Retry ${4 - retries}: Error completing mission:`,
-            error
+          // Trigger a custom event to refresh user data in parent components
+          window.dispatchEvent(
+            new CustomEvent("missionCompleted", {
+              detail: {
+                missionId: mission.id,
+                xpAdded: result.xpAdded,
+                newMissionProgress: result.missionProgress,
+              },
+            })
           );
-          retries--;
-
-          if (retries > 0) {
-            console.log(`⏳ Waiting 1 second before retry...`);
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-          }
+        } else {
+          console.log("⚠️ Mission completion result:", result);
         }
-      }
-
-      // Handle the result
-      if (success && finalResult) {
-        // Update local user data
-        const isMission2 =
-          mission.id === "M2" || mission.id === "02" || mission.id === "2";
-        updateUserData({
-          xp: (userData?.xp || 0) + finalResult.xpAdded,
-          missionProgress: finalResult.missionProgress,
-          hasCompletedMission2: isMission2
-            ? true
-            : userData?.hasCompletedMission2 || false,
-        });
-
-        // Update isFirstCompletion to false for future attempts
-        setIsFirstCompletion(false);
-
-        // Trigger a custom event to refresh user data in parent components
-        console.log("🎯 Dispatching missionCompleted event:", {
-          missionId: mission.id,
-          xpAdded: finalResult.xpAdded,
-          newMissionProgress: finalResult.missionProgress,
-        });
-        window.dispatchEvent(
-          new CustomEvent("missionCompleted", {
-            detail: {
-              missionId: mission.id,
-              xpAdded: finalResult.xpAdded,
-              newMissionProgress: finalResult.missionProgress,
-            },
-          })
-        );
-      } else if (finalResult && !finalResult.success) {
-        // Mission already completed (practice completion)
-        console.log("⚠️ Mission completion result:", finalResult);
-        setIsFirstCompletion(false);
-      } else {
-        // All retries failed
-        console.error("❌ Failed to complete mission after 3 retries");
-        // Still treat as first completion for user experience
-        setIsFirstCompletion(false);
+      } catch (error) {
+        console.error("❌ Error completing mission:", error);
       }
     } else {
       console.log("🎯 Practice completion - no XP or mission progress update");
@@ -782,10 +658,8 @@ export default function BlocklySplitLayout({
           connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
-          onUndo={undoFunction || undefined}
-          canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
-          leftOffsetPx={25}
+          leftOffsetPx={25 }
         />
       )}
 
@@ -929,7 +803,6 @@ export default function BlocklySplitLayout({
                 generatedCode={generatedCode}
                 setGeneratedCode={setGeneratedCode}
                 onWorkspaceChange={onWorkspaceChange}
-                onUndoStateChange={handleUndoStateChange}
               />
             </div>
             {/* <div className="flex-grow bg-white border-2 rounded-lg shadow-md mt-4  mr-4 mb-4">
@@ -1152,67 +1025,17 @@ export default function BlocklySplitLayout({
         {showCongrats && (
           <CongratsCard
             onBack={handleBack}
-            onNextMission={async () => {
+            onNextMission={() => {
               setShowCongrats(false);
-
-              console.log(
-                "🎯 BlocklySplitLayout: handleNextMission called for mission:",
-                mission.id
-              );
-
-              // Check if this is the last mission
-              try {
-                const isLast = await isLastMission(mission.id);
-                console.log("🎯 BlocklySplitLayout: Is last mission:", isLast);
-
-                if (isLast) {
-                  // Last mission completed - go to progress page to celebrate
-                  console.log(
-                    "🎯 BlocklySplitLayout: Last mission completed - navigating to progress page"
-                  );
-                  window.location.href = "/progress";
-                } else {
-                  // Not the last mission - go to next mission
-                  // Handle different mission ID formats: "03", "3", "M3", etc.
-                  let currentMissionNumber: number;
-                  if (mission.id.startsWith("M")) {
-                    // Handle "M3" format
-                    currentMissionNumber = Number(mission.id.substring(1));
-                  } else {
-                    // Handle "03", "3" format
-                    currentMissionNumber = Number(mission.id);
-                  }
-
-                  // Try to get the next mission ID dynamically
-                  const nextMissionId = await getNextMissionId(
-                    currentMissionNumber
-                  );
-
-                  if (nextMissionId) {
-                    console.log(
-                      "🎯 BlocklySplitLayout: Next mission ID:",
-                      nextMissionId
-                    );
-                    console.log(
-                      "🎯 BlocklySplitLayout: Full URL:",
-                      `/missions/${nextMissionId}`
-                    );
-                    window.location.href = `/missions/${nextMissionId}`;
-                  } else {
-                    // Fallback to progress page if no next mission found
-                    console.log(
-                      "🎯 BlocklySplitLayout: No next mission found - navigating to progress page"
-                    );
-                    window.location.href = "/progress";
-                  }
-                }
-              } catch (error) {
-                console.error(
-                  "🎯 BlocklySplitLayout: Error checking if last mission:",
-                  error
-                );
-                // Fallback to progress page on error
-                window.location.href = "/progress";
+              // Navigate to next mission
+              const currentMissionNumber =
+                parseInt(mission.id.replace(/\D/g, "")) || 0;
+              const nextMissionNumber = currentMissionNumber + 1;
+              if (nextMissionNumber <= 6) {
+                window.location.href = `/missions/${nextMissionNumber}`;
+              } else {
+                // If it's the last mission, go back to missions list
+                window.location.href = "/missions";
               }
             }}
             headline={
@@ -1227,40 +1050,30 @@ export default function BlocklySplitLayout({
             timeSpent={calculateTimeSpent()}
             robotImageSrc="/confettiBot.png"
             backText="Back"
-            nextMissionText={
-              isFirstCompletionForCard
-                ? (() => {
-                    if (isLastMissionState) {
-                      return "View Progress";
-                    } else {
-                      // Show next mission number
-                      let currentMissionNumber: number;
-                      if (mission.id.startsWith("M")) {
-                        currentMissionNumber = Number(mission.id.substring(1));
-                      } else {
-                        currentMissionNumber = Number(mission.id);
-                      }
-                      const nextMissionNumber = currentMissionNumber + 1;
-                      return `Mission ${String(nextMissionNumber).padStart(
-                        2,
-                        "0"
-                      )}`;
-                    }
-                  })()
-                : "Back to Missions"
-            }
+            nextMissionText={(() => {
+              const currentMissionNumber =
+                parseInt(mission.id.replace(/\D/g, "")) || 0;
+              const nextMissionNumber = currentMissionNumber + 1;
+              return nextMissionNumber <= 6
+                ? `Mission ${nextMissionNumber}`
+                : "Missions";
+            })()}
             isPracticeCompletion={!isFirstCompletionForCard}
-            hideNextMissionButton={false}
+            hideNextMissionButton={(() => {
+              const currentMissionNumber =
+                parseInt(mission.id.replace(/\D/g, "")) || 0;
+              return currentMissionNumber >= 6;
+            })()}
           />
         )}
 
         {/* All overlays are now handled at the page level */}
       </div>
-
+      
       {/* AI Chatbot - Only show when not in intro/countdown */}
-      <AIChatbot
-        workspaceRef={null}
-        onClose={() => {}}
+      <AIChatbot 
+        workspaceRef={null} 
+        onClose={() => {}} 
         username={userData?.name || "there"}
         visible={!showIntro && !showCountdown}
       />

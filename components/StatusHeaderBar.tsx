@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import MissionTimer, { formatTime } from "./MissionTimer";
-import SimpleConnectButton from "@/components/SimpleConnectButton";
+import ToggleConnectButton from "@/components/ToggleConnectButton";
 import { useSidebar } from "@/context/SidebarContext";
 
 interface HeaderProps {
@@ -16,21 +16,17 @@ interface HeaderProps {
   onRun?: () => void;
   onPause?: () => void;
   onErase?: () => void;
-  onUndo?: () => void;
-  canUndo?: boolean;
+  onPowerUp?: () => void;
   sidebarCollapsed?: boolean;
   enableTimerPersistence?: boolean;
   isPlayground?: boolean;
-  onConnectionTypeChange: (e: "bluetooth" | "serial") => void;
+  onConnectionTypeChange: (e: "bluetooth" | "serial" | "none") => void;
   setConnectionStatus: React.Dispatch<string>;
   connectionStatus: string;
-  connectionType?: "bluetooth" | "serial";
+  connectionType?: "bluetooth" | "serial" | "none";
   isUploading?: boolean;
   isRunning?: boolean;
   leftOffsetPx?: number; // optional extra left offset
-  showPowerUp?: boolean;
-  onPowerUp?: () => void;
-  onShowConnectionModal?: () => void;
 }
 
 export default function Header({
@@ -44,8 +40,7 @@ export default function Header({
   onRun,
   onPause,
   onErase,
-  onUndo,
-  canUndo = false,
+  onPowerUp,
   sidebarCollapsed: propSidebarCollapsed = false,
   isPlayground = false,
   onConnectionTypeChange,
@@ -55,9 +50,6 @@ export default function Header({
   isUploading = false,
   isRunning = false,
   leftOffsetPx = 0,
-  showPowerUp = false,
-  onPowerUp,
-  onShowConnectionModal,
 }: HeaderProps) {
   const [timerValue, setTimerValue] = useState(0);
   const { sidebarCollapsed: contextSidebarCollapsed } = useSidebar();
@@ -191,17 +183,12 @@ export default function Header({
           {/* Control buttons for mission 3+ */}
           {(missionNumber >= 3 || isPlayground) && (
             <div className="flex items-center gap-3">
-              {/* Undo button */}
-              {onUndo && (
+              {/* Power Up button - only for playground */}
+              {isPlayground && onPowerUp && (
                 <button
-                  onClick={onUndo}
-                  disabled={!canUndo}
-                  className={`p-2 rounded-full transition-colors ${
-                    canUndo
-                      ? "bg-[#6B7280] hover:bg-[#9CA3AF] cursor-pointer"
-                      : "bg-[#4B5563] opacity-50 cursor-not-allowed"
-                  }`}
-                  title={canUndo ? "Undo last action (Ctrl+Z)" : "No actions to undo"}
+                  onClick={onPowerUp}
+                  className="p-2 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] hover:from-[#0078D4] hover:to-[#0056A3] rounded-full transition-all duration-200 shadow-md hover:shadow-lg"
+                  title="Power Up - Select Connection Type"
                 >
                   <svg
                     width="16"
@@ -213,12 +200,10 @@ export default function Header({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   >
-                    <path d="M3 7v6h6" />
-                    <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
                   </svg>
                 </button>
               )}
-
 
               {/* Play/Pause button */}
               <button
@@ -267,13 +252,13 @@ export default function Header({
           )}
 
           {(missionNumber > 1 || isPlayground) && (
-            <SimpleConnectButton
-              key={`simple-connect-${connectionStatus}-${isConnected}`}
-              connectionStatus={connectionStatus}
+            <ToggleConnectButton
               isConnected={isConnected || false}
               onToggle={handleConnectToggle}
-              isPlayground={isPlayground}
-              onShowConnectionModal={onShowConnectionModal}
+              onConnectionTypeChange={onConnectionTypeChange}
+              connectionStatus={connectionStatus}
+              setConnectionStatus={setConnectionStatus}
+              connectionType={connectionType}
             />
           )}
         </div>

@@ -58,32 +58,10 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   setSelectedMissionIdx: controlledSetSelectedMissionIdx,
 }) => {
   const [startIdx, setStartIdx] = useState(0);
-
-  // Calculate initial selected mission based on completed missions
-  const getInitialSelectedMissionIdx = () => {
-    if (controlledSelectedMissionIdx !== undefined) {
-      return controlledSelectedMissionIdx;
-    }
-
-    // If all missions are completed, default to mission 1 (index 0)
-    if (completed >= missionList.length) {
-      console.log(
-        `🎯 [StepperMissionProgressBar] All missions completed, selecting mission 1 (index 0)`
-      );
-      return 0;
-    }
-
-    // Otherwise, select the current mission (next mission to be completed)
-    // completed = number of completed missions, so current mission is at index completed
-    const selectedIdx = Math.min(completed, missionList.length - 1);
-    console.log(
-      `🎯 [StepperMissionProgressBar] Selecting current mission at index ${selectedIdx} (completed: ${completed}, total: ${missionList.length})`
-    );
-    return selectedIdx;
-  };
-
   const [internalSelectedMissionIdx, setInternalSelectedMissionIdx] = useState(
-    getInitialSelectedMissionIdx()
+    controlledSelectedMissionIdx !== undefined
+      ? controlledSelectedMissionIdx
+      : 0
   );
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   // Use default values for SSR, then update on client
@@ -108,55 +86,6 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
       isUnlocked: true,
     };
 
-  // Update selected mission when completed missions count changes
-  useEffect(() => {
-    if (controlledSelectedMissionIdx === undefined) {
-      const newSelectedIdx = getInitialSelectedMissionIdx();
-      setInternalSelectedMissionIdx(newSelectedIdx);
-
-      // Auto-scroll to show the selected mission
-      if (newSelectedIdx !== undefined) {
-        console.log(
-          `🎯 [StepperMissionProgressBar] Auto-scrolling to mission at index ${newSelectedIdx}`
-        );
-        // Calculate the start index to center the selected mission
-        const centerIndex = Math.max(
-          0,
-          newSelectedIdx - Math.floor(visibleCount / 2)
-        );
-
-        // Small delay to ensure smooth scrolling
-        setTimeout(() => {
-          setStartIdx(centerIndex);
-        }, 50);
-      }
-    }
-  }, [
-    completed,
-    missionList.length,
-    controlledSelectedMissionIdx,
-    visibleCount,
-  ]);
-
-  // Auto-scroll when controlled selected mission changes
-  useEffect(() => {
-    if (controlledSelectedMissionIdx !== undefined) {
-      console.log(
-        `🎯 [StepperMissionProgressBar] Auto-scrolling to controlled mission at index ${controlledSelectedMissionIdx}`
-      );
-      // Calculate the start index to center the selected mission
-      const centerIndex = Math.max(
-        0,
-        controlledSelectedMissionIdx - Math.floor(visibleCount / 2)
-      );
-
-      // Small delay to ensure smooth scrolling
-      setTimeout(() => {
-        setStartIdx(centerIndex);
-      }, 50);
-    }
-  }, [controlledSelectedMissionIdx, visibleCount]);
-
   // Update responsive values on window resize and after mount
   useEffect(() => {
     setIsClient(true);
@@ -171,26 +100,6 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
-
-  // Auto-scroll to selected mission on initial mount
-  useEffect(() => {
-    if (isClient && missionList.length > 0) {
-      const currentSelectedIdx = selectedMissionIdx;
-      console.log(
-        `🎯 [StepperMissionProgressBar] Initial auto-scroll to mission at index ${currentSelectedIdx}`
-      );
-      // Calculate the start index to center the selected mission
-      const centerIndex = Math.max(
-        0,
-        currentSelectedIdx - Math.floor(visibleCount / 2)
-      );
-
-      // Small delay to ensure component is fully rendered
-      setTimeout(() => {
-        setStartIdx(centerIndex);
-      }, 100);
-    }
-  }, [isClient, missionList.length, selectedMissionIdx, visibleCount]);
 
   const handlePrev = () => setStartIdx((idx) => Math.max(0, idx - 1));
   const handleNext = () => {

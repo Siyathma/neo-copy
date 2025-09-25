@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import SideNavbar from "@/components/SideNavbar";
 import FirmwareInstaller from "@/components/FirmwareInstaller";
-import { useUser } from "@/context/UserContext";
+// import { useUser } from "@/context/UserContext";
 import { supabase } from "@/lib/supabaseClient";
 import { useSidebar } from "@/context/SidebarContext";
 import { useSearchParams } from "next/navigation";
@@ -28,7 +28,7 @@ const avatars = [
 ];
 
 export default function SettingsPage() {
-  const { refreshUserData } = useUser();
+  // const { registrationData, userData, updateUserData } = useUser();
   const { sidebarCollapsed } = useSidebar();
   const searchParams = useSearchParams();
 
@@ -319,7 +319,11 @@ export default function SettingsPage() {
     });
   };
 
-  // Using refreshUserData from useUser() hook
+  // Manual refresh function for debugging
+  const refreshUserData = useCallback(async () => {
+    console.log("🔄 Manually refreshing user data...");
+    await fetchUserDataFromSupabase();
+  }, [fetchUserDataFromSupabase]);
 
   // Force refresh from database for Google users
   const forceRefreshFromDatabase = useCallback(async () => {
@@ -614,10 +618,6 @@ export default function SettingsPage() {
 
       setOk("Avatar updated successfully!");
       setAvatarChanged(false);
-
-      // Refresh user data in UserContext to update chatbot
-      console.log("🔄 Settings - Refreshing user data after avatar update...");
-      await refreshUserData();
     } catch (error) {
       console.error("❌ Error saving avatar:", error);
       setError("Failed to update avatar. Please try again.");
@@ -731,10 +731,6 @@ export default function SettingsPage() {
       setOk("Profile updated successfully!");
       setAvatarChanged(false);
 
-      // Refresh user data in UserContext to update chatbot
-      console.log("🔄 Settings - Refreshing user data after profile update...");
-      await refreshUserData();
-
       // Dispatch custom events to notify sidebar to refresh
       window.dispatchEvent(new CustomEvent("profileUpdated"));
       window.dispatchEvent(
@@ -765,7 +761,16 @@ export default function SettingsPage() {
         <main
           className="flex-1 px-6 lg:px-8 xl:px-10 py-8 transition-all duration-300 ease-in-out"
           style={{
-            marginLeft: "0px",
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
           }}
         >
           <div className="flex items-center justify-center h-64">
@@ -783,7 +788,16 @@ export default function SettingsPage() {
         <main
           className="flex-1 px-6 lg:px-8 xl:px-10 py-8 transition-all duration-300 ease-in-out"
           style={{
-            marginLeft: "0px",
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
           }}
         >
           <div className="flex flex-col items-center justify-center h-64 gap-4">
