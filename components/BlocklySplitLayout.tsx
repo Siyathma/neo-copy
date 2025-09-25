@@ -620,47 +620,6 @@ export default function BlocklySplitLayout({
               : userData.hasCompletedMission2,
           });
 
-<<<<<<< HEAD
-          console.log(
-            `🎯 [BlocklySplitLayout] Calling updateUserXP with userId: ${userId}, missionId: ${mission.id}, points: ${totalPoints}`
-          );
-          const result = await updateUserXP(userId, mission.id, totalPoints);
-          console.log(`🎯 [BlocklySplitLayout] updateUserXP result:`, result);
-
-          if (result.success) {
-            console.log("✅ Mission completed successfully:", result);
-            success = true;
-            finalResult = result;
-            break;
-          } else if (
-            result.message &&
-            result.message.includes("already completed")
-          ) {
-            // Mission already completed - don't retry, treat as practice completion
-            console.log(
-              `🎯 Mission ${mission.id} already completed: ${result.message}`
-            );
-            success = false; // Not a new completion
-            finalResult = result;
-            break; // Exit retry loop
-          } else {
-            console.log(
-              `🔄 Retry ${4 - retries}: Mission completion failed: ${
-                result.message
-              }`
-            );
-            retries--;
-
-            if (retries > 0) {
-              console.log(`⏳ Waiting 1 second before retry...`);
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-            }
-          }
-        } catch (error) {
-          console.error(
-            `🔄 Retry ${4 - retries}: Error completing mission:`,
-            error
-=======
           // Update isFirstCompletion to false for future attempts
           setIsFirstCompletion(false);
 
@@ -673,69 +632,12 @@ export default function BlocklySplitLayout({
                 newMissionProgress: result.missionProgress,
               },
             })
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
           );
         } else {
           console.log("⚠️ Mission completion result:", result);
         }
-<<<<<<< HEAD
-      }
-
-      // Handle the result
-      if (success && finalResult) {
-        // Update local user data
-        const isMission2 =
-          mission.id === "M2" || mission.id === "02" || mission.id === "2";
-        updateUserData({
-          xp: (userData?.xp || 0) + finalResult.xpAdded,
-          missionProgress: finalResult.missionProgress,
-          hasCompletedMission2: isMission2
-            ? true
-            : userData?.hasCompletedMission2 || false,
-        });
-
-        // Update isFirstCompletion to false for future attempts
-        setIsFirstCompletion(false);
-
-        // Trigger a custom event to refresh user data in parent components
-        console.log("🎯 Dispatching missionCompleted event:", {
-          missionId: mission.id,
-          xpAdded: finalResult.xpAdded,
-          newMissionProgress: finalResult.missionProgress,
-        });
-        window.dispatchEvent(
-          new CustomEvent("missionCompleted", {
-            detail: {
-              missionId: mission.id,
-              xpAdded: finalResult.xpAdded,
-              newMissionProgress: finalResult.missionProgress,
-              userId: userId,
-            },
-          })
-        );
-
-        // Fallback: Call global refresh function after a short delay
-        setTimeout(() => {
-          if ((window as any).refreshMissions) {
-            console.log(
-              "🎯 [BlocklySplitLayout] Calling global refresh as fallback"
-            );
-            (window as any).refreshMissions();
-          }
-        }, 500);
-      } else if (finalResult && !finalResult.success) {
-        // Mission already completed (practice completion)
-        console.log("⚠️ Mission completion result:", finalResult);
-        setIsFirstCompletion(false);
-      } else {
-        // All retries failed
-        console.error("❌ Failed to complete mission after 3 retries");
-        // Still treat as first completion for user experience
-        setIsFirstCompletion(false);
-=======
       } catch (error) {
         console.error("❌ Error completing mission:", error);
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
       }
     } else {
       console.log("🎯 Practice completion - no XP or mission progress update");
