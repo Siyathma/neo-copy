@@ -597,14 +597,23 @@ export default function Playground() {
               bluetooth: {
                 requestDevice: (options: {
                   acceptAllDevices?: boolean;
-                  filters?: Array<{ name: string }>;
+                  filters?: Array<{ 
+                    name?: string;
+                    namePrefix?: string;
+                    services?: string[];
+                  }>;
                   optionalServices: string[];
                 }) => Promise<BluetoothDevice>;
               };
             }
           ).bluetooth;
           bluetoothDeviceRef.current = await navBle.requestDevice({
-            acceptAllDevices: true,
+            filters: [
+              { name: "Neo" },
+              { namePrefix: "Neo" },
+              { name: "Magicbit" },
+              { namePrefix: "Magicbit" }
+            ],
             optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
           });
         }
