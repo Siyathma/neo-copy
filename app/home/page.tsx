@@ -8,7 +8,7 @@ import LetsGoButton from "@/components/LetsGoButton";
 import TipOfTheDayCard from "@/components/TipOfTheDayCard";
 import { useUser } from "@/context/UserContext";
 import { useSidebar } from "@/context/SidebarContext";
-// import BasicAuthGuard from "@/components/BasicAuthGuard"; // Removed - UserContext handles auth
+import BasicAuthGuard from "@/components/BasicAuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 import { getAllMissionsMeta, getNextMissionId } from "@/utils/queries";
 import SegmentedProgressBar from "@/components/SegmentedProgressBar";
@@ -401,27 +401,18 @@ export default function HomePage() {
     };
   }, [userData?._id, updateUserData]);
 
-  // OPTIMIZATION: Fetch mission data to determine total missions and next mission
+  // Fetch mission data to determine total missions and next mission
   useEffect(() => {
     const fetchMissionData = async () => {
       try {
-        // OPTIMIZATION: Only fetch mission count, not all mission data
         const allMissions = await getAllMissionsMeta();
         if (allMissions.length > 0) {
           setTotalMissions(allMissions.length);
 
-          // OPTIMIZATION: Calculate next mission ID locally instead of database call
+          // Get next mission ID dynamically
           const currentMission = userData?.missionProgress || 0;
-          const nextMissionNumber = currentMission + 1;
-
-          // Check if next mission exists
-          const nextMissionExists = nextMissionNumber <= allMissions.length;
-          if (nextMissionExists) {
-            const nextId = String(nextMissionNumber).padStart(2, "0");
-            setNextMissionId(nextId);
-          } else {
-            setNextMissionId(null); // No next mission
-          }
+          const nextId = await getNextMissionId(currentMission);
+          setNextMissionId(nextId);
         }
       } catch (error) {
         console.error("Error fetching mission data:", error);
@@ -429,12 +420,10 @@ export default function HomePage() {
       }
     };
 
-    // OPTIMIZATION: Only fetch mission data once when userData is available
-    if (userData && totalMissions === 5) {
-      // Only fetch if still using default value
+    if (userData) {
       fetchMissionData();
     }
-  }, [userData, totalMissions]);
+  }, [userData]);
 
   // Real user data for mission progress
   const totalSteps = totalMissions; // Dynamic total number of missions
@@ -593,9 +582,9 @@ export default function HomePage() {
             </button>
           </div>
           {/* Project of the week - new layout */}
-          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full h-[160px] sm:h-[180px] md:h-[200px]">
+          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full">
             {/* Left: Text */}
-            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px]">
+            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px] h-full">
               <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4">
                 <span className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-black shadow-lg">
                   <Image
@@ -614,12 +603,11 @@ export default function HomePage() {
                 Boxing Champ
               </div>
               <div className="text-sm sm:text-base text-[#555] font-normal">
-                Neo's gonna punch! Test your speed and strength with Boxing
-                Champion.
+                Lorem ipsum dolor sit amet consectetur.
               </div>
             </div>
             {/* Right: Image */}
-            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0 rounded-r-2xl">
+            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0">
               <Image
                 src="/project-image-4.png"
                 alt="Project of the Week"
@@ -632,8 +620,6 @@ export default function HomePage() {
                   height: "100%",
                   margin: 0,
                   padding: 0,
-                  borderTopRightRadius: "16px",
-                  borderBottomRightRadius: "16px",
                 }}
               />
             </div>
@@ -767,35 +753,39 @@ export default function HomePage() {
   });
 
   return (
-    <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
-      {/* Side Navbar */}
-      <SideNavbar />
-      {/* Main Content */}
-      <main
-        className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
-        style={{
-          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
-          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
-          minWidth: sidebarCollapsed
-            ? "calc(100vw - 80px)"
-            : "calc(100vw - 280px)",
-          maxWidth: sidebarCollapsed
-            ? "calc(100vw - 50px)"
-            : "calc(100vw - 180px)",
-        }}
-      >
-        {/* Profile Update Notification for Google Users */}
+    <BasicAuthGuard>
+      <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
+        {/* Side Navbar */}
+        <SideNavbar />
+        {/* Main Content */}
+        <main
+          className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
+          style={{
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
+          }}
+        >
+          {/* Profile Update Notification for Google Users */}
 
-        {/* Smart Content Routing */}
-        {shouldShowOnboarding
-          ? // New user from signup process - show onboarding (clean layout)
-            newUserContent
-          : shouldShowNewUserHome
-          ? // Show new user home until Mission 2 is completed
-            newUserContent
-          : // Show default home once Mission 2 is completed
-            defaultHomeContent}
-      </main>
-    </div>
+          {/* Smart Content Routing */}
+          {shouldShowOnboarding
+            ? // New user from signup process - show onboarding (clean layout)
+              newUserContent
+            : shouldShowNewUserHome
+            ? // Show new user home until Mission 2 is completed
+              newUserContent
+            : // Show default home once Mission 2 is completed
+              defaultHomeContent}
+        </main>
+      </div>
+    </BasicAuthGuard>
   );
 }

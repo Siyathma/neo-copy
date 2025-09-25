@@ -439,7 +439,6 @@ export default function StandardMissionLayout({
           mission.id,
           mission.totalPoints
         );
-        console.log(`🎯 [StandardMissionLayout] updateUserXP result:`, result);
 
         if (result.success) {
           console.log(

@@ -3,7 +3,7 @@ import Image from "next/image";
 
 const tips = [
   {
-    text: "Always connect sensors before powering up your Neo board.",
+    text: "Lorem ipsum dolor sit amet consectetur.",
     image: "/file.svg", // Use a placeholder image
   },
   // Add more tips if needed

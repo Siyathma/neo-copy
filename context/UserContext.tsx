@@ -149,14 +149,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   const updateUserData = useCallback(
     (data: Partial<UserData>) => {
-      console.log("🎯 [UserContext] updateUserData called with:", data);
-      console.log("🎯 [UserContext] Current userData:", userData);
-
-      // Use current userData as base, or create a new object if userData is null
-      const baseData = userData || {};
-      const updated = { ...baseData, ...data };
-
-      console.log("🎯 [UserContext] Updated userData:", updated);
+      const updated = { ...userData, ...data };
       setUserData(updated);
       localStorage.setItem("userData", JSON.stringify(updated));
     },
