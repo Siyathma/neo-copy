@@ -34,7 +34,6 @@ export default function MissionsPage() {
   const [missionList, setMissionList] = useState<MissionCard[]>([]);
   const [loading, setLoading] = useState(true);
   const { userData, updateUserData } = useUser();
-<<<<<<< HEAD
 
   // Use ref to store latest userData for event handler
   const userDataRef = useRef(userData);
@@ -63,9 +62,6 @@ export default function MissionsPage() {
   const [selectedMissionIdx, setSelectedMissionIdx] = useState(
     getInitialSelectedMissionIdx()
   );
-=======
-  const [selectedMissionIdx, setSelectedMissionIdx] = useState(0);
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Use real user data for progress bar
@@ -299,7 +295,6 @@ export default function MissionsPage() {
     fetchMissions();
   }, [userData?._id, userData?.missionProgress, userData?.xp, refreshTrigger]);
 
-<<<<<<< HEAD
   // Additional safety: Refresh missions when user data changes to ensure consistency
   useEffect(() => {
     if (userData?._id && missionList.length > 0) {
@@ -340,8 +335,6 @@ export default function MissionsPage() {
     };
   }, [userData?._id, updateUserData]);
 
-=======
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
   // Listen for mission completion events to refresh user data
   useEffect(() => {
     const handleMissionCompleted = async (event: CustomEvent) => {
@@ -388,7 +381,6 @@ export default function MissionsPage() {
               hasCompletedMission2: (freshUserData.current_mission || 0) >= 2,
             });
 
-<<<<<<< HEAD
             // Immediately refresh mission list with fresh data
             console.log(
               "🎯 [Missions] Immediately refreshing mission list with fresh data"
@@ -470,13 +462,6 @@ export default function MissionsPage() {
               // Fallback to trigger refresh
               setRefreshTrigger((prev) => prev + 1);
             }
-=======
-            // Trigger a refresh of missions with a small delay to ensure user data is updated
-            console.log("🎯 [Missions] Triggering mission list refresh");
-            setTimeout(() => {
-              refreshMissions();
-            }, 100);
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
           }
         } else {
           console.warn("🎯 [Missions] No user ID available for refresh");
@@ -501,11 +486,7 @@ export default function MissionsPage() {
         handleMissionCompleted as unknown as EventListener
       );
     };
-<<<<<<< HEAD
   }, [updateUserData]);
-=======
-  }, [userData?._id, updateUserData]);
->>>>>>> 1cbc1c07117c721ff70ab2c8ac7aacf11a798e2c
 
   if (loading) {
     return (
