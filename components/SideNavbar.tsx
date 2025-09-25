@@ -516,26 +516,6 @@ export default function SideNavbar({
       active: pathname === "/missions",
     },
     {
-      icon: "/progress.svg",
-      label: "Progress",
-      href: "/progress",
-      active: pathname === "/progress",
-    },
-    // TEMPORARILY DISABLED: Playground unlock logic - playground is now always enabled
-    // hasCompletedMission2
-    //   ? {
-    //       icon: "/playground.svg",
-    //       label: "Playground",
-    //       href: "/playground",
-    //       active: pathname === "/playground",
-    //     }
-    //   : {
-    //       icon: "/playground.svg",
-    //       label: "Playground",
-    //       href: "#",
-    //       disabled: true as const,
-    //     },
-    {
       icon: "/playground.svg",
       label: "Playground",
       href: "/playground",
@@ -552,6 +532,12 @@ export default function SideNavbar({
       label: "Projects",
       href: "/projects",
       active: pathname === "/projects",
+    },
+    {
+      icon: "/progress.svg",
+      label: "Progress",
+      href: "/progress",
+      active: pathname === "/progress",
     },
   ];
 
