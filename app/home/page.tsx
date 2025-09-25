@@ -8,8 +8,10 @@ import LetsGoButton from "@/components/LetsGoButton";
 import TipOfTheDayCard from "@/components/TipOfTheDayCard";
 import { useUser } from "@/context/UserContext";
 import { useSidebar } from "@/context/SidebarContext";
-import BasicAuthGuard from "@/components/BasicAuthGuard";
+// import BasicAuthGuard from "@/components/BasicAuthGuard"; // Removed - UserContext handles auth
 import { supabase } from "@/lib/supabaseClient";
+import { getAllMissionsMeta, getNextMissionId } from "@/utils/queries";
+import SegmentedProgressBar from "@/components/SegmentedProgressBar";
 
 function useTypingEffect(text: string, speed = 30) {
   const [displayed, setDisplayed] = useState("");
@@ -33,6 +35,8 @@ function useTypingEffect(text: string, speed = 30) {
 
 export default function HomePage() {
   const [hydrated, setHydrated] = useState(false);
+  const [totalMissions, setTotalMissions] = useState(5); // Default fallback
+  const [nextMissionId, setNextMissionId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const { sidebarCollapsed } = useSidebar();
   const router = useRouter();
@@ -397,16 +401,54 @@ export default function HomePage() {
     };
   }, [userData?._id, updateUserData]);
 
+  // OPTIMIZATION: Fetch mission data to determine total missions and next mission
+  useEffect(() => {
+    const fetchMissionData = async () => {
+      try {
+        // OPTIMIZATION: Only fetch mission count, not all mission data
+        const allMissions = await getAllMissionsMeta();
+        if (allMissions.length > 0) {
+          setTotalMissions(allMissions.length);
+
+          // OPTIMIZATION: Calculate next mission ID locally instead of database call
+          const currentMission = userData?.missionProgress || 0;
+          const nextMissionNumber = currentMission + 1;
+
+          // Check if next mission exists
+          const nextMissionExists = nextMissionNumber <= allMissions.length;
+          if (nextMissionExists) {
+            const nextId = String(nextMissionNumber).padStart(2, "0");
+            setNextMissionId(nextId);
+          } else {
+            setNextMissionId(null); // No next mission
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching mission data:", error);
+        // Keep default values on error
+      }
+    };
+
+    // OPTIMIZATION: Only fetch mission data once when userData is available
+    if (userData && totalMissions === 5) {
+      // Only fetch if still using default value
+      fetchMissionData();
+    }
+  }, [userData, totalMissions]);
+
   // Real user data for mission progress
-  const totalSteps = 5; // Total number of missions
+  const totalSteps = totalMissions; // Dynamic total number of missions
   const completedSteps = userData?.missionProgress || 0; // Current mission progress
   const xpPoints = userData?.xp || 0; // User's XP points
 
-  // Determine the next mission (assuming missionProgress is the last completed mission)
-  // Mission UIDs are strings like "01", "02", etc.
-  const nextMissionNumber = (userData?.missionProgress ?? 0) + 1;
-  const nextMission = String(nextMissionNumber).padStart(2, "0");
-  const missionLabel = `Mission ${nextMission}`;
+  // Determine if all missions are completed
+  const isAllMissionsComplete = completedSteps >= totalSteps;
+
+  // Determine the next mission or completion state
+  const nextMission = nextMissionId || "01"; // Fallback to Mission 01
+  const missionLabel = isAllMissionsComplete
+    ? "All Missions Complete!"
+    : `Mission ${nextMission}`;
 
   const progressPercent =
     totalSteps > 0 ? ((userData?.missionProgress || 0) / totalSteps) * 100 : 0;
@@ -438,9 +480,15 @@ export default function HomePage() {
           </div>
           <LetsGoButton
             style={{ width: 200, height: 60 }}
-            onClick={() => router.push(`/missions/${nextMission}`)}
+            onClick={() => {
+              if (isAllMissionsComplete) {
+                router.push("/progress");
+              } else {
+                router.push(`/missions/${nextMission}`);
+              }
+            }}
           >
-            Lets Go
+            {isAllMissionsComplete ? "View Progress" : "Lets Go"}
           </LetsGoButton>
         </div>
         <motion.div
@@ -460,27 +508,26 @@ export default function HomePage() {
         </motion.div>
       </div>
     );
-  }, [router, mainTextStep, subTextStep, nextMission, userName]);
+  }, [
+    router,
+    mainTextStep,
+    subTextStep,
+    nextMission,
+    userName,
+    isAllMissionsComplete,
+  ]);
 
   // Default Home (after Mission 2)
   const defaultHomeContent = (
     <div className="flex flex-col w-full relative animate-fade-in px-4 sm:px-6 md:px-8 lg:px-12 pt-4 sm:pt-6 md:pt-8 lg:pt-12 pb-20 sm:pb-24 md:pb-32 lg:pb-0">
       {/* Mobile Mission Progress Bar - Top of page */}
-      <div className="lg:hidden w-full flex flex-col items-center mb-4">
-        <div className="w-full flex flex-row items-center justify-between mb-2">
-          <span className="text-sm sm:text-base font-bold text-[#00AEEF]">
-            {missionLabel}
-          </span>
-          <span className="text-sm sm:text-base font-bold text-[#00AEEF]">
-            {xpPoints} XP
-          </span>
-        </div>
-        <div className="w-full h-2 sm:h-3 rounded-full bg-[#E5EAF1] flex overflow-hidden">
-          <div
-            className="bg-[#00AEEF] h-full transition-all duration-500"
-            style={{ width: `${progressPercent}%` }}
-          ></div>
-        </div>
+      <div className="lg:hidden w-full mb-4">
+        <SegmentedProgressBar
+          missionLabel={missionLabel}
+          xpPoints={xpPoints}
+          completedMissions={completedSteps}
+          totalMissions={totalSteps}
+        />
       </div>
 
       <div className="flex flex-col lg:flex-row items-start justify-between w-full max-w-7xl mx-auto gap-6 lg:gap-0">
@@ -505,17 +552,27 @@ export default function HomePage() {
           {/* Mission Card */}
           <div className="rounded-2xl overflow-hidden shadow bg-white relative flex flex-col max-w-3xl w-full">
             <Image
-              src="/continue mission-image.png"
-              alt="Mission"
+              src={
+                isAllMissionsComplete
+                  ? "/all-missions-complete-image.png"
+                  : "/continue mission-image.png"
+              }
+              alt={isAllMissionsComplete ? "All Missions Complete" : "Mission"}
               width={500}
               height={300}
               className="object-cover w-full h-[200px] sm:h-[250px] md:h-[300px]"
             />
             <button
-              onClick={() => router.push(`/missions/${nextMission}`)}
+              onClick={() => {
+                if (isAllMissionsComplete) {
+                  router.push("/progress");
+                } else {
+                  router.push(`/missions/${nextMission}`);
+                }
+              }}
               className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 bg-black text-white font-bold rounded-full px-4 sm:px-6 md:px-8 py-2 sm:py-3 flex items-center gap-2 text-sm sm:text-base md:text-lg shadow-lg hover:bg-[#222] transition"
             >
-              Continue mission{" "}
+              {isAllMissionsComplete ? "View Progress" : "Continue mission"}{" "}
               <span className="inline-block">
                 <svg
                   width="20"
@@ -536,9 +593,9 @@ export default function HomePage() {
             </button>
           </div>
           {/* Project of the week - new layout */}
-          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full">
+          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full h-[160px] sm:h-[180px] md:h-[200px]">
             {/* Left: Text */}
-            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px] h-full">
+            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px]">
               <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4">
                 <span className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-black shadow-lg">
                   <Image
@@ -557,11 +614,12 @@ export default function HomePage() {
                 Boxing Champ
               </div>
               <div className="text-sm sm:text-base text-[#555] font-normal">
-                Lorem ipsum dolor sit amet consectetur.
+                Neo's gonna punch! Test your speed and strength with Boxing
+                Champion.
               </div>
             </div>
             {/* Right: Image */}
-            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0">
+            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0 rounded-r-2xl">
               <Image
                 src="/project-image-4.png"
                 alt="Project of the Week"
@@ -574,6 +632,8 @@ export default function HomePage() {
                   height: "100%",
                   margin: 0,
                   padding: 0,
+                  borderTopRightRadius: "16px",
+                  borderBottomRightRadius: "16px",
                 }}
               />
             </div>
@@ -582,21 +642,14 @@ export default function HomePage() {
         {/* Right: Mission Progress, Badges, Battery, Tip */}
         <div className="flex flex-col gap-4 sm:gap-5 md:gap-6 min-w-0 lg:min-w-[340px] lg:ml-12 lg:w-[380px] justify-start w-full">
           {/* Mission Progress Bar - Desktop Only */}
-          <div className="hidden lg:flex w-full flex-col items-center mb-2">
-            <div className="w-full flex flex-row items-center justify-between mb-2">
-              <span className="text-sm sm:text-base md:text-lg font-bold text-[#00AEEF]">
-                {missionLabel}
-              </span>
-              <span className="text-sm sm:text-base md:text-lg font-bold text-[#00AEEF]">
-                {xpPoints} XP
-              </span>
-            </div>
-            <div className="w-full h-2 sm:h-3 rounded-full bg-[#E5EAF1] flex overflow-hidden">
-              <div
-                className="bg-[#00AEEF] h-full transition-all duration-500"
-                style={{ width: `${progressPercent}%` }}
-              ></div>
-            </div>
+          <div className="hidden lg:block">
+            <SegmentedProgressBar
+              missionLabel={missionLabel}
+              xpPoints={xpPoints}
+              completedMissions={completedSteps}
+              totalMissions={totalSteps}
+              className="text-sm sm:text-base md:text-lg"
+            />
           </div>
 
           {/* Badges */}
@@ -714,39 +767,35 @@ export default function HomePage() {
   });
 
   return (
-    <BasicAuthGuard>
-      <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
-        {/* Side Navbar */}
-        <SideNavbar />
-        {/* Main Content */}
-        <main
-          className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
-          style={{
-            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
-            width: sidebarCollapsed
-              ? "calc(100vw - 5vw)"
-              : "calc(100vw - 15vw)",
-            minWidth: sidebarCollapsed
-              ? "calc(100vw - 80px)"
-              : "calc(100vw - 280px)",
-            maxWidth: sidebarCollapsed
-              ? "calc(100vw - 50px)"
-              : "calc(100vw - 180px)",
-          }}
-        >
-          {/* Profile Update Notification for Google Users */}
+    <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
+      {/* Side Navbar */}
+      <SideNavbar />
+      {/* Main Content */}
+      <main
+        className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
+        style={{
+          marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+          width: sidebarCollapsed ? "calc(100vw - 5vw)" : "calc(100vw - 15vw)",
+          minWidth: sidebarCollapsed
+            ? "calc(100vw - 80px)"
+            : "calc(100vw - 280px)",
+          maxWidth: sidebarCollapsed
+            ? "calc(100vw - 50px)"
+            : "calc(100vw - 180px)",
+        }}
+      >
+        {/* Profile Update Notification for Google Users */}
 
-          {/* Smart Content Routing */}
-          {shouldShowOnboarding
-            ? // New user from signup process - show onboarding (clean layout)
-              newUserContent
-            : shouldShowNewUserHome
-            ? // Show new user home until Mission 2 is completed
-              newUserContent
-            : // Show default home once Mission 2 is completed
-              defaultHomeContent}
-        </main>
-      </div>
-    </BasicAuthGuard>
+        {/* Smart Content Routing */}
+        {shouldShowOnboarding
+          ? // New user from signup process - show onboarding (clean layout)
+            newUserContent
+          : shouldShowNewUserHome
+          ? // Show new user home until Mission 2 is completed
+            newUserContent
+          : // Show default home once Mission 2 is completed
+            defaultHomeContent}
+      </main>
+    </div>
   );
 }

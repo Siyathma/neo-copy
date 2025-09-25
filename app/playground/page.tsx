@@ -104,6 +104,16 @@ export default function Playground() {
   const [hasKeyboardBlocksPresent, setHasKeyboardBlocksPresent] =
     useState(false);
 
+  // Undo functionality state
+  const [canUndo, setCanUndo] = useState(false);
+  const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
+
+  // Handle undo state changes from BlocklyComponent
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
+
   // Upload toast state
   const [showUploadToast, setShowUploadToast] = useState(false);
   const [uploadToastMessage, setUploadToastMessage] = useState("");
@@ -120,7 +130,6 @@ export default function Playground() {
     useState(false);
   const [selectedBluetoothDevice, setSelectedBluetoothDevice] = useState<
     string | null
-    
   >(null);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
 
@@ -860,6 +869,8 @@ export default function Playground() {
             connectionStatus={connectionStatus}
             setConnectionStatus={setConnectionStatus}
             onErase={clearWorkspace}
+            onUndo={undoFunction || undefined}
+            canUndo={canUndo}
             onConnectionTypeChange={onConnectionTypeChange}
             connectionType={connectionType}
             isUploading={isUploading}
@@ -1115,6 +1126,7 @@ export default function Playground() {
                   generatedCode={generatedCode}
                   setGeneratedCode={setGeneratedCode}
                   onWorkspaceChange={checkForKeyboardBlocks}
+                  onUndoStateChange={handleUndoStateChange}
                 />
               </div>
             </div>
@@ -1127,11 +1139,13 @@ export default function Playground() {
         onClose={() => setShowFirmwareModal(false)}
         portRef={portRef}
       />
-      <AIChatbot
-        workspaceRef={blocklyRef.current?.workspaceRef}
-        onClose={() => {}}
-        username={userData?.name || "there"}
-      />
+      {!dashboardActive && (
+        <AIChatbot
+          workspaceRef={blocklyRef.current?.workspaceRef}
+          onClose={() => {}}
+          username={userData?.name || "there"}
+        />
+      )}
 
       {/* 1. WELCOME POPUP */}
       {showWelcomePopup && (

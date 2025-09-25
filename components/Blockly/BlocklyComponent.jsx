@@ -24,7 +24,6 @@ import { pythonGenerator } from "blockly/python";
 import Editor from "@monaco-editor/react";
 import "@/components/Blockly/customblocks/magicbitblocks";
 import "@/components/Blockly/customblocks/keyboardBlocks";
-import AIChatbot from "@/components/AI/chatbot";
 import Image from "next/image";
 import { useSidebar } from "@/context/SidebarContext";
 import { useUser } from "@/context/UserContext";
@@ -32,7 +31,7 @@ import { useUser } from "@/context/UserContext";
 Blockly.setLocale(En);
 
 const BlocklyComponent = (
-  { generatedCode, setGeneratedCode, onWorkspaceChange },
+  { generatedCode, setGeneratedCode, onWorkspaceChange, onUndoStateChange },
   ref
 ) => {
   // Sidebar context
@@ -60,6 +59,20 @@ const BlocklyComponent = (
 
   const workspaceRef = useRef(null);
   const isLoadingWorkspace = useRef(false);
+  
+  // Undo system state
+  const [undoStack, setUndoStack] = useState([]);
+  const [canUndo, setCanUndo] = useState(false);
+
+  // Notify parent component when undo state changes
+  useEffect(() => {
+    if (onUndoStateChange) {
+      onUndoStateChange({
+        canUndo,
+        undoFunction: undoLastAction
+      });
+    }
+  }, [canUndo, onUndoStateChange]);
 
   // Pin toggle function
   const togglePin = useCallback(() => {
@@ -95,6 +108,59 @@ const BlocklyComponent = (
       )
     );
   };
+
+  // Undo system functions
+  const saveWorkspaceState = useCallback(() => {
+    if (!workspaceRef.current) return;
+    
+    const xml = Blockly.Xml.workspaceToDom(workspaceRef.current);
+    const xmlText = Blockly.Xml.domToText(xml);
+    
+    setUndoStack(prev => {
+      const newStack = [...prev, xmlText];
+      // Keep only last 10 states to prevent memory issues
+      return newStack.slice(-10);
+    });
+    setCanUndo(true);
+  }, []);
+
+  const undoLastAction = useCallback(() => {
+    if (!workspaceRef.current || undoStack.length === 0) return;
+    
+    // Get the last saved state
+    const lastState = undoStack[undoStack.length - 1];
+    
+    // Save current state before undoing (for potential redo)
+    const currentXml = Blockly.Xml.workspaceToDom(workspaceRef.current);
+    const currentXmlText = Blockly.Xml.domToText(currentXml);
+    
+    try {
+      // Load the previous state
+      const xml = Blockly.utils.xml.textToDom(lastState);
+      isLoadingWorkspace.current = true;
+      Blockly.Xml.clearWorkspaceAndLoadFromXml(xml, workspaceRef.current);
+      isLoadingWorkspace.current = false;
+      
+      // Update undo stack
+      setUndoStack(prev => {
+        const newStack = [...prev];
+        newStack.pop(); // Remove the state we just used
+        return newStack;
+      });
+      
+      // Update canUndo state
+      setCanUndo(undoStack.length > 1);
+      
+      // Save the restored state to localStorage
+      const xmlText = Blockly.Xml.domToText(xml);
+      localStorage.setItem("blocklyWorkspace", xmlText);
+      
+      console.log("✅ Undo successful");
+    } catch (error) {
+      console.error("❌ Error during undo:", error);
+      isLoadingWorkspace.current = false;
+    }
+  }, [undoStack]);
 
   // Toolbox configuration
   const toolboxConfig = useMemo(
@@ -500,7 +566,7 @@ const BlocklyComponent = (
     };
   }, [activeTab, selectedCategory, isFlyoutPinned]);
 
-  // Handle keyboard shortcuts for pin functionality
+  // Handle keyboard shortcuts for pin functionality and undo
   useEffect(() => {
     const handleKeyDown = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "p") {
@@ -510,38 +576,20 @@ const BlocklyComponent = (
           togglePin();
         }
       }
+      
+      // Undo shortcut (Ctrl+Z or Cmd+Z)
+      if ((event.ctrlKey || event.metaKey) && event.key === "z" && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (activeTab === "Blocks" && canUndo) {
+          undoLastAction();
+        }
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTab, expandMenu, selectedCategory, togglePin]);
-
-  // Force trashcan position when sidebar state changes
-  useEffect(() => {
-    if (activeTab !== "Blocks") return;
-
-    const forceTrashcanPosition = () => {
-      const trashcan = document.querySelector(".blocklyTrashcan");
-      if (trashcan) {
-        trashcan.style.position = "fixed";
-        trashcan.style.right = "40px";
-        trashcan.style.bottom = "40px";
-        trashcan.style.zIndex = "10000";
-        trashcan.style.pointerEvents = "auto";
-        trashcan.style.transform = "none";
-        trashcan.style.left = "auto";
-        trashcan.style.top = "auto";
-      }
-    };
-
-    // Apply positioning immediately
-    forceTrashcanPosition();
-
-    // Re-apply positioning after a short delay to ensure it sticks
-    const timeoutId = setTimeout(forceTrashcanPosition, 100);
-
-    return () => clearTimeout(timeoutId);
-  }, [activeTab, sidebarCollapsed]);
+  }, [activeTab, expandMenu, selectedCategory, togglePin, canUndo, undoLastAction]);
 
   // Apply dynamic styles for Blocks tab
   useEffect(() => {
@@ -705,7 +753,7 @@ const BlocklyComponent = (
        }
      }
 
-     /* Hide scrollbars in Blockly workspace but allow trashcan to be visible */
+     /* Hide scrollbars in Blockly workspace */
      .blocklyMainWorkspace {
        overflow: hidden !important;
        border-radius: ${isPlayground ? '60px' : '0px'} !important;
@@ -795,34 +843,9 @@ const BlocklyComponent = (
       font-weight: 600;
     }
     
-    /* Fixed positioning for trashcan - keeps it in place regardless of sidebar state */
-    .blocklyTrashcan {
-      position: fixed !important;
-      right: 40px !important;
-      bottom: 40px !important;
-      z-index: 10000 !important;
-      pointer-events: auto !important;
-      transform: none !important;
-      left: auto !important;
-      top: auto !important;
-    }
+ 
     
-    /* Ensure trashcan icon stays visible */
-    .blocklyTrashcan .blocklyIcon {
-      opacity: 1 !important;
-      visibility: visible !important;
-    }
-    
-    /* Make sure the trashcan SVG is visible */
-    .blocklyTrashcan svg {
-      display: block !important;
-      opacity: 1 !important;
-    }
-    
-    /* Override any Blockly positioning */
-    .blocklyTrashcan * {
-      position: static !important;
-    }
+
 
     `;
 
@@ -851,10 +874,10 @@ const BlocklyComponent = (
         scrollbars: true,
         renderer: "zelos",
         theme: Blockly.Themes.Zelos,
-        trashcan: true,
+        trashcan: false,
         zoom: {
-          controls: true,
-          wheel: true,
+          controls: false,
+          wheel: false,
           startScale: 1,
         },
         media: "https://unpkg.com/blockly/media/",
@@ -865,11 +888,23 @@ const BlocklyComponent = (
         const xml = Blockly.utils.xml.textToDom(savedWorkspace);
         Blockly.Xml.domToWorkspace(xml, workspace);
         console.log("Loaded saved workspace");
+        
+        // Initialize undo stack with the loaded workspace
+        setTimeout(() => {
+          saveWorkspaceState();
+        }, 100);
       }
 
       workspace.addChangeListener((event) => {
         // Ignore events fired while programmatically loading/restoring workspace
         if (isLoadingWorkspace.current) return;
+        
+        // Save state before deletion for undo functionality
+        if (event.type === "delete") {
+          console.log("🔄 Block deletion detected, saving state for undo");
+          saveWorkspaceState();
+        }
+        
         if (
           event.type == "create" ||
           event.type == "move" ||
@@ -923,22 +958,6 @@ const BlocklyComponent = (
       });
 
       workspaceRef.current = workspace;
-
-      // Force trashcan position after workspace is ready
-      setTimeout(() => {
-        const trashcan = document.querySelector(".blocklyTrashcan");
-        if (trashcan) {
-          trashcan.style.position = "fixed";
-          trashcan.style.right = "40px";
-          trashcan.style.bottom = "40px";
-          trashcan.style.zIndex = "10000";
-          trashcan.style.pointerEvents = "auto";
-          trashcan.style.transform = "none";
-          trashcan.style.left = "auto";
-          trashcan.style.top = "auto";
-          console.log("Trashcan position forced:", trashcan.style.cssText);
-        }
-      }, 200);
 
       // Set up flyout behavior override after workspace is ready
       setTimeout(() => {
@@ -1437,6 +1456,7 @@ const BlocklyComponent = (
           </button>
         </div>
 
+
         {/* Main Content Area */}
         <div className="z-5 flex-grow w-full">
           {/* Blocks Tab */}
@@ -1496,7 +1516,7 @@ const BlocklyComponent = (
                 className="blocklyMount"
                 style={{
                   height: "100%",
-                  // width: 0,
+                  width: "100%",
                   backgroundColor: "white",
                   borderRadius: borderRadiusValue, // Rounded corners for playground and missions
                   overflow: "hidden", // Ensure content respects rounded corners
@@ -1851,15 +1871,6 @@ const BlocklyComponent = (
                   </div>
                 )}
 
-                {/* AI Chatbot - Always visible */}
-                <div className="absolute bottom-4 right-4 z-30">
-                  <AIChatbot
-                    position="right"
-                    workspaceRef={workspaceRef}
-                    onClose={() => {}}
-                    username={userData?.name || "there"}
-                  />
-                </div>
 
               </div>
             </div>

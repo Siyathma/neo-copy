@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { getNextMissionId } from "@/utils/queries";
 
 interface HelpAcceptedOverlayProps {
   message?: string;
@@ -41,14 +42,31 @@ export default function HelpAcceptedOverlay({
           onAutoNavigate();
         } else {
           // Navigate to next mission instead of home
-          const nextMissionId = String(Number(currentMissionId) + 1);
-          if (nextMissionId <= "12") {
-            // Assuming there are 12 missions
-            router.push(`/missions/${nextMissionId}?showIntro=true`);
+          // Handle different mission ID formats: "03", "3", "M3", etc.
+          let currentMissionNumber: number;
+          if (currentMissionId.startsWith("M")) {
+            // Handle "M3" format
+            currentMissionNumber = Number(currentMissionId.substring(1));
           } else {
-            // If no more missions, go to missions page
-            router.push("/missions");
+            // Handle "03", "3" format
+            currentMissionNumber = Number(currentMissionId);
           }
+
+          // Try to get the next mission ID dynamically
+          getNextMissionId(currentMissionNumber)
+            .then((nextMissionId) => {
+              if (nextMissionId) {
+                router.push(`/missions/${nextMissionId}?showIntro=true`);
+              } else {
+                // If no more missions, go to progress page
+                router.push("/progress");
+              }
+            })
+            .catch((error) => {
+              console.error("Error getting next mission ID:", error);
+              // Fallback to progress page on error
+              router.push("/progress");
+            });
         }
       }, autoNavigateDelay);
 
