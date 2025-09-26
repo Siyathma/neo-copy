@@ -16,6 +16,24 @@ import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import { NormalizedMission } from "@/utils/normalizeMission";
 import { updateUserXP, isLastMission, getNextMissionId } from "@/utils/queries";
 
+// Helper function to convert YouTube URLs to embed URLs
+const getYouTubeEmbedUrl = (url: string): string => {
+  if (!url) return "";
+
+  // Handle different YouTube URL formats
+  let videoId = "";
+
+  if (url.includes("youtube.com/watch?v=")) {
+    videoId = url.split("v=")[1]?.split("&")[0] || "";
+  } else if (url.includes("youtu.be/")) {
+    videoId = url.split("youtu.be/")[1]?.split("?")[0] || "";
+  } else if (url.includes("youtube.com/embed/")) {
+    return url; // Already an embed URL
+  }
+
+  return videoId ? `https://www.youtube.com/embed/${videoId}` : url;
+};
+
 export default function StandardMissionLayout({
   mission,
   onStateChange,
@@ -655,46 +673,84 @@ export default function StandardMissionLayout({
         <div className="flex-1 flex items-center justify-center mb-4">
           {currentStepData.image ? (
             <div className="w-full max-w-4xl h-full max-h-[50vh] bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
-              {/* For Mission 1, try video first, then fallback to image */}
+              {/* For Mission 1, check if it's a YouTube URL or regular image/video */}
               {/* For Mission 2, handle GIFs properly */}
               {mission.id === "01" || mission.id === "1" ? (
                 <>
-                  <video
-                    src={currentStepData.image.replace(
-                      /\.(jpg|jpeg|png|gif|webp)$/i,
-                      ".mp4"
-                    )}
-                    controls
-                    className="w-full h-full object-contain"
-                    onError={(e) => {
-                      // If video fails, hide video and show image
-                      const target = e.target as HTMLVideoElement;
-                      const img = target.nextElementSibling as HTMLImageElement;
-                      if (img) {
-                        img.style.display = "block";
-                        target.style.display = "none";
-                      }
-                    }}
-                  />
-                  <img
-                    src={currentStepData.image}
-                    alt={`Step ${currentStep + 1}`}
-                    className="w-full h-full object-contain"
-                    onLoad={() =>
-                      console.log(
-                        `✅ Step ${currentStep + 1} image loaded successfully:`,
-                        currentStepData.image
-                      )
-                    }
-                    onError={(e) =>
-                      console.error(
-                        `❌ Step ${currentStep + 1} image failed to load:`,
-                        currentStepData.image,
-                        e
-                      )
-                    }
-                    style={{ display: "none" }}
-                  />
+                  {/* Check if it's a YouTube URL */}
+                  {currentStepData.image?.includes("youtube.com") ||
+                  currentStepData.image?.includes("youtu.be") ? (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <iframe
+                        src={getYouTubeEmbedUrl(currentStepData.image)}
+                        title={`Step ${currentStep + 1} Video`}
+                        className="w-full h-full max-w-4xl max-h-[50vh]"
+                        frameBorder="0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        onLoad={() =>
+                          console.log(
+                            `✅ Step ${
+                              currentStep + 1
+                            } YouTube video loaded successfully:`,
+                            currentStepData.image
+                          )
+                        }
+                        onError={(e) =>
+                          console.error(
+                            `❌ Step ${
+                              currentStep + 1
+                            } YouTube video failed to load:`,
+                            currentStepData.image,
+                            e
+                          )
+                        }
+                      />
+                    </div>
+                  ) : (
+                    /* For non-YouTube URLs, try video first, then fallback to image */
+                    <>
+                      <video
+                        src={currentStepData.image.replace(
+                          /\.(jpg|jpeg|png|gif|webp)$/i,
+                          ".mp4"
+                        )}
+                        controls
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          // If video fails, hide video and show image
+                          const target = e.target as HTMLVideoElement;
+                          const img =
+                            target.nextElementSibling as HTMLImageElement;
+                          if (img) {
+                            img.style.display = "block";
+                            target.style.display = "none";
+                          }
+                        }}
+                      />
+                      <img
+                        src={currentStepData.image}
+                        alt={`Step ${currentStep + 1}`}
+                        className="w-full h-full object-contain"
+                        onLoad={() =>
+                          console.log(
+                            `✅ Step ${
+                              currentStep + 1
+                            } image loaded successfully:`,
+                            currentStepData.image
+                          )
+                        }
+                        onError={(e) =>
+                          console.error(
+                            `❌ Step ${currentStep + 1} image failed to load:`,
+                            currentStepData.image,
+                            e
+                          )
+                        }
+                        style={{ display: "none" }}
+                      />
+                    </>
+                  )}
                 </>
               ) : (
                 /* For Mission 2 and other missions, show image (including GIFs) */
