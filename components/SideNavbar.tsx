@@ -544,7 +544,7 @@ export default function SideNavbar({
   const handleLogout = () => {
     updateUserData({});
     localStorage.clear();
-    router.push(`${APP_BASE_URL}/`);
+    window.location.href = "https://neo.magicbit.cc/";
   };
 
   // FAQ and Contact Us click handlers with useCallback
