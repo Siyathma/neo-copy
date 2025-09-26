@@ -859,7 +859,7 @@ export default function Playground() {
           <Header
             missionNumber={0}
             title="Neo Playground"
-            liveUsers={17}
+            liveUsers={0}
             isPlayground={true}
             onRun={uploadCode}
             timeAllocated="100"
