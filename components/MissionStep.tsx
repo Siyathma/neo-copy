@@ -110,6 +110,27 @@ export default function MissionStep({
                   src={stepImage}
                   alt={stepTitle}
                   className="max-h-[500px] w-auto object-contain"
+                  onLoad={() =>
+                    console.log(
+                      `✅ Step ${stepNumber} ${
+                        stepImage?.toLowerCase().includes(".gif")
+                          ? "GIF"
+                          : "image"
+                      } loaded successfully:`,
+                      stepImage
+                    )
+                  }
+                  onError={(e) =>
+                    console.error(
+                      `❌ Step ${stepNumber} ${
+                        stepImage?.toLowerCase().includes(".gif")
+                          ? "GIF"
+                          : "image"
+                      } failed to load:`,
+                      stepImage,
+                      e
+                    )
+                  }
                 />
               )}
             </div>

@@ -16,6 +16,24 @@ import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import { NormalizedMission } from "@/utils/normalizeMission";
 import { updateUserXP, isLastMission, getNextMissionId } from "@/utils/queries";
 
+// Helper function to convert YouTube URLs to embed URLs
+const getYouTubeEmbedUrl = (url: string): string => {
+  if (!url) return "";
+
+  // Handle different YouTube URL formats
+  let videoId = "";
+
+  if (url.includes("youtube.com/watch?v=")) {
+    videoId = url.split("v=")[1]?.split("&")[0] || "";
+  } else if (url.includes("youtu.be/")) {
+    videoId = url.split("youtu.be/")[1]?.split("?")[0] || "";
+  } else if (url.includes("youtube.com/embed/")) {
+    return url; // Already an embed URL
+  }
+
+  return videoId ? `https://www.youtube.com/embed/${videoId}` : url;
+};
+
 export default function StandardMissionLayout({
   mission,
   onStateChange,
@@ -72,10 +90,19 @@ export default function StandardMissionLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
-    setCanUndo(newCanUndo);
-    setUndoFunction(() => newUndoFunction);
-  }, []);
+  const handleUndoStateChange = useCallback(
+    ({
+      canUndo: newCanUndo,
+      undoFunction: newUndoFunction,
+    }: {
+      canUndo: boolean;
+      undoFunction: () => void;
+    }) => {
+      setCanUndo(newCanUndo);
+      setUndoFunction(() => newUndoFunction);
+    },
+    []
+  );
 
   // Debug playground unlock state changes
   useEffect(() => {
@@ -646,24 +673,145 @@ export default function StandardMissionLayout({
         <div className="flex-1 flex items-center justify-center mb-4">
           {currentStepData.image ? (
             <div className="w-full max-w-4xl h-full max-h-[50vh] bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
-              <img
-                src={currentStepData.image}
-                alt={`Step ${currentStep + 1}`}
-                className="w-full h-full object-contain"
-                onLoad={() =>
-                  console.log(
-                    `✅ Step ${currentStep + 1} image loaded successfully:`,
+              {/* For Mission 1, check if it's a YouTube URL or regular image/video */}
+              {/* For Mission 2, handle GIFs properly */}
+              {mission.id === "01" || mission.id === "1" ? (
+                <>
+                  {/* Check if it's a YouTube URL */}
+                  {currentStepData.image?.includes("youtube.com") ||
+                  currentStepData.image?.includes("youtu.be") ? (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <iframe
+                        src={getYouTubeEmbedUrl(currentStepData.image)}
+                        title={`Step ${currentStep + 1} Video`}
+                        className="w-full h-full max-w-4xl max-h-[50vh]"
+                        frameBorder="0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        onLoad={() =>
+                          console.log(
+                            `✅ Step ${
+                              currentStep + 1
+                            } YouTube video loaded successfully:`,
+                            currentStepData.image
+                          )
+                        }
+                        onError={(e) =>
+                          console.error(
+                            `❌ Step ${
+                              currentStep + 1
+                            } YouTube video failed to load:`,
+                            currentStepData.image,
+                            e
+                          )
+                        }
+                      />
+                    </div>
+                  ) : (
+                    /* For non-YouTube URLs, try video first, then fallback to image */
+                    <>
+                      <video
+                        src={currentStepData.image.replace(
+                          /\.(jpg|jpeg|png|gif|webp)$/i,
+                          ".mp4"
+                        )}
+                        controls
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          // If video fails, hide video and show image
+                          const target = e.target as HTMLVideoElement;
+                          const img =
+                            target.nextElementSibling as HTMLImageElement;
+                          if (img) {
+                            img.style.display = "block";
+                            target.style.display = "none";
+                          }
+                        }}
+                      />
+                      <img
+                        src={currentStepData.image}
+                        alt={`Step ${currentStep + 1}`}
+                        className="w-full h-full object-contain"
+                        onLoad={() =>
+                          console.log(
+                            `✅ Step ${
+                              currentStep + 1
+                            } image loaded successfully:`,
+                            currentStepData.image
+                          )
+                        }
+                        onError={(e) =>
+                          console.error(
+                            `❌ Step ${currentStep + 1} image failed to load:`,
+                            currentStepData.image,
+                            e
+                          )
+                        }
+                        style={{ display: "none" }}
+                      />
+                    </>
+                  )}
+                </>
+              ) : (
+                /* For Mission 2 and other missions, show image (including GIFs) */
+                <>
+                  {console.log(
+                    `🎯 [StandardMissionLayout] Rendering Step ${
+                      currentStep + 1
+                    } with image:`,
                     currentStepData.image
-                  )
-                }
-                onError={(e) =>
-                  console.error(
-                    `❌ Step ${currentStep + 1} image failed to load:`,
-                    currentStepData.image,
-                    e
-                  )
-                }
-              />
+                  )}
+                  <img
+                    src={currentStepData.image}
+                    alt={`Step ${currentStep + 1}`}
+                    className="w-full h-full object-contain"
+                    onLoad={() =>
+                      console.log(
+                        `✅ Step ${currentStep + 1} ${
+                          currentStepData.image?.toLowerCase().includes(".gif")
+                            ? "GIF"
+                            : "image"
+                        } loaded successfully:`,
+                        currentStepData.image
+                      )
+                    }
+                    onError={(e) => {
+                      // For Mission 2, if GIF fails, try PNG fallback (only for step1-image)
+                      if (
+                        (mission.id === "02" || mission.id === "2") &&
+                        currentStepData.image?.toLowerCase().includes(".gif") &&
+                        currentStepData.image
+                          ?.toLowerCase()
+                          .includes("step1-image")
+                      ) {
+                        const pngUrl = currentStepData.image.replace(
+                          /\.gif$/i,
+                          ".png"
+                        );
+                        console.log(
+                          `🎯 [StandardMissionLayout] Step 1 GIF failed, trying PNG fallback: ${pngUrl}`
+                        );
+                        const target = e.target as HTMLImageElement;
+                        // Clear the error handler to prevent infinite loops
+                        target.onerror = null;
+                        target.src = pngUrl;
+                      } else {
+                        console.error(
+                          `❌ Step ${currentStep + 1} ${
+                            currentStepData.image
+                              ?.toLowerCase()
+                              .includes(".gif")
+                              ? "GIF"
+                              : "image"
+                          } failed to load:`,
+                          currentStepData.image,
+                          e
+                        );
+                      }
+                    }}
+                  />
+                </>
+              )}
             </div>
           ) : (
             <div className="w-full max-w-4xl h-full max-h-[50vh] bg-red-50 rounded-3xl border-2 border-dashed border-red-200 flex items-center justify-center">
@@ -729,7 +877,7 @@ export default function StandardMissionLayout({
                   {currentStep > 0 && (
                     <button
                       onClick={handlePrevious}
-                      className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 transition-colors font-medium text-sm"
+                      className="w-24 px-4 py-2 rounded-full font-medium bg-[#E0E6ED] text-[#222E3A] hover:bg-[#D0D6DD] transition-colors"
                     >
                       Previous
                     </button>
@@ -740,7 +888,7 @@ export default function StandardMissionLayout({
                     currentStep < mission.steps.length - 1 && (
                       <button
                         onClick={handleNext}
-                        className="px-4 py-1.5 bg-black text-white rounded-2xl hover:bg-gray-700 transition-colors font-medium text-sm"
+                        className="w-24 px-4 py-2 rounded-full font-medium bg-black text-white hover:bg-[#222E3A] transition-colors"
                       >
                         Next
                       </button>
@@ -750,7 +898,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && !fromNo && (
                     <button
                       onClick={handleFinish}
-                      className="px-4 py-1.5 bg-[#00AEEF] text-white rounded-2xl hover:bg-[#0A6CFF] transition-colors font-medium text-sm"
+                      className="w-24 px-4 py-2 rounded-full font-medium bg-[#00AEEF] text-white hover:bg-[#0A6CFF] transition-colors"
                     >
                       Finish
                     </button>
@@ -760,7 +908,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && fromNo && (
                     <button
                       onClick={handleTryAgain}
-                      className="px-4 py-1.5 bg-orange-600 text-white rounded-2xl hover:bg-orange-700 transition-colors font-medium text-sm"
+                      className="w-24 px-4 py-2 rounded-full font-medium bg-orange-600 text-white hover:bg-orange-700 transition-colors"
                     >
                       Try Again
                     </button>

@@ -2,6 +2,20 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 
+// Helper function to get countdown image source
+const getCountdownImageSrc = (count: number): string => {
+  switch (count) {
+    case 3:
+      return "/count-03.png";
+    case 2:
+      return "/count-02.png";
+    case 1:
+      return "/count-01.png";
+    default:
+      return "/count-01.png";
+  }
+};
+
 interface CountdownTimerProps {
   onComplete?: () => void;
   onGo?: () => void;
@@ -99,6 +113,7 @@ export default function CountdownTimer({
             width={550}
             height={550}
             className="object-contain"
+            unoptimized
             style={
               {
                 border: "none !important",
@@ -142,11 +157,12 @@ export default function CountdownTimer({
         }}
       >
         <Image
-          src={`/count-0${count}.png`}
+          src={getCountdownImageSrc(count)}
           alt={`${count}`}
           width={550}
           height={550}
           className="object-contain"
+          unoptimized
           style={
             {
               border: "none !important",

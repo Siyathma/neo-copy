@@ -159,8 +159,11 @@ export async function updateUserXP(userId: string, missionId: string, xpToAdd: n
     
     // Validate mission completion order - only allow completing the next mission in sequence
     console.log(`🎯 [updateUserXP] Mission validation: missionId=${missionId}, missionNumber=${missionNumber}, currentMission=${currentMission}, expected=${currentMission + 1}`);
+    console.log(`🎯 [updateUserXP] User data before update:`, currentData);
+    
     if (missionNumber !== (currentMission + 1)) {
       console.warn(`🎯 [updateUserXP] Mission ${missionId} is not the next mission in sequence (current: ${currentMission}, attempting: ${missionNumber})`);
+      console.warn(`🎯 [updateUserXP] This could be because the mission was already completed or the user is trying to skip missions`);
       return { 
         success: false, 
         message: `Mission ${missionId} is not the next mission in sequence`,
@@ -193,6 +196,7 @@ export async function updateUserXP(userId: string, missionId: string, xpToAdd: n
     }
     
     console.log("Successfully updated user XP:", data);
+    console.log(`🎯 [updateUserXP] Final result: success=true, xpAdded=${xpToAdd}, missionProgress=${newCurrentMission}`);
     return { 
       success: true, 
       message: `Mission ${missionId} completed successfully`,

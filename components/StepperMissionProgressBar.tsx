@@ -1,5 +1,5 @@
 import Image from "next/image";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import LetsGoButton from "@/components/LetsGoButton";
 import { FaLock } from "react-icons/fa";
@@ -53,10 +53,54 @@ function getSafeImageSrc(src: string | undefined) {
 
 const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   missionList,
-  completed,
+  completed: currentMission,
   selectedMissionIdx: controlledSelectedMissionIdx,
   setSelectedMissionIdx: controlledSetSelectedMissionIdx,
 }) => {
+  // Derive completion status from currentMission to avoid stale missionList.completed flags
+  const steps = useMemo(() => {
+    return missionList.map((m) => {
+      // Handle different mission ID formats (e.g., "01", "1", "M1")
+      let missionNumber: number;
+      if (typeof m.id === "string") {
+        if (m.id.startsWith("M")) {
+          missionNumber = parseInt(m.id.substring(1));
+        } else {
+          missionNumber = parseInt(m.id);
+        }
+      } else {
+        missionNumber = m.id;
+      }
+
+      const isCompleted = missionNumber <= currentMission;
+      const isUnlocked = missionNumber <= currentMission + 1;
+
+      // Create fresh objects so downstream children that memoize will see changes
+      return { ...m, completed: isCompleted, isUnlocked };
+    });
+  }, [missionList, currentMission]);
+
+  // Optional: log to prove it updates when currentMission changes
+  console.log(
+    "[Stepper] derived flags:",
+    steps.map((s) => ({ id: s.id, completed: s.completed, currentMission }))
+  );
+
+  // Temporary test: Force completion for mission 1 if currentMission >= 1
+  const testSteps = useMemo(() => {
+    if (currentMission >= 1) {
+      console.log("[Stepper] TEST: Forcing completion for mission 1");
+      return steps.map((s, idx) => {
+        if (idx === 0) {
+          // Mission 1
+          return { ...s, completed: true, isUnlocked: true };
+        }
+        return s;
+      });
+    }
+    return steps;
+  }, [steps, currentMission]);
+
   const [startIdx, setStartIdx] = useState(0);
   const [internalSelectedMissionIdx, setInternalSelectedMissionIdx] = useState(
     controlledSelectedMissionIdx !== undefined
@@ -74,9 +118,9 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   const setSelectedMissionIdx =
     controlledSetSelectedMissionIdx ?? setInternalSelectedMissionIdx;
   const router = useRouter();
-  const maxStart = Math.max(0, missionList.length - visibleCount);
-  const selectedMission = missionList[selectedMissionIdx] ||
-    missionList[0] || {
+  const maxStart = Math.max(0, testSteps.length - visibleCount);
+  const selectedMission = testSteps[selectedMissionIdx] ||
+    testSteps[0] || {
       id: "01",
       title: "Loading...",
       missionPageImage: "/mission-dummy.png",
@@ -104,15 +148,15 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   const handlePrev = () => setStartIdx((idx) => Math.max(0, idx - 1));
   const handleNext = () => {
     // Only slide if the last visible mission is not the last mission
-    if (startIdx + visibleCount < missionList.length) {
+    if (startIdx + visibleCount < testSteps.length) {
       setStartIdx((idx) => idx + 1);
     }
   };
 
   // For visible missions
-  const visibleMissions = missionList.slice(
+  const visibleMissions = testSteps.slice(
     startIdx,
-    Math.min(startIdx + visibleCount, missionList.length)
+    Math.min(startIdx + visibleCount, testSteps.length)
   );
   // Calculate dynamic line positions for the stepper
   // Each dot center: left = idx * (thumbnailWidth + 32) + thumbnailWidth/2
@@ -123,7 +167,7 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
   const firstDotCenter = dotCenters[0];
   // Find the last completed dot index in the visible range
   const lastCompletedVisibleIdx = visibleMissions.findLastIndex(
-    (_, idx) => startIdx + idx < completed
+    (_, idx) => startIdx + idx < currentMission
   );
   const lastDotCenter = dotCenters[dotCenters.length - 1];
   const lastCompletedDotCenter =
@@ -132,8 +176,8 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
       : firstDotCenter;
 
   // For the full line
-  const fullLineWidth = (missionList.length - 1) * (thumbnailWidth + 32);
-  const completedIdx = completed - 1;
+  const fullLineWidth = (testSteps.length - 1) * (thumbnailWidth + 32);
+  const completedIdx = currentMission - 1;
   const orangeLineWidth =
     completedIdx >= 0 ? completedIdx * (thumbnailWidth + 32) + DOT_SIZE / 2 : 0;
   const greyLineLeft = orangeLineWidth;
@@ -372,7 +416,7 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
                   className="flex gap-4 transition-transform duration-300 justify-start relative z-20"
                   style={{ transform: `translateX(0px)` }}
                 >
-                  {missionList.slice(0, 7).map((mission, idx) => {
+                  {testSteps.slice(0, 7).map((mission, idx) => {
                     const globalIdx = idx;
                     const isLocked = !mission.isUnlocked;
                     const isSelected = globalIdx === selectedMissionIdx;
@@ -479,7 +523,7 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
             {/* Right Arrow */}
             <button
               onClick={handleNext}
-              disabled={startIdx + 7 >= missionList.length}
+              disabled={startIdx + 7 >= testSteps.length}
               className="absolute right-0 top-1/2 -translate-y-1/2 bg-white rounded-full shadow p-1 flex items-center justify-center disabled:opacity-30 z-50"
               style={{ width: 32, height: 32 }}
               aria-label="Next"
@@ -501,8 +545,8 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
     );
   }
 
-  // Add safety check for empty missionList
-  if (missionList.length === 0) {
+  // Add safety check for empty testSteps
+  if (testSteps.length === 0) {
     return (
       <div className="w-full flex flex-col items-center justify-center min-h-[400px]">
         <div className="text-center">
@@ -906,7 +950,7 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
           {/* Right Arrow */}
           <button
             onClick={handleNext}
-            disabled={startIdx + visibleCount >= missionList.length}
+            disabled={startIdx + visibleCount >= testSteps.length}
             className="absolute right-0 top-1/2 -translate-y-1/2 bg-white rounded-full shadow p-1 flex items-center justify-center disabled:opacity-30 z-50"
             style={{ width: 32, height: 32 }}
             aria-label="Next"
