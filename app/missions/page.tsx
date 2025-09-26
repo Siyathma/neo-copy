@@ -354,6 +354,9 @@ export default function MissionsPage() {
 
       if (userData?._id) {
         try {
+          // Add a small delay to ensure database has been updated
+          await new Promise((resolve) => setTimeout(resolve, 500));
+
           // Refresh user data from database
           const freshUserData = await getUserProgress(userData._id);
           if (freshUserData) {
@@ -393,7 +396,7 @@ export default function MissionsPage() {
                     const currentMission = freshUserData.current_mission || 0;
                     const completed = missionNumber <= currentMission;
                     console.log(
-                      `🎯 [Missions] Mission ${m.mission_uid}: completed=${completed}`
+                      `🎯 [Missions] Mission ${m.mission_uid}: completed=${completed} (missionNumber: ${missionNumber}, currentMission: ${currentMission})`
                     );
 
                     return {

@@ -367,6 +367,9 @@ export default function HomePage() {
 
       if (userData?._id) {
         try {
+          // Add a small delay to ensure database has been updated
+          await new Promise((resolve) => setTimeout(resolve, 500));
+
           // Import the getUserProgress function
           const { getUserProgress } = await import("@/utils/queries");
 

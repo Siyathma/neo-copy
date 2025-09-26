@@ -185,13 +185,6 @@ export default function BlocklySplitLayout({
     onCongratsChange?.(showCongrats);
   }, [showCongrats, onCongratsChange]);
 
-  // Call handleMissionComplete when CongratsCard is shown
-  useEffect(() => {
-    if (showCongrats) {
-      handleMissionComplete();
-    }
-  }, [showCongrats]);
-
   // Notify parent when showHelpAccepted changes
   useEffect(() => {
     onHelpAcceptedChange?.(showHelpAccepted);
@@ -207,7 +200,13 @@ export default function BlocklySplitLayout({
     const checkMissionCompletion = async () => {
       if (!userData?._id) return;
 
-      const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
+      // Handle different mission ID formats (e.g., "01", "1", "M1")
+      let missionNumber: number;
+      if (mission.id.startsWith("M")) {
+        missionNumber = parseInt(mission.id.substring(1));
+      } else {
+        missionNumber = parseInt(mission.id);
+      }
       if (missionNumber >= 3) {
         try {
           const alreadyCompleted = await isMissionAlreadyCompleted(
@@ -577,7 +576,7 @@ export default function BlocklySplitLayout({
   };
 
   // Mission completion handler
-  const handleMissionComplete = async () => {
+  const handleMissionComplete = useCallback(async () => {
     console.log("🎯 handleMissionComplete called");
     console.log("🎯 User data:", {
       userId: userData?._id,
@@ -593,7 +592,13 @@ export default function BlocklySplitLayout({
     // Only update XP and mission progress for first completions, not practice
     if (isFirstCompletion) {
       try {
-        const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
+        // Handle different mission ID formats (e.g., "01", "1", "M1")
+        let missionNumber: number;
+        if (mission.id.startsWith("M")) {
+          missionNumber = parseInt(mission.id.substring(1));
+        } else {
+          missionNumber = parseInt(mission.id);
+        }
         const totalPoints = mission.steps.reduce(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (sum: number, step: any) => sum + (step.points || 0),
@@ -608,6 +613,7 @@ export default function BlocklySplitLayout({
           missionNumber,
           totalPoints,
           userId: userData._id,
+          currentUserMission: userData.missionProgress,
         });
 
         const result = await updateUserXP(
@@ -651,12 +657,56 @@ export default function BlocklySplitLayout({
     } else {
       console.log("🎯 Practice completion - no XP or mission progress update");
     }
-  };
+  }, [userData, mission, isFirstCompletion, updateUserData]);
+
+  // Call handleMissionComplete when CongratsCard is shown
+  useEffect(() => {
+    if (showCongrats) {
+      console.log("🎯 CongratsCard shown, calling handleMissionComplete");
+      console.log("🎯 Current user data:", userData);
+      console.log("🎯 Mission ID:", mission.id);
+      handleMissionComplete();
+    }
+  }, [showCongrats, handleMissionComplete]);
 
   const handleFinish = async () => {
     onFinish?.(); // Notify parent that finish was clicked
     // Trigger the final MCQ for the last step
     onMCQChange?.(true, mission.steps.length - 1);
+  };
+
+  // Test function to manually trigger mission completion
+  const testMissionCompletion = async () => {
+    console.log("🧪 TEST: Manually triggering mission completion");
+    if (userData?._id) {
+      try {
+        const result = await updateUserXP(
+          userData._id,
+          mission.id,
+          100 // Test with 100 points
+        );
+        console.log("🧪 TEST: Mission completion result:", result);
+
+        if (result.success) {
+          updateUserData({
+            xp: (userData.xp || 0) + result.xpAdded,
+            missionProgress: result.missionProgress,
+          });
+
+          window.dispatchEvent(
+            new CustomEvent("missionCompleted", {
+              detail: {
+                missionId: mission.id,
+                xpAdded: result.xpAdded,
+                newMissionProgress: result.missionProgress,
+              },
+            })
+          );
+        }
+      } catch (error) {
+        console.error("🧪 TEST: Error:", error);
+      }
+    }
   };
 
   // Mission header button handlers are now handled at page level
@@ -1201,6 +1251,18 @@ export default function BlocklySplitLayout({
 
         {/* All overlays are now handled at the page level */}
       </div>
+
+      {/* TEST BUTTON - Remove this after testing */}
+      {process.env.NODE_ENV === "development" && (
+        <div className="fixed bottom-4 right-4 z-50">
+          <button
+            onClick={testMissionCompletion}
+            className="bg-red-500 text-white px-4 py-2 rounded shadow-lg hover:bg-red-600"
+          >
+            🧪 Test Mission Completion
+          </button>
+        </div>
+      )}
 
       {/* AI Chatbot - Only show when not in intro/countdown */}
       <AIChatbot
