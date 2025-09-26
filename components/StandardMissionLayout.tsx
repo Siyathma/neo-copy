@@ -15,6 +15,35 @@ import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import { NormalizedMission } from "@/utils/normalizeMission";
 import { updateUserXP, isLastMission, getNextMissionId } from "@/utils/queries";
+import { usbUpload } from "@/utils/usbUpload";
+import { bluetoothUpload } from "@/utils/bluetoothUpload";
+import { useRef } from "react";
+
+// TypeScript definitions for Bluetooth API
+interface BluetoothDevice {
+  gatt?: BluetoothGATTServer;
+  addEventListener: (event: string, handler: () => void) => void;
+}
+
+interface BluetoothGATTServer {
+  connect(): Promise<BluetoothGATTServer>;
+  disconnect(): void;
+  connected: boolean;
+  getPrimaryService(service: string): Promise<BluetoothGATTService>;
+}
+
+interface BluetoothGATTService {
+  getCharacteristic(characteristic: string): Promise<BluetoothRemoteGATTCharacteristic>;
+}
+
+interface BluetoothRemoteGATTCharacteristic {
+  writeValue(data: ArrayBuffer): Promise<void>;
+}
+
+interface NotifiableCharacteristic extends BluetoothRemoteGATTCharacteristic {
+  addEventListener(event: string, handler: (event: Event) => void): void;
+  value: ArrayBuffer;
+}
 
 // Helper function to convert YouTube URLs to embed URLs
 const getYouTubeEmbedUrl = (url: string): string => {
@@ -82,6 +111,20 @@ export default function StandardMissionLayout({
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null); // Track when mission started
   const [showPlaygroundUnlock, setShowPlaygroundUnlock] = useState(false); // Track if playground unlock should be shown
   const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
+  
+  // Connection state
+  const [isConnected, setIsConnected] = useState(false);
+  const [connectionType, setConnectionType] = useState<"bluetooth" | "serial" | "none">("bluetooth");
+  const [connectionStatus, setConnectionStatus] = useState("disconnected");
+  const [tryingToConnect, setTryingToConnect] = useState(false);
+  
+  // Connection refs (same as playground)
+  const portRef = useRef<unknown>(null);
+  const bluetoothDeviceRef = useRef<BluetoothDevice | null>(null);
+  const writeCharacteristicRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
+  const notifyCharacteristicRef = useRef<NotifiableCharacteristic | null>(null);
+  const server = useRef<BluetoothGATTServer | null>(null);
+  
   const router = useRouter();
   const { userData, updateUserData } = useUser();
 
@@ -207,6 +250,27 @@ export default function StandardMissionLayout({
     );
   }, [showCountdown]);
 
+  // Cleanup connections on unmount
+  useEffect(() => {
+    return () => {
+      // Cleanup Bluetooth
+      if (bluetoothDeviceRef.current?.gatt?.connected) {
+        bluetoothDeviceRef.current.gatt.disconnect();
+      }
+
+      // Cleanup Serial port
+      if (portRef.current) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const port = portRef.current as any;
+          if (port && (port.readable || port.writable)) {
+            port.close().catch(console.error);
+          }
+        } catch (error) {}
+      }
+    };
+  }, []);
+
   // Listen for step progression events from page-level overlays
   useEffect(() => {
     const handleGoToElevationStep = () => {
@@ -260,6 +324,199 @@ export default function StandardMissionLayout({
       !!onStateChange
     );
     onStateChange?.({ showIntro: false, showCountdown: false }); // Notify parent to show header
+  };
+
+  // Bluetooth connection function (same as playground)
+  const connectBluetooth = useCallback(async () => {
+    try {
+      setConnectionStatus("connecting");
+      // Request device
+      if (!bluetoothDeviceRef.current) {
+        const navBle = (
+          navigator as unknown as {
+            bluetooth: {
+              requestDevice: (options: {
+                filters: Array<{ name: string }>;
+                optionalServices: string[];
+              }) => Promise<BluetoothDevice>;
+            };
+          }
+        ).bluetooth;
+        bluetoothDeviceRef.current = await navBle.requestDevice({
+          filters: [{ name: "Neo" }],
+          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+        });
+
+        // Handle disconnection
+        bluetoothDeviceRef.current.addEventListener(
+          "gattserverdisconnected",
+          async () => {
+            setIsConnected(false);
+            setConnectionStatus("disconnected");
+            try {
+              window.dispatchEvent(
+                new CustomEvent("bleConnection", {
+                  detail: { connected: false },
+                })
+              );
+            } catch {}
+          }
+        );
+      }
+
+      if (!server.current?.connected) {
+        const device = bluetoothDeviceRef.current;
+        if (!device || !device.gatt) {
+          throw new Error("No GATT available on device");
+        }
+
+        server.current = await device.gatt.connect();
+        const service = await server.current?.getPrimaryService(
+          "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+
+        const characteristic = await service.getCharacteristic(
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+
+        // Subscribe to notifications from TX characteristic
+        const notifyCharacteristic = (await service.getCharacteristic(
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        )) as unknown as NotifiableCharacteristic;
+        const handleNotification = (event: Event) => {
+          try {
+            const value = (event.target as unknown as NotifiableCharacteristic)
+              .value;
+            const decoder = new TextDecoder();
+            const text = decoder.decode(value);
+            console.log("BLE notification:", text);
+          } catch (error) {
+            console.error("Error handling BLE notification:", error);
+          }
+        };
+
+        notifyCharacteristic.addEventListener(
+          "characteristicvaluechanged",
+          handleNotification
+        );
+        notifyCharacteristicRef.current = notifyCharacteristic;
+
+        writeCharacteristicRef.current = characteristic;
+        setConnectionStatus("connected");
+        setIsConnected(true);
+        setTryingToConnect(false);
+        try {
+          window.dispatchEvent(
+            new CustomEvent("bleConnection", { detail: { connected: true } })
+          );
+        } catch {}
+      }
+    } catch (error) {
+      console.error("Connection failed:", error);
+
+      // Check if user cancelled the device selection
+      if (
+        error instanceof Error &&
+        (error.name === "NotFoundError" || error.name === "NotAllowedError")
+      ) {
+        setConnectionStatus("disconnected");
+        setIsConnected(false);
+        setTryingToConnect(false); // Stop trying to connect
+        return;
+      }
+
+      setConnectionStatus("disconnected");
+      setIsConnected(false);
+      if (tryingToConnect) {
+        setTimeout(async () => {
+          setTryingToConnect(false);
+          await connectBluetooth();
+        }, 2000);
+      }
+    }
+  }, [tryingToConnect]);
+
+  // Connection toggle handler (real implementation)
+  const onConnectToggle = async (connected: boolean) => {
+    if (connected) {
+      try {
+        if (connectionType === "bluetooth") {
+          setTryingToConnect(true);
+          await connectBluetooth();
+        } else {
+          // Serial connection - show connecting status first
+          setConnectionStatus("connecting");
+          setIsConnected(false);
+
+          try {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const navSerial = (
+              navigator as unknown as {
+                serial: { requestPort: () => Promise<any> };
+              }
+            ).serial;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            let port = (portRef.current as any) || null;
+
+            // Request port selection if needed
+            if (!port || !port.readable || !port.writable) {
+              port = await navSerial.requestPort();
+              await port.open({ baudRate: 115200 });
+
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              (portRef as any).current = port;
+            }
+
+            // Only set connected after successful port opening
+            setIsConnected(true);
+            setConnectionStatus("connected");
+          } catch (error) {
+            console.error("Serial connection failed:", error);
+            setConnectionStatus("disconnected");
+            setIsConnected(false);
+            throw error; // Re-throw to be caught by outer catch
+          }
+        }
+      } catch {
+        setConnectionStatus("disconnected");
+        setIsConnected(false);
+      }
+    } else {
+      setConnectionStatus("disconnecting");
+
+      // Handle Bluetooth disconnection
+      if (bluetoothDeviceRef.current?.gatt?.connected) {
+        bluetoothDeviceRef.current.gatt.disconnect();
+      }
+      bluetoothDeviceRef.current = null;
+      writeCharacteristicRef.current = null;
+      notifyCharacteristicRef.current = null;
+
+      // Handle Serial port disconnection
+      if (portRef.current) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const port = portRef.current as any;
+          if (port && (port.readable || port.writable)) {
+            await port.close();
+          }
+        } catch (error) {}
+      }
+      portRef.current = null;
+
+      setIsConnected(false);
+      setConnectionStatus("disconnected");
+    }
+  };
+
+  // Connection type change handler
+  const onConnectionTypeChange = (type: "bluetooth" | "serial" | "none") => {
+    if (isConnected) onConnectToggle(false);
+    setConnectionType(type);
+    if (type === "none") {
+      setConnectionStatus("disconnected");
+      setIsConnected(false);
+    }
   };
 
   // Helper to know if we're on the elevation step
@@ -653,12 +910,13 @@ export default function StandardMissionLayout({
           title={mission.title}
           timeAllocated={mission.intro.timeAllocated}
           liveUsers={0}
-          isConnected={false}
-          setIsConnected={() => {}}
-          onConnectionTypeChange={() => {}}
-          setConnectionStatus={() => {}}
-          connectionStatus="disconnected"
-          connectionType="bluetooth"
+          isConnected={isConnected}
+          setIsConnected={setIsConnected}
+          onConnectToggle={onConnectToggle}
+          onConnectionTypeChange={onConnectionTypeChange}
+          setConnectionStatus={setConnectionStatus}
+          connectionStatus={connectionStatus}
+          connectionType={connectionType}
           isUploading={false}
           isRunning={false}
           onUndo={undoFunction || undefined}
