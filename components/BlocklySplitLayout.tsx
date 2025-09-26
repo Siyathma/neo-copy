@@ -607,6 +607,49 @@ export default function BlocklySplitLayout({
     }
   };
 
+  // Code execution function (same as playground)
+  const executeCode = async () => {
+    if (!generatedCode) {
+      console.log("No code to execute");
+      return;
+    }
+
+    console.log("🚀 Executing code:", generatedCode);
+    
+    try {
+      if (connectionType === "bluetooth") {
+        if (!isConnected) {
+          console.log("Not connected via Bluetooth, connecting first...");
+          await connectBluetooth();
+        }
+        console.log("Uploading code via Bluetooth...");
+        await bluetoothUpload(generatedCode, writeCharacteristicRef.current);
+        console.log("✅ Code uploaded successfully via Bluetooth!");
+      } else if (connectionType === "serial") {
+        if (!isConnected) {
+          console.log("Not connected via USB Serial, connecting first...");
+          // Trigger connection first
+          await onConnectToggle(true);
+        }
+        console.log("Uploading code via USB Serial...");
+        await usbUpload(generatedCode, portRef);
+        console.log("✅ Code uploaded successfully via USB Serial!");
+      } else {
+        console.log("No connection type selected");
+        return;
+      }
+      
+      // Call the parent's onUploadCode if it exists
+      if (onUploadCode) {
+        onUploadCode(generatedCode);
+      }
+      
+    } catch (error) {
+      console.error("❌ Code execution failed:", error);
+      // You could add toast notifications here if needed
+    }
+  };
+
   // Helper to know if we're on the elevation step
   const isElevationStep = currentStep === mission.steps.length - 1;
   const isStep3 = currentStep === 2;
@@ -1010,6 +1053,7 @@ export default function BlocklySplitLayout({
           connectionType={connectionType}
           isUploading={false}
           isRunning={false}
+          onRun={executeCode}
           onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}

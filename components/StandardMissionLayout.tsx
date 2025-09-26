@@ -519,6 +519,21 @@ export default function StandardMissionLayout({
     }
   };
 
+  // Code execution function (placeholder for StandardMissionLayout)
+  const executeCode = async () => {
+    console.log("🚀 Execute code called in StandardMissionLayout");
+    
+    // For missions that don't have Blockly/code generation,
+    // this could be used to execute predefined code or show a message
+    if (!isConnected) {
+      console.log("❌ Not connected to device");
+      return;
+    }
+    
+    console.log("✅ Connected to device, ready for code execution");
+    // Future: Could execute predefined mission code here
+  };
+
   // Helper to know if we're on the elevation step
   const isElevationStep = currentStep === mission.steps.length - 1;
   const isStep3 = currentStep === 2; // 0-based index
@@ -919,6 +934,7 @@ export default function StandardMissionLayout({
           connectionType={connectionType}
           isUploading={false}
           isRunning={false}
+          onRun={executeCode}
           onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
