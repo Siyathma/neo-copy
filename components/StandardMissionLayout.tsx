@@ -877,7 +877,7 @@ export default function StandardMissionLayout({
                   {currentStep > 0 && (
                     <button
                       onClick={handlePrevious}
-                      className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 transition-colors font-medium text-sm"
+                      className="w-24 px-4 py-2 rounded-full font-medium bg-[#E0E6ED] text-[#222E3A] hover:bg-[#D0D6DD] transition-colors"
                     >
                       Previous
                     </button>
@@ -888,7 +888,7 @@ export default function StandardMissionLayout({
                     currentStep < mission.steps.length - 1 && (
                       <button
                         onClick={handleNext}
-                        className="px-4 py-1.5 bg-black text-white rounded-2xl hover:bg-gray-700 transition-colors font-medium text-sm"
+                        className="w-24 px-4 py-2 rounded-full font-medium bg-black text-white hover:bg-[#222E3A] transition-colors"
                       >
                         Next
                       </button>
@@ -898,7 +898,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && !fromNo && (
                     <button
                       onClick={handleFinish}
-                      className="px-4 py-1.5 bg-[#00AEEF] text-white rounded-2xl hover:bg-[#0A6CFF] transition-colors font-medium text-sm"
+                      className="w-24 px-4 py-2 rounded-full font-medium bg-[#00AEEF] text-white hover:bg-[#0A6CFF] transition-colors"
                     >
                       Finish
                     </button>
@@ -908,7 +908,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && fromNo && (
                     <button
                       onClick={handleTryAgain}
-                      className="px-4 py-1.5 bg-orange-600 text-white rounded-2xl hover:bg-orange-700 transition-colors font-medium text-sm"
+                      className="w-24 px-4 py-2 rounded-full font-medium bg-orange-600 text-white hover:bg-orange-700 transition-colors"
                     >
                       Try Again
                     </button>
