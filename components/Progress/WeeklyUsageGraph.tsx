@@ -60,9 +60,7 @@ export default function WeeklyUsageGraph({ data }: WeeklyUsageGraphProps) {
           })}
         </div>
       </div>
-
-
-      {/* Enhanced Legend */}
+  {/* Enhanced Legend */}
       <div className="flex items-center justify-center gap-8 pt-4 border-t border-gray-100">
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 bg-gradient-to-r from-[#00AEEF] to-[#22AEEF] rounded shadow-sm"></div>
