@@ -21,6 +21,12 @@ import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
 import { useUser } from "@/context/UserContext";
 import UploadToast from "@/components/UploadToast";
+import ConnectionTypePopup from "@/components/ConnectionTypePopup";
+import BluetoothSetupPopup from "@/components/BluetoothSetupPopup";
+import DebugStepsPopup from "@/components/DebugStepsPopup";
+import FirmwareInstallPopup from "@/components/FirmwareInstallPopup";
+import USBPortSelectionPopup from "@/components/USBPortSelectionPopup";
+import USBDebugStepsPopup from "@/components/USBDebugStepsPopup";
 
 // Simple type declarations
 interface BluetoothGATT {
@@ -131,6 +137,13 @@ export default function Playground() {
     string | null
   >(null);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
+  const [showConnectionTypePopup, setShowConnectionTypePopup] = useState(false);
+  const [showBluetoothSetupPopup, setShowBluetoothSetupPopup] = useState(false);
+  const [showDebugStepsPopup, setShowDebugStepsPopup] = useState(false);
+  const [showFirmwareInstallPopup, setShowFirmwareInstallPopup] = useState(false);
+  const [firmwareInstalled, setFirmwareInstalled] = useState(false);
+  const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] = useState(false);
+  const [showUSBDebugStepsPopup, setShowUSBDebugStepsPopup] = useState(false);
 
   // Dashboard widget state
   const [widgets, setWidgets] = useState<
@@ -722,6 +735,109 @@ export default function Playground() {
     }
   };
 
+  const handleConnectionTypeSelection = (type: "bluetooth" | "usb") => {
+    setShowConnectionTypePopup(false);
+    if (type === "bluetooth") {
+      onConnectionTypeChange("bluetooth");
+      setShowBluetoothSetupPopup(true);
+    } else {
+      onConnectionTypeChange("serial");
+      setShowUSBPortSelectionPopup(true);
+    }
+  };
+
+  // Show connection type popup when connection type is changed to "none" or when first connecting
+  const handleConnectionTypeChangeWithPopup = (type: "bluetooth" | "serial" | "none") => {
+    if (type === "none") {
+      onConnectionTypeChange(type);
+    } else {
+      // Show the popup for bluetooth or serial selection
+      setShowConnectionTypePopup(true);
+    }
+  };
+
+  // Bluetooth setup popup handlers
+  const handleScanForDevices = async () => {
+    setShowBluetoothSetupPopup(false);
+    setTryingToConnect(true);
+    // This will trigger the existing Bluetooth connection flow
+  };
+
+  const handleDebugSteps = () => {
+    setShowBluetoothSetupPopup(false);
+    setShowDebugStepsPopup(true);
+  };
+
+  // Firmware install popup handlers
+  const handleFirmwareInstallClick = () => {
+    setShowDebugStepsPopup(false);
+    setShowFirmwareInstallPopup(true);
+  };
+
+  const handleFirmwareInstalled = () => {
+    setFirmwareInstalled(true);
+    setShowFirmwareInstallPopup(false);
+    // After firmware is installed, show connection type popup
+    setShowConnectionTypePopup(true);
+  };
+
+  // USB port selection popup handlers
+  const handlePortSelected = (port: string) => {
+    setSelectedUsbPort(port);
+    setShowUSBPortSelectionPopup(false);
+    // Start USB connection process
+    setIsConnected(true);
+    setConnectionStatus("connected");
+  };
+
+  const handleShowRealPortList = async () => {
+    setShowUSBPortSelectionPopup(false);
+    
+    try {
+      // Request serial port access using Web Serial API
+      const navSerial = (navigator as any).serial;
+      if (!navSerial) {
+        throw new Error('Web Serial API not supported in this browser');
+      }
+
+      // Show browser's native serial port selection dialog
+      const port = await navSerial.requestPort();
+      
+      // Open the port
+      await port.open({ baudRate: 115200 });
+      
+      // Store the port reference
+      portRef.current = port;
+      
+      // Set connection status
+      setIsConnected(true);
+      setConnectionStatus("connected");
+      setSelectedUsbPort(port.getInfo().usbProductName || "USB Serial Port");
+      
+      // Check for MicroPython and prompt installer if needed
+      const needs = await checkIfMicroPythonNeeded(port, undefined);
+      if (needs) setShowFirmwareModal(true);
+      
+    } catch (err) {
+      console.error('Serial port selection failed:', err);
+      
+      // If user cancelled or there was an error, show USB instructions
+      if (err instanceof Error && 
+          (err.name === "NotFoundError" || err.name === "NotAllowedError")) {
+        // User cancelled - show USB instructions as fallback
+        setShowUsbInstructions(true);
+      } else {
+        // Other error - show debug steps
+        setShowDebugStepsPopup(true);
+      }
+    }
+  };
+
+  const handleUSBDebugSteps = () => {
+    setShowUSBPortSelectionPopup(false);
+    setShowUSBDebugStepsPopup(true);
+  };
+
   useEffect(() => {
     async function connect() {
       if (tryingToConnect) {
@@ -870,10 +986,20 @@ export default function Playground() {
             onErase={clearWorkspace}
             onUndo={undoFunction || undefined}
             canUndo={canUndo}
-            onConnectionTypeChange={onConnectionTypeChange}
+            onConnectionTypeChange={handleConnectionTypeChangeWithPopup}
             connectionType={connectionType}
             isUploading={isUploading}
           />
+
+          {/* Test Connect Button for Testing Popup */}
+          <div className="fixed top-20 right-4 z-50">
+            <button
+              onClick={() => setShowConnectionTypePopup(true)}
+              className="px-4 py-2 bg-blue-500 text-white rounded-lg shadow-lg hover:bg-blue-600 transition-colors text-sm font-medium"
+            >
+              Test Connect Popup
+            </button>
+          </div>
 
           {dashboardActive ? (
             <div className="flex-1 overflow-auto p-6 bg-[#F7FAFC]">
@@ -1193,6 +1319,7 @@ export default function Playground() {
                 onClick={() => {
                   setShowWelcomePopup(false);
                   localStorage.setItem("playground-welcome-seen", "true");
+                  setShowConnectionTypePopup(true);
                 }}
                 className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base"
               >
@@ -1785,6 +1912,70 @@ export default function Playground() {
         message={uploadToastMessage}
         type={uploadToastType}
         onClose={() => setShowUploadToast(false)}
+      />
+
+      {/* Connection Type Selection Popup */}
+      <ConnectionTypePopup
+        isOpen={showConnectionTypePopup}
+        onClose={() => setShowConnectionTypePopup(false)}
+        onSelectConnection={handleConnectionTypeSelection}
+      />
+
+      {/* Bluetooth Setup Popup */}
+      <BluetoothSetupPopup
+        isOpen={showBluetoothSetupPopup}
+        onClose={() => setShowBluetoothSetupPopup(false)}
+        onScanForDevices={handleScanForDevices}
+        onDebugSteps={handleDebugSteps}
+      />
+
+      {/* Debug Steps Popup */}
+      <DebugStepsPopup
+        isOpen={showDebugStepsPopup}
+        onClose={() => setShowDebugStepsPopup(false)}
+        onBack={() => {
+          setShowDebugStepsPopup(false);
+          setShowBluetoothSetupPopup(true);
+        }}
+        onFirmwareInstall={handleFirmwareInstallClick}
+      />
+
+      {/* Firmware Install Popup */}
+      <FirmwareInstallPopup
+        isOpen={showFirmwareInstallPopup}
+        onClose={() => setShowFirmwareInstallPopup(false)}
+        onBack={() => {
+          setShowFirmwareInstallPopup(false);
+          setShowDebugStepsPopup(true);
+        }}
+        onFirmwareInstalled={handleFirmwareInstalled}
+      />
+
+      {/* USB Port Selection Popup */}
+      <USBPortSelectionPopup
+        isOpen={showUSBPortSelectionPopup}
+        onClose={() => setShowUSBPortSelectionPopup(false)}
+        onBack={() => {
+          setShowUSBPortSelectionPopup(false);
+          setShowConnectionTypePopup(true);
+        }}
+        onPortSelected={handlePortSelected}
+        onShowRealPortList={handleShowRealPortList}
+        onDebugSteps={handleUSBDebugSteps}
+      />
+
+      {/* USB Debug Steps Popup */}
+      <USBDebugStepsPopup
+        isOpen={showUSBDebugStepsPopup}
+        onClose={() => setShowUSBDebugStepsPopup(false)}
+        onBack={() => {
+          setShowUSBDebugStepsPopup(false);
+          setShowUSBPortSelectionPopup(true);
+        }}
+        onFirmwareInstall={() => {
+          setShowUSBDebugStepsPopup(false);
+          setShowFirmwareInstallPopup(true);
+        }}
       />
     </>
   );
