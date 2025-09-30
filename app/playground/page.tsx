@@ -874,7 +874,6 @@ export default function Playground() {
             onConnectionTypeChange={onConnectionTypeChange}
             connectionType={connectionType}
             isUploading={isUploading}
-            onPowerUp={() => setShowConnectionTypePopup(true)}
           />
 
           {dashboardActive ? (
