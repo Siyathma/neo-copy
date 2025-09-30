@@ -30,6 +30,21 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
   // Button selection state
   const [selectedButton, setSelectedButton] = useState(null);
   
+  // Function to refresh chat - reset to initial state
+  const refreshChat = () => {
+    setMessages([
+      {
+        role: "ai",
+        text: `Hi ${username}! I'm your AI assistant. How can I help you with Magicbit blocks today?`,
+      },
+    ]);
+    setScreenshots([]);
+    setSelectedButton(null);
+    setHintLevel(1);
+    setInput('');
+    setLoading(false);
+  };
+
   // Function to handle button clicks with visual feedback
   const handleButtonClick = async (buttonType, message, captureScreenshotForHelp = false) => {
     // Set visual selection state (keep blue until reply)
@@ -2420,6 +2435,23 @@ generationConfig: {
                 }}
               >
                 ❓ Help
+              </button>
+              <button
+                className={`smart-chip ${selectedButton === 'refresh' ? 'selected' : ''}`}
+                onClick={() => {
+                  setSelectedButton('refresh');
+                  refreshChat();
+                  setTimeout(() => setSelectedButton(null), 500);
+                }}
+                title="Start a new conversation"
+                style={{
+                  backgroundColor: selectedButton === 'refresh' ? '#4285f4' : '',
+                  color: selectedButton === 'refresh' ? 'white' : '',
+                  transform: selectedButton === 'refresh' ? 'scale(1.05)' : '',
+                  transition: 'all 0.3s ease'
+                }}
+              >
+                🔄 Refresh
               </button>
              
             </div>
