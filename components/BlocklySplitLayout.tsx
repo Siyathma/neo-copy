@@ -22,6 +22,7 @@ import {
   getNextMissionId,
 } from "@/utils/queries";
 import AIChatbot from "@/components/AI/chatbot";
+import YouTubeVideo from "@/components/YouTubeVideo";
 import "@/components/AI/chatbot.css";
 
 export default function BlocklySplitLayout({
@@ -92,10 +93,19 @@ export default function BlocklySplitLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
-    setCanUndo(newCanUndo);
-    setUndoFunction(() => newUndoFunction);
-  }, []);
+  const handleUndoStateChange = useCallback(
+    ({
+      canUndo: newCanUndo,
+      undoFunction: newUndoFunction,
+    }: {
+      canUndo: boolean;
+      undoFunction: () => void;
+    }) => {
+      setCanUndo(newCanUndo);
+      setUndoFunction(() => newUndoFunction);
+    },
+    []
+  );
 
   // Check if this is the last mission
   useEffect(() => {
@@ -809,15 +819,61 @@ export default function BlocklySplitLayout({
                     </div>
 
                     <div className="flex items-center justify-center mb-8">
-                      {mission.steps[currentStep].image && (
-                        <div className="relative w-full bg-gray-100 rounded-xl overflow-hidden">
-                          <img
-                            src={mission.steps[currentStep].image}
-                            alt={mission.steps[currentStep].title}
-                            className="w-full h-auto object-contain"
-                          />
-                        </div>
-                      )}
+                      {/* Helper function to check if URL is a YouTube video */}
+                      {(() => {
+                        const isYouTubeUrl = (url: string) => {
+                          return (
+                            url &&
+                            (url.includes("youtube.com") ||
+                              url.includes("youtu.be") ||
+                              url.includes("youtube.com/embed"))
+                          );
+                        };
+
+                        const currentStepData = mission.steps[currentStep];
+
+                        // Check if this is Mission 1 and one of the first 3 steps with a video
+                        const isMission1VideoStep =
+                          mission.id === "01" && currentStep < 3;
+                        const hasVideoField = currentStepData.video;
+                        const hasYouTubeInImage =
+                          currentStepData.image &&
+                          isYouTubeUrl(currentStepData.image);
+
+                        // Priority: explicit video field > YouTube URL in image field (for Mission 1 steps 1-3) > regular image
+                        if (
+                          isMission1VideoStep &&
+                          (hasVideoField || hasYouTubeInImage)
+                        ) {
+                          const videoUrl = hasVideoField
+                            ? currentStepData.video
+                            : currentStepData.image;
+                          return (
+                            <YouTubeVideo
+                              videoUrl={videoUrl!}
+                              title={`Step ${currentStep + 1} - ${
+                                currentStepData.title
+                              }`}
+                              className="w-full"
+                            />
+                          );
+                        } else if (
+                          currentStepData.image &&
+                          !isYouTubeUrl(currentStepData.image)
+                        ) {
+                          return (
+                            <div className="relative w-full bg-gray-100 rounded-xl overflow-hidden">
+                              <img
+                                src={currentStepData.image}
+                                alt={currentStepData.title}
+                                className="w-full h-auto object-contain"
+                              />
+                            </div>
+                          );
+                        } else {
+                          return null;
+                        }
+                      })()}
                     </div>
                   </>
                 ) : (
