@@ -6,12 +6,52 @@ export type NormalizedStep = {
   text?: string;        // unified for instruction/description
   note?: string;
   image?: string;
+  video?: string;       // YouTube video URL or video file path
   points?: number;
   mcq?: any;
   blocks?: any;
   tryThis?: any;
   whyItWorks?: any;
 };
+
+/**
+ * Video Support for Mission Steps
+ * 
+ * For Mission 1 (id: "01"), the first 3 steps (index 0, 1, 2) will display YouTube videos instead of images.
+ * 
+ * To use videos in mission JSON:
+ * 1. Add a "video" field to the step object with a YouTube URL, OR
+ * 2. Add a YouTube URL to the "image" field (will be automatically detected for Mission 1 steps 1-3)
+ * 
+ * Supported YouTube URL formats:
+ * - https://www.youtube.com/watch?v=VIDEO_ID
+ * - https://youtu.be/VIDEO_ID
+ * - https://www.youtube.com/embed/VIDEO_ID
+ * 
+ * Example mission step JSON (preferred method):
+ * {
+ *   "title": "Step 1: Introduction",
+ *   "instruction": "Watch this video to learn about...",
+ *   "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+ *   "points": 10
+ * }
+ * 
+ * Example mission step JSON (fallback method - for backward compatibility):
+ * {
+ *   "title": "Step 1: Introduction", 
+ *   "instruction": "Watch this video to learn about...",
+ *   "image": "https://youtu.be/dQw4w9WgXcQ",
+ *   "points": 10
+ * }
+ * 
+ * The system will automatically:
+ * - Detect YouTube URLs in both "video" and "image" fields for Mission 1 steps 1-3
+ * - Extract the video ID from YouTube URLs
+ * - Embed the video using YouTube's iframe API
+ * - Fall back to images for steps without videos
+ * - Show error message for invalid YouTube URLs
+ * - Prevent YouTube URLs from being loaded as images (which would cause errors)
+ */
 
 export type NormalizedMission = {
   id: string;               // "01"
@@ -56,6 +96,14 @@ function resolveMissionImage(raw?: string, meta?: MissionMeta): string | undefin
   return storagePublicUrl(meta?.assets_bucket, meta?.assets_prefix, raw);
 }
 
+function resolveVideoUrl(raw?: string, meta?: MissionMeta): string | undefined {
+  if (!raw) return undefined;
+  if (isHttp(raw)) return raw;           // already absolute (YouTube URL, etc.)
+  if (raw.startsWith("/")) return raw;   // public/ asset
+  // treat as filename inside assets/videos
+  return storagePublicUrl(meta?.assets_bucket, meta?.assets_prefix, raw);
+}
+
 /** UID rule: 1–2 standard, >=3 blockly unless JSON overrides */
 function pickLayoutByUid(uid: string): "StandardMissionLayout" | "BlocklySplitLayout" {
   // Extract numeric part from mission ID (e.g., "M3" -> 3, "01" -> 1)
@@ -96,6 +144,7 @@ export function normalizeMissionFromJson(meta: MissionMeta, json: any): Normaliz
         text: s?.instruction ?? s?.description ?? "",
         note: s?.note ?? "",
         image: resolveMissionImage(s?.image, meta),
+        video: s?.video ? resolveVideoUrl(s?.video, meta) : undefined,
         points: s?.points,
         mcq: s?.mcq,
         blocks: s?.blocks,

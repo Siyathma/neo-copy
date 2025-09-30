@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import SideNavbar from "@/components/SideNavbar";
 import SegmentedProgressBar from "@/components/SegmentedProgressBar";
 import StepperMissionProgressBar from "@/components/StepperMissionProgressBar";
