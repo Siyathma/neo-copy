@@ -5,7 +5,7 @@ import chatbotImg from '@/assets/chatbot.png';
 import ChatBubbleSVG from "@/assets/chat-bubble.svg";
 import Image from 'next/image';
 import { useUser } from '@/context/UserContext';
-import html2canvas from 'html2canvas';
+// import html2canvas from 'html2canvas';
 
 export default function AIChatbot({ position = "right", workspaceRef, onClose, username = "there", userAge = null, visible = true }) {
   // Import useUser to access registrationData and userData
