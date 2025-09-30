@@ -24,6 +24,10 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
   const [showHelperBubble, setShowHelperBubble] = useState(true);
   // Hint system state
   const [hintLevel, setHintLevel] = useState(1); // 1, 2, or 3 (reveal)
+  // Screenshot state
+  const [screenshots, setScreenshots] = useState([]);
+  // Button selection state
+  const [selectedButton, setSelectedButton] = useState(null);
   
   // Function to refresh chat - reset to initial state
   const refreshChat = () => {
