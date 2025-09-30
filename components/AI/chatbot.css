@@ -510,10 +510,6 @@
   position: relative;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   transition: all 0.2s ease;
-  user-select: text;
-  -webkit-user-select: text;
-  -moz-user-select: text;
-  -ms-user-select: text;
 }
 
 .message-bubble:hover {
@@ -546,10 +542,6 @@
 
 .message-content {
   margin-bottom: 4px;
-  user-select: text;
-  -webkit-user-select: text;
-  -moz-user-select: text;
-  -ms-user-select: text;
 }
 
 /* Enhanced AI Message Formatting Styles */

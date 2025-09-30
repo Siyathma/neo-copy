@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import SideNavbar from "@/components/SideNavbar";
 import SegmentedProgressBar from "@/components/SegmentedProgressBar";
 import StepperMissionProgressBar from "@/components/StepperMissionProgressBar";
@@ -49,34 +49,23 @@ export default function MissionsPage() {
       return 0;
     }
 
-    // Select the next mission to be completed (currentMission + 1, converted to 0-based index)
+    // Otherwise, select the current mission (next mission to be completed)
     const selectedIdx = Math.min(currentMission, totalMissions - 1);
     console.log(
-      `🎯 [Missions] Selecting next mission at index ${selectedIdx} (currentMission: ${currentMission}, nextMission: ${
-        currentMission + 1
-      }, total: ${totalMissions})`
+      `🎯 [Missions] Selecting current mission at index ${selectedIdx} (currentMission: ${currentMission}, total: ${totalMissions})`
     );
     return selectedIdx;
   };
 
-  const [selectedMissionIdx, setSelectedMissionIdx] = useState(0); // Start with mission 1 (index 0)
+  const [selectedMissionIdx, setSelectedMissionIdx] = useState(
+    getInitialSelectedMissionIdx()
+  );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Use real user data for progress bar
   const xpPoints = userData?.xp || 0;
   const currentMission = userData?.missionProgress || 0;
   const nextLabel = `Mission ${String(currentMission + 1).padStart(2, "0")}`;
-
-  // Update selected mission index when user data is loaded
-  useEffect(() => {
-    if (userData?._id && missionList.length > 0) {
-      const newSelectedIdx = getInitialSelectedMissionIdx();
-      console.log(
-        `🎯 [Missions] Updating selected mission index to ${newSelectedIdx} based on user data`
-      );
-      setSelectedMissionIdx(newSelectedIdx);
-    }
-  }, [userData?._id, userData?.missionProgress, missionList.length]);
 
   // Debug: Log user data
   console.log("🎯 [Missions] User data:", {
@@ -354,9 +343,6 @@ export default function MissionsPage() {
 
       if (userData?._id) {
         try {
-          // Add a small delay to ensure database has been updated
-          await new Promise((resolve) => setTimeout(resolve, 500));
-
           // Refresh user data from database
           const freshUserData = await getUserProgress(userData._id);
           if (freshUserData) {
@@ -396,7 +382,7 @@ export default function MissionsPage() {
                     const currentMission = freshUserData.current_mission || 0;
                     const completed = missionNumber <= currentMission;
                     console.log(
-                      `🎯 [Missions] Mission ${m.mission_uid}: completed=${completed} (missionNumber: ${missionNumber}, currentMission: ${currentMission})`
+                      `🎯 [Missions] Mission ${m.mission_uid}: completed=${completed}`
                     );
 
                     return {
@@ -439,29 +425,6 @@ export default function MissionsPage() {
                   full.map((m) => ({ id: m.id, completed: m.completed }))
                 );
                 setMissionList([...full]);
-
-                // Update selected mission to the next mission to be completed
-                const newCurrentMission = freshUserData.current_mission || 0;
-                const totalMissions = full.length;
-                let newSelectedIdx;
-
-                if (newCurrentMission >= totalMissions) {
-                  // All missions completed, select mission 1 (index 0)
-                  newSelectedIdx = 0;
-                } else {
-                  // Select the next mission to be completed (currentMission, converted to 0-based index)
-                  newSelectedIdx = Math.min(
-                    newCurrentMission,
-                    totalMissions - 1
-                  );
-                }
-
-                console.log(
-                  `🎯 [Missions] Updating selected mission to index ${newSelectedIdx} (newCurrentMission: ${newCurrentMission}, nextMission: ${
-                    newCurrentMission + 1
-                  })`
-                );
-                setSelectedMissionIdx(newSelectedIdx);
               }
             } catch (error) {
               console.error(

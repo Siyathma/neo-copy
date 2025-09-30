@@ -23,35 +23,6 @@ import {
 } from "@/utils/queries";
 import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
-import { usbUpload } from "@/utils/usbUpload";
-import { bluetoothUpload } from "@/utils/bluetoothUpload";
-import { useRef } from "react";
-
-// TypeScript definitions for Bluetooth API
-interface BluetoothDevice {
-  gatt?: BluetoothGATTServer;
-  addEventListener: (event: string, handler: () => void) => void;
-}
-
-interface BluetoothGATTServer {
-  connect(): Promise<BluetoothGATTServer>;
-  disconnect(): void;
-  connected: boolean;
-  getPrimaryService(service: string): Promise<BluetoothGATTService>;
-}
-
-interface BluetoothGATTService {
-  getCharacteristic(characteristic: string): Promise<BluetoothRemoteGATTCharacteristic>;
-}
-
-interface BluetoothRemoteGATTCharacteristic {
-  writeValue(data: ArrayBuffer): Promise<void>;
-}
-
-interface NotifiableCharacteristic extends BluetoothRemoteGATTCharacteristic {
-  addEventListener(event: string, handler: (event: Event) => void): void;
-  value: ArrayBuffer;
-}
 
 export default function BlocklySplitLayout({
   mission,
@@ -114,20 +85,6 @@ export default function BlocklySplitLayout({
   const [isFirstCompletionForCard, setIsFirstCompletionForCard] =
     useState(true);
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null);
-  
-  // Connection state
-  const [isConnected, setIsConnected] = useState(false);
-  const [connectionType, setConnectionType] = useState<"bluetooth" | "serial" | "none">("bluetooth");
-  const [connectionStatus, setConnectionStatus] = useState("disconnected");
-  const [tryingToConnect, setTryingToConnect] = useState(false);
-  
-  // Connection refs (same as playground)
-  const portRef = useRef<unknown>(null);
-  const bluetoothDeviceRef = useRef<BluetoothDevice | null>(null);
-  const writeCharacteristicRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
-  const notifyCharacteristicRef = useRef<NotifiableCharacteristic | null>(null);
-  const server = useRef<BluetoothGATTServer | null>(null);
-  
   const { userData, updateUserData } = useUser();
 
   // Undo functionality state
@@ -135,19 +92,10 @@ export default function BlocklySplitLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(
-    ({
-      canUndo: newCanUndo,
-      undoFunction: newUndoFunction,
-    }: {
-      canUndo: boolean;
-      undoFunction: () => void;
-    }) => {
-      setCanUndo(newCanUndo);
-      setUndoFunction(() => newUndoFunction);
-    },
-    []
-  );
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
 
   // Check if this is the last mission
   useEffect(() => {
@@ -228,6 +176,13 @@ export default function BlocklySplitLayout({
     onCongratsChange?.(showCongrats);
   }, [showCongrats, onCongratsChange]);
 
+  // Call handleMissionComplete when CongratsCard is shown
+  useEffect(() => {
+    if (showCongrats) {
+      handleMissionComplete();
+    }
+  }, [showCongrats]);
+
   // Notify parent when showHelpAccepted changes
   useEffect(() => {
     onHelpAcceptedChange?.(showHelpAccepted);
@@ -243,13 +198,7 @@ export default function BlocklySplitLayout({
     const checkMissionCompletion = async () => {
       if (!userData?._id) return;
 
-      // Handle different mission ID formats (e.g., "01", "1", "M1")
-      let missionNumber: number;
-      if (mission.id.startsWith("M")) {
-        missionNumber = parseInt(mission.id.substring(1));
-      } else {
-        missionNumber = parseInt(mission.id);
-      }
+      const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
       if (missionNumber >= 3) {
         try {
           const alreadyCompleted = await isMissionAlreadyCompleted(
@@ -326,27 +275,6 @@ export default function BlocklySplitLayout({
     };
   }, [onUploadCode, generatedCode]);
 
-  // Cleanup connections on unmount
-  useEffect(() => {
-    return () => {
-      // Cleanup Bluetooth
-      if (bluetoothDeviceRef.current?.gatt?.connected) {
-        bluetoothDeviceRef.current.gatt.disconnect();
-      }
-
-      // Cleanup Serial port
-      if (portRef.current) {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const port = portRef.current as any;
-          if (port && (port.readable || port.writable)) {
-            port.close().catch(console.error);
-          }
-        } catch (error) {}
-      }
-    };
-  }, []);
-
   // Store the user's preferred width
   const [userPanelWidth, setUserPanelWidth] = useState(200); // Initial size set to minimum
   const SIDEBAR_EXPANDED = 260;
@@ -412,242 +340,6 @@ export default function BlocklySplitLayout({
     setMissionStartTime(startTime);
     console.log("🎯 BlocklySplitLayout: Mission start time set:", startTime);
     onStateChange?.({ showIntro: false, showCountdown: false }); // Notify parent to show header
-  };
-
-  // Bluetooth connection function (same as playground)
-  const connectBluetooth = useCallback(async () => {
-    try {
-      setConnectionStatus("connecting");
-      // Request device
-      if (!bluetoothDeviceRef.current) {
-        const navBle = (
-          navigator as unknown as {
-            bluetooth: {
-              requestDevice: (options: {
-                filters: Array<{ name: string }>;
-                optionalServices: string[];
-              }) => Promise<BluetoothDevice>;
-            };
-          }
-        ).bluetooth;
-        bluetoothDeviceRef.current = await navBle.requestDevice({
-          filters: [{ name: "Neo" }],
-          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
-        });
-
-        // Handle disconnection
-        bluetoothDeviceRef.current.addEventListener(
-          "gattserverdisconnected",
-          async () => {
-            setIsConnected(false);
-            setConnectionStatus("disconnected");
-            try {
-              window.dispatchEvent(
-                new CustomEvent("bleConnection", {
-                  detail: { connected: false },
-                })
-              );
-            } catch {}
-          }
-        );
-      }
-
-      if (!server.current?.connected) {
-        const device = bluetoothDeviceRef.current;
-        if (!device || !device.gatt) {
-          throw new Error("No GATT available on device");
-        }
-
-        server.current = await device.gatt.connect();
-        const service = await server.current?.getPrimaryService(
-          "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-        );
-
-        const characteristic = await service.getCharacteristic(
-          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
-        );
-
-        // Subscribe to notifications from TX characteristic
-        const notifyCharacteristic = (await service.getCharacteristic(
-          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-        )) as unknown as NotifiableCharacteristic;
-        const handleNotification = (event: Event) => {
-          try {
-            const value = (event.target as unknown as NotifiableCharacteristic)
-              .value;
-            const decoder = new TextDecoder();
-            const text = decoder.decode(value);
-            console.log("BLE notification:", text);
-          } catch (error) {
-            console.error("Error handling BLE notification:", error);
-          }
-        };
-
-        notifyCharacteristic.addEventListener(
-          "characteristicvaluechanged",
-          handleNotification
-        );
-        notifyCharacteristicRef.current = notifyCharacteristic;
-
-        writeCharacteristicRef.current = characteristic;
-        setConnectionStatus("connected");
-        setIsConnected(true);
-        setTryingToConnect(false);
-        try {
-          window.dispatchEvent(
-            new CustomEvent("bleConnection", { detail: { connected: true } })
-          );
-        } catch {}
-      }
-    } catch (error) {
-      console.error("Connection failed:", error);
-
-      // Check if user cancelled the device selection
-      if (
-        error instanceof Error &&
-        (error.name === "NotFoundError" || error.name === "NotAllowedError")
-      ) {
-        setConnectionStatus("disconnected");
-        setIsConnected(false);
-        setTryingToConnect(false); // Stop trying to connect
-        return;
-      }
-
-      setConnectionStatus("disconnected");
-      setIsConnected(false);
-      if (tryingToConnect) {
-        setTimeout(async () => {
-          setTryingToConnect(false);
-          await connectBluetooth();
-        }, 2000);
-      }
-    }
-  }, [tryingToConnect]);
-
-  // Connection toggle handler (real implementation)
-  const onConnectToggle = async (connected: boolean) => {
-    if (connected) {
-      try {
-        if (connectionType === "bluetooth") {
-          setTryingToConnect(true);
-          await connectBluetooth();
-        } else {
-          // Serial connection - show connecting status first
-          setConnectionStatus("connecting");
-          setIsConnected(false);
-
-          try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const navSerial = (
-              navigator as unknown as {
-                serial: { requestPort: () => Promise<any> };
-              }
-            ).serial;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            let port = (portRef.current as any) || null;
-
-            // Request port selection if needed
-            if (!port || !port.readable || !port.writable) {
-              port = await navSerial.requestPort();
-              await port.open({ baudRate: 115200 });
-
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (portRef as any).current = port;
-            }
-
-            // Only set connected after successful port opening
-            setIsConnected(true);
-            setConnectionStatus("connected");
-          } catch (error) {
-            console.error("Serial connection failed:", error);
-            setConnectionStatus("disconnected");
-            setIsConnected(false);
-            throw error; // Re-throw to be caught by outer catch
-          }
-        }
-      } catch {
-        setConnectionStatus("disconnected");
-        setIsConnected(false);
-      }
-    } else {
-      setConnectionStatus("disconnecting");
-
-      // Handle Bluetooth disconnection
-      if (bluetoothDeviceRef.current?.gatt?.connected) {
-        bluetoothDeviceRef.current.gatt.disconnect();
-      }
-      bluetoothDeviceRef.current = null;
-      writeCharacteristicRef.current = null;
-      notifyCharacteristicRef.current = null;
-
-      // Handle Serial port disconnection
-      if (portRef.current) {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const port = portRef.current as any;
-          if (port && (port.readable || port.writable)) {
-            await port.close();
-          }
-        } catch (error) {}
-      }
-      portRef.current = null;
-
-      setIsConnected(false);
-      setConnectionStatus("disconnected");
-    }
-  };
-
-  // Connection type change handler
-  const onConnectionTypeChange = (type: "bluetooth" | "serial" | "none") => {
-    if (isConnected) onConnectToggle(false);
-    setConnectionType(type);
-    if (type === "none") {
-      setConnectionStatus("disconnected");
-      setIsConnected(false);
-    }
-  };
-
-  // Code execution function (same as playground)
-  const executeCode = async () => {
-    if (!generatedCode) {
-      console.log("No code to execute");
-      return;
-    }
-
-    console.log("🚀 Executing code:", generatedCode);
-    
-    try {
-      if (connectionType === "bluetooth") {
-        if (!isConnected) {
-          console.log("Not connected via Bluetooth, connecting first...");
-          await connectBluetooth();
-        }
-        console.log("Uploading code via Bluetooth...");
-        await bluetoothUpload(generatedCode, writeCharacteristicRef.current);
-        console.log("✅ Code uploaded successfully via Bluetooth!");
-      } else if (connectionType === "serial") {
-        if (!isConnected) {
-          console.log("Not connected via USB Serial, connecting first...");
-          // Trigger connection first
-          await onConnectToggle(true);
-        }
-        console.log("Uploading code via USB Serial...");
-        await usbUpload(generatedCode, portRef);
-        console.log("✅ Code uploaded successfully via USB Serial!");
-      } else {
-        console.log("No connection type selected");
-        return;
-      }
-      
-      // Call the parent's onUploadCode if it exists
-      if (onUploadCode) {
-        onUploadCode(generatedCode);
-      }
-      
-    } catch (error) {
-      console.error("❌ Code execution failed:", error);
-      // You could add toast notifications here if needed
-    }
   };
 
   // Helper to know if we're on the elevation step
@@ -876,7 +568,7 @@ export default function BlocklySplitLayout({
   };
 
   // Mission completion handler
-  const handleMissionComplete = useCallback(async () => {
+  const handleMissionComplete = async () => {
     console.log("🎯 handleMissionComplete called");
     console.log("🎯 User data:", {
       userId: userData?._id,
@@ -892,13 +584,7 @@ export default function BlocklySplitLayout({
     // Only update XP and mission progress for first completions, not practice
     if (isFirstCompletion) {
       try {
-        // Handle different mission ID formats (e.g., "01", "1", "M1")
-        let missionNumber: number;
-        if (mission.id.startsWith("M")) {
-          missionNumber = parseInt(mission.id.substring(1));
-        } else {
-          missionNumber = parseInt(mission.id);
-        }
+        const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
         const totalPoints = mission.steps.reduce(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (sum: number, step: any) => sum + (step.points || 0),
@@ -913,7 +599,6 @@ export default function BlocklySplitLayout({
           missionNumber,
           totalPoints,
           userId: userData._id,
-          currentUserMission: userData.missionProgress,
         });
 
         const result = await updateUserXP(
@@ -957,56 +642,12 @@ export default function BlocklySplitLayout({
     } else {
       console.log("🎯 Practice completion - no XP or mission progress update");
     }
-  }, [userData, mission, isFirstCompletion, updateUserData]);
-
-  // Call handleMissionComplete when CongratsCard is shown
-  useEffect(() => {
-    if (showCongrats) {
-      console.log("🎯 CongratsCard shown, calling handleMissionComplete");
-      console.log("🎯 Current user data:", userData);
-      console.log("🎯 Mission ID:", mission.id);
-      handleMissionComplete();
-    }
-  }, [showCongrats, handleMissionComplete]);
+  };
 
   const handleFinish = async () => {
     onFinish?.(); // Notify parent that finish was clicked
     // Trigger the final MCQ for the last step
     onMCQChange?.(true, mission.steps.length - 1);
-  };
-
-  // Test function to manually trigger mission completion
-  const testMissionCompletion = async () => {
-    console.log("🧪 TEST: Manually triggering mission completion");
-    if (userData?._id) {
-      try {
-        const result = await updateUserXP(
-          userData._id,
-          mission.id,
-          100 // Test with 100 points
-        );
-        console.log("🧪 TEST: Mission completion result:", result);
-
-        if (result.success) {
-          updateUserData({
-            xp: (userData.xp || 0) + result.xpAdded,
-            missionProgress: result.missionProgress,
-          });
-
-          window.dispatchEvent(
-            new CustomEvent("missionCompleted", {
-              detail: {
-                missionId: mission.id,
-                xpAdded: result.xpAdded,
-                newMissionProgress: result.missionProgress,
-              },
-            })
-          );
-        }
-      } catch (error) {
-        console.error("🧪 TEST: Error:", error);
-      }
-    }
   };
 
   // Mission header button handlers are now handled at page level
@@ -1044,16 +685,14 @@ export default function BlocklySplitLayout({
           title={mission.title}
           timeAllocated={mission.intro.timeAllocated}
           liveUsers={0}
-          isConnected={isConnected}
-          setIsConnected={setIsConnected}
-          onConnectToggle={onConnectToggle}
-          onConnectionTypeChange={onConnectionTypeChange}
-          setConnectionStatus={setConnectionStatus}
-          connectionStatus={connectionStatus}
-          connectionType={connectionType}
+          isConnected={false}
+          setIsConnected={() => {}}
+          onConnectionTypeChange={() => {}}
+          setConnectionStatus={() => {}}
+          connectionStatus="disconnected"
+          connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
-          onRun={executeCode}
           onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
@@ -1176,31 +815,6 @@ export default function BlocklySplitLayout({
                             src={mission.steps[currentStep].image}
                             alt={mission.steps[currentStep].title}
                             className="w-full h-auto object-contain"
-                            onLoad={() =>
-                              console.log(
-                                `✅ Step ${currentStep + 1} ${
-                                  mission.steps[currentStep].image
-                                    ?.toLowerCase()
-                                    .includes(".gif")
-                                    ? "GIF"
-                                    : "image"
-                                } loaded successfully:`,
-                                mission.steps[currentStep].image
-                              )
-                            }
-                            onError={(e) =>
-                              console.error(
-                                `❌ Step ${currentStep + 1} ${
-                                  mission.steps[currentStep].image
-                                    ?.toLowerCase()
-                                    .includes(".gif")
-                                    ? "GIF"
-                                    : "image"
-                                } failed to load:`,
-                                mission.steps[currentStep].image,
-                                e
-                              )
-                            }
                           />
                         </div>
                       )}
@@ -1553,18 +1167,6 @@ export default function BlocklySplitLayout({
 
         {/* All overlays are now handled at the page level */}
       </div>
-
-      {/* TEST BUTTON - Remove this after testing */}
-      {process.env.NODE_ENV === "development" && (
-        <div className="fixed bottom-4 right-4 z-50">
-          <button
-            onClick={testMissionCompletion}
-            className="bg-red-500 text-white px-4 py-2 rounded shadow-lg hover:bg-red-600"
-          >
-            🧪 Test Mission Completion
-          </button>
-        </div>
-      )}
 
       {/* AI Chatbot - Only show when not in intro/countdown */}
       <AIChatbot

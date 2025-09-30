@@ -15,53 +15,6 @@ import { useUser } from "@/context/UserContext";
 import { MissionStatePersistence } from "@/utils/missionStatePersistence";
 import { NormalizedMission } from "@/utils/normalizeMission";
 import { updateUserXP, isLastMission, getNextMissionId } from "@/utils/queries";
-import { usbUpload } from "@/utils/usbUpload";
-import { bluetoothUpload } from "@/utils/bluetoothUpload";
-import { useRef } from "react";
-
-// TypeScript definitions for Bluetooth API
-interface BluetoothDevice {
-  gatt?: BluetoothGATTServer;
-  addEventListener: (event: string, handler: () => void) => void;
-}
-
-interface BluetoothGATTServer {
-  connect(): Promise<BluetoothGATTServer>;
-  disconnect(): void;
-  connected: boolean;
-  getPrimaryService(service: string): Promise<BluetoothGATTService>;
-}
-
-interface BluetoothGATTService {
-  getCharacteristic(characteristic: string): Promise<BluetoothRemoteGATTCharacteristic>;
-}
-
-interface BluetoothRemoteGATTCharacteristic {
-  writeValue(data: ArrayBuffer): Promise<void>;
-}
-
-interface NotifiableCharacteristic extends BluetoothRemoteGATTCharacteristic {
-  addEventListener(event: string, handler: (event: Event) => void): void;
-  value: ArrayBuffer;
-}
-
-// Helper function to convert YouTube URLs to embed URLs
-const getYouTubeEmbedUrl = (url: string): string => {
-  if (!url) return "";
-
-  // Handle different YouTube URL formats
-  let videoId = "";
-
-  if (url.includes("youtube.com/watch?v=")) {
-    videoId = url.split("v=")[1]?.split("&")[0] || "";
-  } else if (url.includes("youtu.be/")) {
-    videoId = url.split("youtu.be/")[1]?.split("?")[0] || "";
-  } else if (url.includes("youtube.com/embed/")) {
-    return url; // Already an embed URL
-  }
-
-  return videoId ? `https://www.youtube.com/embed/${videoId}` : url;
-};
 
 export default function StandardMissionLayout({
   mission,
@@ -111,20 +64,6 @@ export default function StandardMissionLayout({
   const [missionStartTime, setMissionStartTime] = useState<Date | null>(null); // Track when mission started
   const [showPlaygroundUnlock, setShowPlaygroundUnlock] = useState(false); // Track if playground unlock should be shown
   const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
-  
-  // Connection state
-  const [isConnected, setIsConnected] = useState(false);
-  const [connectionType, setConnectionType] = useState<"bluetooth" | "serial" | "none">("bluetooth");
-  const [connectionStatus, setConnectionStatus] = useState("disconnected");
-  const [tryingToConnect, setTryingToConnect] = useState(false);
-  
-  // Connection refs (same as playground)
-  const portRef = useRef<unknown>(null);
-  const bluetoothDeviceRef = useRef<BluetoothDevice | null>(null);
-  const writeCharacteristicRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
-  const notifyCharacteristicRef = useRef<NotifiableCharacteristic | null>(null);
-  const server = useRef<BluetoothGATTServer | null>(null);
-  
   const router = useRouter();
   const { userData, updateUserData } = useUser();
 
@@ -133,19 +72,10 @@ export default function StandardMissionLayout({
   const [undoFunction, setUndoFunction] = useState<(() => void) | null>(null);
 
   // Handle undo state changes from BlocklyComponent
-  const handleUndoStateChange = useCallback(
-    ({
-      canUndo: newCanUndo,
-      undoFunction: newUndoFunction,
-    }: {
-      canUndo: boolean;
-      undoFunction: () => void;
-    }) => {
-      setCanUndo(newCanUndo);
-      setUndoFunction(() => newUndoFunction);
-    },
-    []
-  );
+  const handleUndoStateChange = useCallback(({ canUndo: newCanUndo, undoFunction: newUndoFunction }: { canUndo: boolean; undoFunction: () => void }) => {
+    setCanUndo(newCanUndo);
+    setUndoFunction(() => newUndoFunction);
+  }, []);
 
   // Debug playground unlock state changes
   useEffect(() => {
@@ -250,27 +180,6 @@ export default function StandardMissionLayout({
     );
   }, [showCountdown]);
 
-  // Cleanup connections on unmount
-  useEffect(() => {
-    return () => {
-      // Cleanup Bluetooth
-      if (bluetoothDeviceRef.current?.gatt?.connected) {
-        bluetoothDeviceRef.current.gatt.disconnect();
-      }
-
-      // Cleanup Serial port
-      if (portRef.current) {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const port = portRef.current as any;
-          if (port && (port.readable || port.writable)) {
-            port.close().catch(console.error);
-          }
-        } catch (error) {}
-      }
-    };
-  }, []);
-
   // Listen for step progression events from page-level overlays
   useEffect(() => {
     const handleGoToElevationStep = () => {
@@ -324,214 +233,6 @@ export default function StandardMissionLayout({
       !!onStateChange
     );
     onStateChange?.({ showIntro: false, showCountdown: false }); // Notify parent to show header
-  };
-
-  // Bluetooth connection function (same as playground)
-  const connectBluetooth = useCallback(async () => {
-    try {
-      setConnectionStatus("connecting");
-      // Request device
-      if (!bluetoothDeviceRef.current) {
-        const navBle = (
-          navigator as unknown as {
-            bluetooth: {
-              requestDevice: (options: {
-                filters: Array<{ name: string }>;
-                optionalServices: string[];
-              }) => Promise<BluetoothDevice>;
-            };
-          }
-        ).bluetooth;
-        bluetoothDeviceRef.current = await navBle.requestDevice({
-          filters: [{ name: "Neo" }],
-          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
-        });
-
-        // Handle disconnection
-        bluetoothDeviceRef.current.addEventListener(
-          "gattserverdisconnected",
-          async () => {
-            setIsConnected(false);
-            setConnectionStatus("disconnected");
-            try {
-              window.dispatchEvent(
-                new CustomEvent("bleConnection", {
-                  detail: { connected: false },
-                })
-              );
-            } catch {}
-          }
-        );
-      }
-
-      if (!server.current?.connected) {
-        const device = bluetoothDeviceRef.current;
-        if (!device || !device.gatt) {
-          throw new Error("No GATT available on device");
-        }
-
-        server.current = await device.gatt.connect();
-        const service = await server.current?.getPrimaryService(
-          "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-        );
-
-        const characteristic = await service.getCharacteristic(
-          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
-        );
-
-        // Subscribe to notifications from TX characteristic
-        const notifyCharacteristic = (await service.getCharacteristic(
-          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-        )) as unknown as NotifiableCharacteristic;
-        const handleNotification = (event: Event) => {
-          try {
-            const value = (event.target as unknown as NotifiableCharacteristic)
-              .value;
-            const decoder = new TextDecoder();
-            const text = decoder.decode(value);
-            console.log("BLE notification:", text);
-          } catch (error) {
-            console.error("Error handling BLE notification:", error);
-          }
-        };
-
-        notifyCharacteristic.addEventListener(
-          "characteristicvaluechanged",
-          handleNotification
-        );
-        notifyCharacteristicRef.current = notifyCharacteristic;
-
-        writeCharacteristicRef.current = characteristic;
-        setConnectionStatus("connected");
-        setIsConnected(true);
-        setTryingToConnect(false);
-        try {
-          window.dispatchEvent(
-            new CustomEvent("bleConnection", { detail: { connected: true } })
-          );
-        } catch {}
-      }
-    } catch (error) {
-      console.error("Connection failed:", error);
-
-      // Check if user cancelled the device selection
-      if (
-        error instanceof Error &&
-        (error.name === "NotFoundError" || error.name === "NotAllowedError")
-      ) {
-        setConnectionStatus("disconnected");
-        setIsConnected(false);
-        setTryingToConnect(false); // Stop trying to connect
-        return;
-      }
-
-      setConnectionStatus("disconnected");
-      setIsConnected(false);
-      if (tryingToConnect) {
-        setTimeout(async () => {
-          setTryingToConnect(false);
-          await connectBluetooth();
-        }, 2000);
-      }
-    }
-  }, [tryingToConnect]);
-
-  // Connection toggle handler (real implementation)
-  const onConnectToggle = async (connected: boolean) => {
-    if (connected) {
-      try {
-        if (connectionType === "bluetooth") {
-          setTryingToConnect(true);
-          await connectBluetooth();
-        } else {
-          // Serial connection - show connecting status first
-          setConnectionStatus("connecting");
-          setIsConnected(false);
-
-          try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const navSerial = (
-              navigator as unknown as {
-                serial: { requestPort: () => Promise<any> };
-              }
-            ).serial;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            let port = (portRef.current as any) || null;
-
-            // Request port selection if needed
-            if (!port || !port.readable || !port.writable) {
-              port = await navSerial.requestPort();
-              await port.open({ baudRate: 115200 });
-
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (portRef as any).current = port;
-            }
-
-            // Only set connected after successful port opening
-            setIsConnected(true);
-            setConnectionStatus("connected");
-          } catch (error) {
-            console.error("Serial connection failed:", error);
-            setConnectionStatus("disconnected");
-            setIsConnected(false);
-            throw error; // Re-throw to be caught by outer catch
-          }
-        }
-      } catch {
-        setConnectionStatus("disconnected");
-        setIsConnected(false);
-      }
-    } else {
-      setConnectionStatus("disconnecting");
-
-      // Handle Bluetooth disconnection
-      if (bluetoothDeviceRef.current?.gatt?.connected) {
-        bluetoothDeviceRef.current.gatt.disconnect();
-      }
-      bluetoothDeviceRef.current = null;
-      writeCharacteristicRef.current = null;
-      notifyCharacteristicRef.current = null;
-
-      // Handle Serial port disconnection
-      if (portRef.current) {
-        try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const port = portRef.current as any;
-          if (port && (port.readable || port.writable)) {
-            await port.close();
-          }
-        } catch (error) {}
-      }
-      portRef.current = null;
-
-      setIsConnected(false);
-      setConnectionStatus("disconnected");
-    }
-  };
-
-  // Connection type change handler
-  const onConnectionTypeChange = (type: "bluetooth" | "serial" | "none") => {
-    if (isConnected) onConnectToggle(false);
-    setConnectionType(type);
-    if (type === "none") {
-      setConnectionStatus("disconnected");
-      setIsConnected(false);
-    }
-  };
-
-  // Code execution function (placeholder for StandardMissionLayout)
-  const executeCode = async () => {
-    console.log("🚀 Execute code called in StandardMissionLayout");
-    
-    // For missions that don't have Blockly/code generation,
-    // this could be used to execute predefined code or show a message
-    if (!isConnected) {
-      console.log("❌ Not connected to device");
-      return;
-    }
-    
-    console.log("✅ Connected to device, ready for code execution");
-    // Future: Could execute predefined mission code here
   };
 
   // Helper to know if we're on the elevation step
@@ -925,16 +626,14 @@ export default function StandardMissionLayout({
           title={mission.title}
           timeAllocated={mission.intro.timeAllocated}
           liveUsers={0}
-          isConnected={isConnected}
-          setIsConnected={setIsConnected}
-          onConnectToggle={onConnectToggle}
-          onConnectionTypeChange={onConnectionTypeChange}
-          setConnectionStatus={setConnectionStatus}
-          connectionStatus={connectionStatus}
-          connectionType={connectionType}
+          isConnected={false}
+          setIsConnected={() => {}}
+          onConnectionTypeChange={() => {}}
+          setConnectionStatus={() => {}}
+          connectionStatus="disconnected"
+          connectionType="bluetooth"
           isUploading={false}
           isRunning={false}
-          onRun={executeCode}
           onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
@@ -947,145 +646,24 @@ export default function StandardMissionLayout({
         <div className="flex-1 flex items-center justify-center mb-4">
           {currentStepData.image ? (
             <div className="w-full max-w-4xl h-full max-h-[50vh] bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden">
-              {/* For Mission 1, check if it's a YouTube URL or regular image/video */}
-              {/* For Mission 2, handle GIFs properly */}
-              {mission.id === "01" || mission.id === "1" ? (
-                <>
-                  {/* Check if it's a YouTube URL */}
-                  {currentStepData.image?.includes("youtube.com") ||
-                  currentStepData.image?.includes("youtu.be") ? (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <iframe
-                        src={getYouTubeEmbedUrl(currentStepData.image)}
-                        title={`Step ${currentStep + 1} Video`}
-                        className="w-full h-full max-w-4xl max-h-[50vh]"
-                        frameBorder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        onLoad={() =>
-                          console.log(
-                            `✅ Step ${
-                              currentStep + 1
-                            } YouTube video loaded successfully:`,
-                            currentStepData.image
-                          )
-                        }
-                        onError={(e) =>
-                          console.error(
-                            `❌ Step ${
-                              currentStep + 1
-                            } YouTube video failed to load:`,
-                            currentStepData.image,
-                            e
-                          )
-                        }
-                      />
-                    </div>
-                  ) : (
-                    /* For non-YouTube URLs, try video first, then fallback to image */
-                    <>
-                      <video
-                        src={currentStepData.image.replace(
-                          /\.(jpg|jpeg|png|gif|webp)$/i,
-                          ".mp4"
-                        )}
-                        controls
-                        className="w-full h-full object-contain"
-                        onError={(e) => {
-                          // If video fails, hide video and show image
-                          const target = e.target as HTMLVideoElement;
-                          const img =
-                            target.nextElementSibling as HTMLImageElement;
-                          if (img) {
-                            img.style.display = "block";
-                            target.style.display = "none";
-                          }
-                        }}
-                      />
-                      <img
-                        src={currentStepData.image}
-                        alt={`Step ${currentStep + 1}`}
-                        className="w-full h-full object-contain"
-                        onLoad={() =>
-                          console.log(
-                            `✅ Step ${
-                              currentStep + 1
-                            } image loaded successfully:`,
-                            currentStepData.image
-                          )
-                        }
-                        onError={(e) =>
-                          console.error(
-                            `❌ Step ${currentStep + 1} image failed to load:`,
-                            currentStepData.image,
-                            e
-                          )
-                        }
-                        style={{ display: "none" }}
-                      />
-                    </>
-                  )}
-                </>
-              ) : (
-                /* For Mission 2 and other missions, show image (including GIFs) */
-                <>
-                  {console.log(
-                    `🎯 [StandardMissionLayout] Rendering Step ${
-                      currentStep + 1
-                    } with image:`,
+              <img
+                src={currentStepData.image}
+                alt={`Step ${currentStep + 1}`}
+                className="w-full h-full object-contain"
+                onLoad={() =>
+                  console.log(
+                    `✅ Step ${currentStep + 1} image loaded successfully:`,
                     currentStepData.image
-                  )}
-                  <img
-                    src={currentStepData.image}
-                    alt={`Step ${currentStep + 1}`}
-                    className="w-full h-full object-contain"
-                    onLoad={() =>
-                      console.log(
-                        `✅ Step ${currentStep + 1} ${
-                          currentStepData.image?.toLowerCase().includes(".gif")
-                            ? "GIF"
-                            : "image"
-                        } loaded successfully:`,
-                        currentStepData.image
-                      )
-                    }
-                    onError={(e) => {
-                      // For Mission 2, if GIF fails, try PNG fallback (only for step1-image)
-                      if (
-                        (mission.id === "02" || mission.id === "2") &&
-                        currentStepData.image?.toLowerCase().includes(".gif") &&
-                        currentStepData.image
-                          ?.toLowerCase()
-                          .includes("step1-image")
-                      ) {
-                        const pngUrl = currentStepData.image.replace(
-                          /\.gif$/i,
-                          ".png"
-                        );
-                        console.log(
-                          `🎯 [StandardMissionLayout] Step 1 GIF failed, trying PNG fallback: ${pngUrl}`
-                        );
-                        const target = e.target as HTMLImageElement;
-                        // Clear the error handler to prevent infinite loops
-                        target.onerror = null;
-                        target.src = pngUrl;
-                      } else {
-                        console.error(
-                          `❌ Step ${currentStep + 1} ${
-                            currentStepData.image
-                              ?.toLowerCase()
-                              .includes(".gif")
-                              ? "GIF"
-                              : "image"
-                          } failed to load:`,
-                          currentStepData.image,
-                          e
-                        );
-                      }
-                    }}
-                  />
-                </>
-              )}
+                  )
+                }
+                onError={(e) =>
+                  console.error(
+                    `❌ Step ${currentStep + 1} image failed to load:`,
+                    currentStepData.image,
+                    e
+                  )
+                }
+              />
             </div>
           ) : (
             <div className="w-full max-w-4xl h-full max-h-[50vh] bg-red-50 rounded-3xl border-2 border-dashed border-red-200 flex items-center justify-center">
@@ -1151,7 +729,7 @@ export default function StandardMissionLayout({
                   {currentStep > 0 && (
                     <button
                       onClick={handlePrevious}
-                      className="w-24 px-4 py-2 rounded-full font-medium bg-[#E0E6ED] text-[#222E3A] hover:bg-[#D0D6DD] transition-colors"
+                      className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 transition-colors font-medium text-sm"
                     >
                       Previous
                     </button>
@@ -1162,7 +740,7 @@ export default function StandardMissionLayout({
                     currentStep < mission.steps.length - 1 && (
                       <button
                         onClick={handleNext}
-                        className="w-24 px-4 py-2 rounded-full font-medium bg-black text-white hover:bg-[#222E3A] transition-colors"
+                        className="px-4 py-1.5 bg-black text-white rounded-2xl hover:bg-gray-700 transition-colors font-medium text-sm"
                       >
                         Next
                       </button>
@@ -1172,7 +750,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && !fromNo && (
                     <button
                       onClick={handleFinish}
-                      className="w-24 px-4 py-2 rounded-full font-medium bg-[#00AEEF] text-white hover:bg-[#0A6CFF] transition-colors"
+                      className="px-4 py-1.5 bg-[#00AEEF] text-white rounded-2xl hover:bg-[#0A6CFF] transition-colors font-medium text-sm"
                     >
                       Finish
                     </button>
@@ -1182,7 +760,7 @@ export default function StandardMissionLayout({
                   {isElevationStep && fromNo && (
                     <button
                       onClick={handleTryAgain}
-                      className="w-24 px-4 py-2 rounded-full font-medium bg-orange-600 text-white hover:bg-orange-700 transition-colors"
+                      className="px-4 py-1.5 bg-orange-600 text-white rounded-2xl hover:bg-orange-700 transition-colors font-medium text-sm"
                     >
                       Try Again
                     </button>

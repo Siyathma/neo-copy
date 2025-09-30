@@ -100,15 +100,15 @@ export default function ProgressPage() {
     fetchMissions();
   }, []);
 
-  // Mock weekly usage data with prominent bars - in a real app, this would come from the database
+  // Mock weekly usage data - in a real app, this would come from the database
   const weeklyUsageData = [
-    { day: "Mon", minutes: 25, missions: 1 },
-    { day: "Tue", minutes: 45, missions: 2 },
-    { day: "Wed", minutes: 85, missions: 4 },
-    { day: "Thu", minutes: 15, missions: 1 },
-    { day: "Fri", minutes: 120, missions: 6 },
-    { day: "Sat", minutes: 95, missions: 5 },
-    { day: "Sun", minutes: 35, missions: 2 },
+    { day: "Mon", minutes: 45, missions: 2 },
+    { day: "Tue", minutes: 30, missions: 1 },
+    { day: "Wed", minutes: 60, missions: 3 },
+    { day: "Thu", minutes: 25, missions: 1 },
+    { day: "Fri", minutes: 75, missions: 4 },
+    { day: "Sat", minutes: 90, missions: 5 },
+    { day: "Sun", minutes: 40, missions: 2 },
   ];
 
   // Get completed missions
@@ -330,13 +330,9 @@ export default function ProgressPage() {
             <div className="max-w-sm mx-auto">
               <div className="bg-white rounded-2xl p-6 shadow-lg text-center">
                 <div className="w-24 h-24 mx-auto mb-4 relative">
-                  <Image
-                    src="/badge1.png"
-                    alt="Top Badge"
-                    width={96}
-                    height={96}
-                    className="w-full h-full object-contain"
-                  />
+                  <div className="w-full h-full bg-gradient-to-br from-orange-400 to-orange-500 rounded-full flex items-center justify-center shadow-lg">
+                    <span className="text-3xl font-bold text-white">1</span>
+                  </div>
                   <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 bg-teal-500 text-white px-3 py-1 rounded-full text-xs font-medium">
                     157 SPARK
                   </div>

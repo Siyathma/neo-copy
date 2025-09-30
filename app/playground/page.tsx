@@ -859,7 +859,7 @@ export default function Playground() {
           <Header
             missionNumber={0}
             title="Neo Playground"
-            liveUsers={0}
+            liveUsers={17}
             isPlayground={true}
             onRun={uploadCode}
             timeAllocated="100"
@@ -1228,25 +1228,7 @@ export default function Playground() {
       {/* 2. CONNECTION TYPE SELECTION POPUP */}
       {showConnectionTypePopup && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 border-2 border-blue-300 relative">
-            {/* Close Button */}
-            <button
-              onClick={() => setShowConnectionTypePopup(false)}
-              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center hover:bg-gray-200 rounded-full transition-colors z-10"
-              style={{ backgroundColor: 'rgba(0,0,0,0.1)' }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#000"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 border-2 border-blue-300">
             <div className="text-center mb-6">
               <div className="w-16 h-16 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg
@@ -1409,25 +1391,7 @@ export default function Playground() {
       {/* 3. USB INSTRUCTIONS POPUP */}
       {showUsbInstructions && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Close Button */}
-            <button
-              onClick={() => setShowUsbInstructions(false)}
-              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center hover:bg-gray-200 rounded-full transition-colors z-10"
-              style={{ backgroundColor: 'rgba(0,0,0,0.1)' }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#000"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1541,25 +1505,7 @@ export default function Playground() {
       {/* 4. USB PORT SELECTION POPUP */}
       {showUsbPortSelection && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Close Button */}
-            <button
-              onClick={() => setShowUsbPortSelection(false)}
-              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center hover:bg-gray-200 rounded-full transition-colors z-10"
-              style={{ backgroundColor: 'rgba(0,0,0,0.1)' }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#000"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1694,25 +1640,7 @@ export default function Playground() {
       {/* 5. BLUETOOTH INSTRUCTIONS POPUP */}
       {showBluetoothInstructions && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Close Button */}
-            <button
-              onClick={() => setShowBluetoothInstructions(false)}
-              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center hover:bg-gray-200 rounded-full transition-colors z-10"
-              style={{ backgroundColor: 'rgba(0,0,0,0.1)' }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#000"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
@@ -1834,25 +1762,7 @@ export default function Playground() {
       {/* 6. BLUETOOTH DEVICE SELECTION POPUP */}
       {showBluetoothDeviceSelection && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300 relative">
-            {/* Close Button */}
-            <button
-              onClick={() => setShowBluetoothDeviceSelection(false)}
-              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center hover:bg-gray-200 rounded-full transition-colors z-10"
-              style={{ backgroundColor: 'rgba(0,0,0,0.1)' }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#000"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
+          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-2xl w-full mx-4 overflow-hidden border-2 border-blue-300">
             <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>

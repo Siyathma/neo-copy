@@ -52,18 +52,6 @@ function resolveMissionImage(raw?: string, meta?: MissionMeta): string | undefin
   if (!raw) return undefined;
   if (isHttp(raw)) return raw;           // already absolute
   if (raw.startsWith("/")) return raw;   // public/ asset
-  
-  // For Mission 2, prefer GIF over PNG only for step1-image (since step2-image.gif doesn't exist)
-  if (meta?.mission_uid === "02" || meta?.mission_uid === "2") {
-    // Only convert step1-image.png to step1-image.gif (step2 should use PNG)
-    if (raw.toLowerCase().endsWith('.png') && raw.toLowerCase().includes('step1-image')) {
-      const gifFilename = raw.replace(/\.png$/i, '.gif');
-      const gifUrl = storagePublicUrl(meta?.assets_bucket, meta?.assets_prefix, gifFilename);
-      console.log(`🎯 [resolveMissionImage] Mission 2: Using GIF for step1-image: ${gifFilename}`);
-      return gifUrl;
-    }
-  }
-  
   // treat as filename inside assets/images
   return storagePublicUrl(meta?.assets_bucket, meta?.assets_prefix, raw);
 }
@@ -103,21 +91,17 @@ export function normalizeMissionFromJson(meta: MissionMeta, json: any): Normaliz
       : pickLayoutByUid(mission_uid);
 
   const steps: NormalizedStep[] = Array.isArray(json?.steps)
-    ? json.steps.map((s: any, idx: number) => {
-        const resolvedImage = resolveMissionImage(s?.image, meta);
-        console.log(`🎯 [normalizeMission] Step ${idx + 1}: original="${s?.image}", resolved="${resolvedImage}"`);
-        return {
-          title: s?.title ?? `Step ${idx + 1}`,
-          text: s?.instruction ?? s?.description ?? "",
-          note: s?.note ?? "",
-          image: resolvedImage,
-          points: s?.points,
-          mcq: s?.mcq,
-          blocks: s?.blocks,
-          tryThis: s?.tryThis,
-          whyItWorks: s?.whyItWorks,
-        };
-      })
+    ? json.steps.map((s: any, idx: number) => ({
+        title: s?.title ?? `Step ${idx + 1}`,
+        text: s?.instruction ?? s?.description ?? "",
+        note: s?.note ?? "",
+        image: resolveMissionImage(s?.image, meta),
+        points: s?.points,
+        mcq: s?.mcq,
+        blocks: s?.blocks,
+        tryThis: s?.tryThis,
+        whyItWorks: s?.whyItWorks,
+      }))
     : [];
 
   const timeAllocated = json?.mission_time
