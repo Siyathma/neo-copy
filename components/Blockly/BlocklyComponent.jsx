@@ -1412,7 +1412,7 @@ const BlocklyComponent = (
         }}
       >
         {/* Tab Navigation */}
-        <div className="absolute top-4 right-4 flex items-center gap-0 z-20" style={{ top: '16px', right: '16px' }}>
+        <div className="absolute top-0 right-4 m-2 flex items-center gap-0 z-20">
 
           <button
             onClick={() => handleTabSwitch("Blocks")}

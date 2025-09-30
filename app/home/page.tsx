@@ -367,9 +367,6 @@ export default function HomePage() {
 
       if (userData?._id) {
         try {
-          // Add a small delay to ensure database has been updated
-          await new Promise((resolve) => setTimeout(resolve, 500));
-
           // Import the getUserProgress function
           const { getUserProgress } = await import("@/utils/queries");
 
@@ -585,35 +582,35 @@ export default function HomePage() {
             </button>
           </div>
           {/* Project of the week - new layout */}
-          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-2xl w-full">
+          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full">
             {/* Left: Text */}
-            <div className="flex flex-col justify-center p-3 sm:p-4 md:p-5 flex-1 min-w-0 sm:min-w-[180px] h-full">
-              <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
-                <span className="w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-black shadow-lg">
+            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px] h-full">
+              <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4">
+                <span className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-black shadow-lg">
                   <Image
                     src="/project-week-icon.png"
                     alt="project-week-icon"
-                    width={14}
-                    height={14}
-                    className="sm:w-[18px] sm:h-[18px]"
+                    width={18}
+                    height={18}
+                    className="sm:w-[22px] sm:h-[22px]"
                   />
                 </span>
-                <span className="text-xs sm:text-sm md:text-base font-medium text-[#222E3A]">
+                <span className="text-sm sm:text-base md:text-lg font-medium text-[#222E3A]">
                   Project of the week
                 </span>
               </div>
-              <div className="text-base sm:text-lg md:text-xl font-extrabold text-[#222E3A] mb-1 sm:mb-2">
-                Boxing Champion
+              <div className="text-lg sm:text-xl md:text-2xl font-extrabold text-[#222E3A] mb-1 sm:mb-2">
+                Boxing Champ
               </div>
-              <div className="text-xs sm:text-sm text-[#555] font-normal">
-                Create an interactive boxing game using Magicbit Neo sensors and learn about motion detection and game programming.
+              <div className="text-sm sm:text-base text-[#555] font-normal">
+                Lorem ipsum dolor sit amet consectetur.
               </div>
             </div>
             {/* Right: Image */}
-            <div className="flex-shrink-0 w-full sm:w-[200px] md:w-[240px] lg:w-[260px] h-[160px] sm:h-[180px] md:h-[200px] relative overflow-hidden m-0 p-0">
+            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0">
               <Image
                 src="/project-image-4.png"
-                alt="Boxing Champion Project"
+                alt="Project of the Week"
                 fill
                 className="object-cover"
                 style={{

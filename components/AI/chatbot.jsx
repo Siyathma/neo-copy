@@ -5,7 +5,6 @@ import chatbotImg from '@/assets/chatbot.png';
 import ChatBubbleSVG from "@/assets/chat-bubble.svg";
 import Image from 'next/image';
 import { useUser } from '@/context/UserContext';
-// import html2canvas from 'html2canvas';
 
 export default function AIChatbot({ position = "right", workspaceRef, onClose, username = "there", userAge = null, visible = true }) {
   // Import useUser to access registrationData and userData
@@ -25,204 +24,7 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
   const [showHelperBubble, setShowHelperBubble] = useState(true);
   // Hint system state
   const [hintLevel, setHintLevel] = useState(1); // 1, 2, or 3 (reveal)
-  // Screenshot state
-  const [screenshots, setScreenshots] = useState([]);
-  // Button selection state
-  const [selectedButton, setSelectedButton] = useState(null);
   
-  // Function to handle button clicks with visual feedback
-  const handleButtonClick = async (buttonType, message, captureScreenshotForHelp = false) => {
-    // Set visual selection state (keep blue until reply)
-    setSelectedButton(buttonType);
-    
-    // Expand chat if collapsed
-    if (!isExpanded) {
-      setIsExpanded(true);
-      setShowHelperBubble(false);
-      setShowFirstTimeTip(true);
-    }
-    
-    // Don't set input text - keep input area empty like Gemini
-    // Send message immediately without showing text in input
-    await handleSendDirect(message, captureScreenshotForHelp);
-  };
-
-  // Function to send message directly without showing in input
-  const handleSendDirect = async (message, captureScreenshotForHelp = false) => {
-    // Capture screenshot if this is a help/debug request
-    let screenshot = null;
-    if (captureScreenshotForHelp || message.toLowerCase().includes('help') || message.toLowerCase().includes('debug')) {
-      console.log('📸 Capturing screenshot for help/debug request...');
-      screenshot = await captureScreenshot();
-      if (screenshot) {
-        setScreenshots((prev) => [...prev, screenshot]);
-      }
-    }
-
-    const userMessage = { 
-      role: "user", 
-      text: message,
-      screenshot: screenshot ? screenshot.id : null
-    };
-    setMessages((prev) => [...prev, userMessage]);
-    setLoading(true);
-
-    const localResponse = handleCommand(message);
-    console.log(`🔍 Local response: ${localResponse ? 'FOUND' : 'NULL'}`);
-    if (localResponse) {
-      console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
-      setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
-      // Clear selection and loading immediately after local response
-      setSelectedButton(null);
-      setLoading(false);
-      return;
-    }
-
-    console.log(`⚠️ No local pattern matched, falling back to Gemini AI`);
-    // Continue with Gemini API call...
-    try {
-      const apiKey = "AIzaSyD2o7sXV8577lISSvLVG4YbQkXdNM5zh-Q";
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-
-      // Get current workspace XML
-      const currentXML = getCurrentWorkspaceXML();
-      const currentXMLString = currentXML ? Blockly.Xml.domToText(currentXML) : "No existing blocks";
-      
-      // Get user complexity level for age-appropriate responses
-      const complexity = getResponseComplexity();
-
-      const payload = {
-        contents: [{
-          role: "user",
-          parts: [{
-            text: `You are a Blockly assistant for Magicbit robot programming ONLY. 
-
-**CRITICAL: If the user asks about anything OTHER than robot programming (like recipes, weather, news, games, etc.), respond with exactly this message:**
-"OFF_TOPIC_REDIRECT"
-
-Current workspace XML: ${currentXMLString}
-
-User message: ${message}
-
-Complexity level: ${complexity}
-
-Respond with helpful robot programming guidance.`
-          }]
-        }],
-        generationConfig: {
-          temperature: 0.7,
-          topK: 40,
-          topP: 0.95,
-          maxOutputTokens: 2048,
-        }
-      };
-
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`);
-      }
-
-      const data = await response.json();
-      const aiAnswer = data.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I couldn't generate a response.";
-      
-      console.log("🤖 AI Answer:", aiAnswer);
-
-      // Check if AI detected off-topic request
-      if (aiAnswer.trim() === "OFF_TOPIC_REDIRECT") {
-        setMessages((prev) => [...prev, { role: "ai", text: generateRedirectResponse(message) }]);
-        // Clear selection and loading immediately after off-topic response
-        setSelectedButton(null);
-        setLoading(false);
-        return;
-      }
-
-      // Process XML blocks if found
-      const xmlMatch = aiAnswer.match(/<xml[^>]*>[\s\S]*?<\/xml>/i);
-      if (xmlMatch) {
-        const xmlString = xmlMatch[0];
-        console.log("🔍 XML detected in response:", xmlString);
-        
-        try {
-          const xml = Blockly.Xml.textToDom(xmlString);
-          const success = updateWorkspaceFromXML(xml);
-          
-          if (success) {
-            setMessages((prev) => [...prev, { role: "ai", text: "✅ Workspace updated with new blocks!" }]);
-          } else {
-            setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
-          }
-          // Clear selection and loading immediately after XML response
-          setSelectedButton(null);
-          setLoading(false);
-        } catch (err) {
-          console.error("XML Parse Error:", err);
-          setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
-          // Clear selection and loading immediately after XML error
-          setSelectedButton(null);
-          setLoading(false);
-        }
-      } else {
-        // Show text response
-        setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
-        // Clear selection and loading immediately after text response
-        setSelectedButton(null);
-        setLoading(false);
-      }
-    } catch (err) {
-      console.error("❌ AI API Error:", err);
-      setMessages((prev) => [
-        ...prev,
-        { role: "ai", text: "⚠️ Sorry, an AI error occurred. Please try again later." },
-      ]);
-      // Clear selection and loading immediately after error
-      setSelectedButton(null);
-      setLoading(false);
-    }
-  };
-
-  // Function to capture screenshot of the workspace
-  const captureScreenshot = async () => {
-    try {
-      // Find the main workspace container
-      const workspaceElement = document.querySelector('.blockly-workspace');
-      if (!workspaceElement) {
-        console.warn('Workspace element not found for screenshot');
-        return null;
-      }
-
-      // Capture screenshot
-      const canvas = await html2canvas(workspaceElement, {
-        backgroundColor: '#ffffff',
-        scale: 0.5, // Reduce size for better performance
-        useCORS: true,
-        allowTaint: true,
-        logging: false
-      });
-
-      // Convert to data URL
-      const screenshotDataUrl = canvas.toDataURL('image/png');
-      
-      // Generate unique ID for the screenshot
-      const screenshotId = `screenshot_${Date.now()}`;
-      
-      return {
-        id: screenshotId,
-        dataUrl: screenshotDataUrl,
-        timestamp: new Date().toISOString()
-      };
-    } catch (error) {
-      console.error('Error capturing screenshot:', error);
-      return null;
-    }
-  };
-
   // Function to determine response complexity based on user age
   const getResponseComplexity = () => {
     // Try to get age from multiple sources
@@ -1879,25 +1681,11 @@ I only help with Magicbit robot programming. I can't help with recipes, weather,
   return null;
 };
 
-const handleSend = async (e, captureScreenshotForHelp = false) => {
+const handleSend = async (e) => {
   if (e && e.preventDefault) e.preventDefault();
   if (!input.trim()) return;
 
-  // Capture screenshot if this is a help/debug request
-  let screenshot = null;
-  if (captureScreenshotForHelp || input.toLowerCase().includes('help') || input.toLowerCase().includes('debug')) {
-    console.log('📸 Capturing screenshot for help/debug request...');
-    screenshot = await captureScreenshot();
-    if (screenshot) {
-      setScreenshots((prev) => [...prev, screenshot]);
-    }
-  }
-
-  const userMessage = { 
-    role: "user", 
-    text: input,
-    screenshot: screenshot ? screenshot.id : null
-  };
+  const userMessage = { role: "user", text: input };
   setMessages((prev) => [...prev, userMessage]);
   setInput("");
   setLoading(true);
@@ -2135,19 +1923,16 @@ generationConfig: {
     } else {
       setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
     }
-    setLoading(false);
     return;
   } catch (err) {
     console.error("XML Parse Error:", err);
     setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
-    setLoading(false);
     return;
     }
 } else {
   // If no XML was extracted, show the text response
   console.log("🔍 No XML detected in response - showing text response");
   setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
-  setLoading(false);
 }
   } catch (err) {
     console.error("❌ AI API Error:", err);
@@ -2162,8 +1947,8 @@ generationConfig: {
       ...prev,
       { role: "ai", text: "⚠️ Sorry, an AI error occurred. Please try again later." },
     ]);
-    setLoading(false);
   }
+  setLoading(false);
 };
 
   // Don't render if not visible
@@ -2296,40 +2081,6 @@ generationConfig: {
                   <div className="message-content">
                     {msg.role === 'ai' ? formatAIMessage(msg.text) : msg.text}
                   </div>
-                  
-                  {/* Display screenshot if this user message has one */}
-                  {msg.role === 'user' && msg.screenshot && (
-                    <div className="screenshot-container">
-                      {(() => {
-                        const screenshot = screenshots.find(s => s.id === msg.screenshot);
-                        return screenshot ? (
-                          <div className="screenshot-wrapper">
-                            <img 
-                              src={screenshot.dataUrl} 
-                              alt="Workspace screenshot" 
-                              className="screenshot-image"
-                              style={{
-                                maxWidth: '100%',
-                                maxHeight: '200px',
-                                borderRadius: '8px',
-                                border: '2px solid #e0e0e0',
-                                marginTop: '8px'
-                              }}
-                            />
-                            <div className="screenshot-label" style={{
-                              fontSize: '12px',
-                              color: '#666',
-                              marginTop: '4px',
-                              textAlign: 'center'
-                            }}>
-                              📸 Workspace screenshot captured
-                            </div>
-                          </div>
-                        ) : null;
-                      })()}
-                    </div>
-                  )}
-                  
                   <div className="message-time">
                     {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </div>
@@ -2370,54 +2121,42 @@ generationConfig: {
           <div className="smart-chips-container">
             <div className="smart-chips">
               <button
-                className={`smart-chip ${selectedButton === 'debug' ? 'selected' : ''}`}
-                onClick={() => handleButtonClick('debug', "debug my blocks", true)}
-                title="Analyze blocks for issues"
-                style={{
-                  backgroundColor: selectedButton === 'debug' ? '#4285f4' : '',
-                  color: selectedButton === 'debug' ? 'white' : '',
-                  transform: selectedButton === 'debug' ? 'scale(1.05)' : '',
-                  transition: 'all 0.3s ease'
+                className="smart-chip"
+                onClick={() => {
+                  setInput("debug my blocks");
+                  handleSend({ preventDefault: () => {} });
                 }}
+                title="Analyze blocks for issues"
               >
                 🔍 Debug
               </button>
               <button
-                className={`smart-chip ${selectedButton === 'hint' ? 'selected' : ''}`}
-                onClick={() => handleButtonClick('hint', "give me a hint")}
-                title={`Get hint (Level ${hintLevel})`}
-                style={{
-                  backgroundColor: selectedButton === 'hint' ? '#4285f4' : '',
-                  color: selectedButton === 'hint' ? 'white' : '',
-                  transform: selectedButton === 'hint' ? 'scale(1.05)' : '',
-                  transition: 'all 0.3s ease'
+                className="smart-chip"
+                onClick={() => {
+                  setInput("give me a hint");
+                  handleSend({ preventDefault: () => {} });
                 }}
+                title={`Get hint (Level ${hintLevel})`}
               >
                 💡 Hint {hintLevel}
               </button>
               <button
-                className={`smart-chip ${selectedButton === 'explain' ? 'selected' : ''}`}
-                onClick={() => handleButtonClick('explain', "explain these blocks")}
-                title="Explain what blocks do"
-                style={{
-                  backgroundColor: selectedButton === 'explain' ? '#4285f4' : '',
-                  color: selectedButton === 'explain' ? 'white' : '',
-                  transform: selectedButton === 'explain' ? 'scale(1.05)' : '',
-                  transition: 'all 0.3s ease'
+                className="smart-chip"
+                onClick={() => {
+                  setInput("explain these blocks");
+                  handleSend({ preventDefault: () => {} });
                 }}
+                title="Explain what blocks do"
               >
                 📚 Explain
               </button>
               <button
-                className={`smart-chip ${selectedButton === 'help' ? 'selected' : ''}`}
-                onClick={() => handleButtonClick('help', "help", true)}
-                title="Show available commands"
-                style={{
-                  backgroundColor: selectedButton === 'help' ? '#4285f4' : '',
-                  color: selectedButton === 'help' ? 'white' : '',
-                  transform: selectedButton === 'help' ? 'scale(1.05)' : '',
-                  transition: 'all 0.3s ease'
+                className="smart-chip"
+                onClick={() => {
+                  setInput("help");
+                  handleSend({ preventDefault: () => {} });
                 }}
+                title="Show available commands"
               >
                 ❓ Help
               </button>
@@ -2427,55 +2166,6 @@ generationConfig: {
 
           {/* Input area */}
           <div className="input-container">
-            {/* Selected tool indicator - like Gemini */}
-            {selectedButton && (
-              <div className="selected-tool-indicator" style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '6px 10px',
-                backgroundColor: '#e8f0fe',
-                border: '1px solid #4285f4',
-                borderRadius: '20px',
-                marginBottom: '8px',
-                fontSize: '13px',
-                color: '#1a73e8',
-                width: 'fit-content'
-              }}>
-                <div style={{
-                  width: '20px',
-                  height: '20px',
-                  borderRadius: '50%',
-                  backgroundColor: '#4285f4',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '12px'
-                }}>
-                  {selectedButton === 'debug' && '🔍'}
-                  {selectedButton === 'hint' && '💡'}
-                  {selectedButton === 'explain' && '📚'}
-                  {selectedButton === 'help' && '❓'}
-                </div>
-                <span style={{ fontWeight: '500', fontSize: '12px' }}>
-                  {selectedButton === 'debug' && 'Debug Tool'}
-                  {selectedButton === 'hint' && 'Hint Tool'}
-                  {selectedButton === 'explain' && 'Explain Tool'}
-                  {selectedButton === 'help' && 'Help Tool'}
-                </span>
-                {loading && (
-                  <div style={{
-                    width: '12px',
-                    height: '12px',
-                    border: '2px solid #4285f4',
-                    borderTop: '2px solid transparent',
-                    borderRadius: '50%',
-                    animation: 'spin 1s linear infinite'
-                  }}></div>
-                )}
-              </div>
-            )}
-            
             <div className="input-wrapper">
               <input
                 type="text"
@@ -2509,14 +2199,6 @@ generationConfig: {
           </div>
         </div>
       )}
-      
-      {/* CSS for loading animation */}
-      <style jsx>{`
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   );
 }

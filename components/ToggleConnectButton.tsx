@@ -38,35 +38,14 @@ export default function ToggleConnectButton({
   }, [showDropdown]);
 
   const handleConnectionTypeClick = () => {
-    // Always show dropdown when clicking the icon, regardless of connection status
-    // This allows users to change connection type even when connected
-    setShowDropdown(!showDropdown);
+    if (connectionStatus === "disconnected") {
+      setShowDropdown(!showDropdown);
+    }
   };
 
   const handleConnectionTypeSelect = (type: "bluetooth" | "serial" | "none") => {
     setShowDropdown(false);
-    
-    // If user is currently connected and selects a different type, disconnect first
-    if (connectionStatus === "connected" && type !== connectionType) {
-      onToggle(false);
-      // Wait a moment for disconnection, then change type and reconnect
-      setTimeout(() => {
-        onConnectionTypeChange?.(type);
-        if (type !== "none") {
-          setTimeout(() => {
-            onToggle(true);
-          }, 100);
-        }
-      }, 500);
-    } else {
-      // Normal flow: change type and connect if not "none"
-      onConnectionTypeChange?.(type);
-      if (type !== "none" && connectionStatus === "disconnected") {
-        setTimeout(() => {
-          onToggle(true);
-        }, 100);
-      }
-    }
+    onConnectionTypeChange?.(type);
   };
 
   const handleConnectClick = () => {
@@ -162,7 +141,7 @@ export default function ToggleConnectButton({
       </button>
 
       {/* Dropdown Menu */}
-      {showDropdown && (
+      {showDropdown && connectionStatus === "disconnected" && (
         <div
           className="absolute top-full right-0 xl:left-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-[#E0E6ED] z-50 overflow-hidden opacity-92"
           onClick={handleDropdownClick}
