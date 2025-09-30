@@ -25,6 +25,214 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
   // Hint system state
   const [hintLevel, setHintLevel] = useState(1); // 1, 2, or 3 (reveal)
   
+  // Function to refresh chat - reset to initial state
+  const refreshChat = () => {
+    setMessages([
+      {
+        role: "ai",
+        text: `Hi ${username}! I'm your AI assistant. How can I help you with Magicbit blocks today?`,
+      },
+    ]);
+    setScreenshots([]);
+    setSelectedButton(null);
+    setHintLevel(1);
+    setInput('');
+    setLoading(false);
+  };
+
+  // Function to handle button clicks with visual feedback
+  const handleButtonClick = async (buttonType, message, captureScreenshotForHelp = false) => {
+    // Set visual selection state (keep blue until reply)
+    setSelectedButton(buttonType);
+    
+    // Expand chat if collapsed
+    if (!isExpanded) {
+      setIsExpanded(true);
+      setShowHelperBubble(false);
+      setShowFirstTimeTip(true);
+    }
+    
+    // Don't set input text - keep input area empty like Gemini
+    // Send message immediately without showing text in input
+    await handleSendDirect(message, captureScreenshotForHelp);
+  };
+
+  // Function to send message directly without showing in input
+  const handleSendDirect = async (message, captureScreenshotForHelp = false) => {
+    // Capture screenshot if this is a help/debug request
+    let screenshot = null;
+    if (captureScreenshotForHelp || message.toLowerCase().includes('help') || message.toLowerCase().includes('debug')) {
+      console.log('📸 Capturing screenshot for help/debug request...');
+      screenshot = await captureScreenshot();
+      if (screenshot) {
+        setScreenshots((prev) => [...prev, screenshot]);
+      }
+    }
+
+    const userMessage = { 
+      role: "user", 
+      text: message,
+      screenshot: screenshot ? screenshot.id : null
+    };
+    setMessages((prev) => [...prev, userMessage]);
+    setLoading(true);
+
+    const localResponse = handleCommand(message);
+    console.log(`🔍 Local response: ${localResponse ? 'FOUND' : 'NULL'}`);
+    if (localResponse) {
+      console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
+      setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
+      // Clear selection and loading immediately after local response
+      setSelectedButton(null);
+      setLoading(false);
+      return;
+    }
+
+    console.log(`⚠️ No local pattern matched, falling back to Gemini AI`);
+    // Continue with Gemini API call...
+    try {
+      const apiKey = "AIzaSyD2o7sXV8577lISSvLVG4YbQkXdNM5zh-Q";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+      // Get current workspace XML
+      const currentXML = getCurrentWorkspaceXML();
+      const currentXMLString = currentXML ? Blockly.Xml.domToText(currentXML) : "No existing blocks";
+      
+      // Get user complexity level for age-appropriate responses
+      const complexity = getResponseComplexity();
+
+      const payload = {
+        contents: [{
+          role: "user",
+          parts: [{
+            text: `You are a Blockly assistant for Magicbit robot programming ONLY. 
+
+**CRITICAL: If the user asks about anything OTHER than robot programming (like recipes, weather, news, games, etc.), respond with exactly this message:**
+"OFF_TOPIC_REDIRECT"
+
+Current workspace XML: ${currentXMLString}
+
+User message: ${message}
+
+Complexity level: ${complexity}
+
+Respond with helpful robot programming guidance.`
+          }]
+        }],
+        generationConfig: {
+          temperature: 0.7,
+          topK: 40,
+          topP: 0.95,
+          maxOutputTokens: 2048,
+        }
+      };
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error(`API request failed: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const aiAnswer = data.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I couldn't generate a response.";
+      
+      console.log("🤖 AI Answer:", aiAnswer);
+
+      // Check if AI detected off-topic request
+      if (aiAnswer.trim() === "OFF_TOPIC_REDIRECT") {
+        setMessages((prev) => [...prev, { role: "ai", text: generateRedirectResponse(message) }]);
+        // Clear selection and loading immediately after off-topic response
+        setSelectedButton(null);
+        setLoading(false);
+        return;
+      }
+
+      // Process XML blocks if found
+      const xmlMatch = aiAnswer.match(/<xml[^>]*>[\s\S]*?<\/xml>/i);
+      if (xmlMatch) {
+        const xmlString = xmlMatch[0];
+        console.log("🔍 XML detected in response:", xmlString);
+        
+        try {
+          const xml = Blockly.Xml.textToDom(xmlString);
+          const success = updateWorkspaceFromXML(xml);
+          
+          if (success) {
+            setMessages((prev) => [...prev, { role: "ai", text: "✅ Workspace updated with new blocks!" }]);
+          } else {
+            setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
+          }
+          // Clear selection and loading immediately after XML response
+          setSelectedButton(null);
+          setLoading(false);
+        } catch (err) {
+          console.error("XML Parse Error:", err);
+          setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
+          // Clear selection and loading immediately after XML error
+          setSelectedButton(null);
+          setLoading(false);
+        }
+      } else {
+        // Show text response
+        setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
+        // Clear selection and loading immediately after text response
+        setSelectedButton(null);
+        setLoading(false);
+      }
+    } catch (err) {
+      console.error("❌ AI API Error:", err);
+      setMessages((prev) => [
+        ...prev,
+        { role: "ai", text: "⚠️ Sorry, an AI error occurred. Please try again later." },
+      ]);
+      // Clear selection and loading immediately after error
+      setSelectedButton(null);
+      setLoading(false);
+    }
+  };
+
+  // Function to capture screenshot of the workspace
+  const captureScreenshot = async () => {
+    try {
+      // Find the main workspace container
+      const workspaceElement = document.querySelector('.blockly-workspace');
+      if (!workspaceElement) {
+        console.warn('Workspace element not found for screenshot');
+        return null;
+      }
+
+      // Capture screenshot
+      const canvas = await html2canvas(workspaceElement, {
+        backgroundColor: '#ffffff',
+        scale: 0.5, // Reduce size for better performance
+        useCORS: true,
+        allowTaint: true,
+        logging: false
+      });
+
+      // Convert to data URL
+      const screenshotDataUrl = canvas.toDataURL('image/png');
+      
+      // Generate unique ID for the screenshot
+      const screenshotId = `screenshot_${Date.now()}`;
+      
+      return {
+        id: screenshotId,
+        dataUrl: screenshotDataUrl,
+        timestamp: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error('Error capturing screenshot:', error);
+      return null;
+    }
+  };
+
   // Function to determine response complexity based on user age
   const getResponseComplexity = () => {
     // Try to get age from multiple sources
@@ -2159,6 +2367,23 @@ generationConfig: {
                 title="Show available commands"
               >
                 ❓ Help
+              </button>
+              <button
+                className={`smart-chip ${selectedButton === 'refresh' ? 'selected' : ''}`}
+                onClick={() => {
+                  setSelectedButton('refresh');
+                  refreshChat();
+                  setTimeout(() => setSelectedButton(null), 500);
+                }}
+                title="Start a new conversation"
+                style={{
+                  backgroundColor: selectedButton === 'refresh' ? '#4285f4' : '',
+                  color: selectedButton === 'refresh' ? 'white' : '',
+                  transform: selectedButton === 'refresh' ? 'scale(1.05)' : '',
+                  transition: 'all 0.3s ease'
+                }}
+              >
+                🔄 Refresh
               </button>
              
             </div>
