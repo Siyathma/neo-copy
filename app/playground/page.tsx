@@ -25,6 +25,8 @@ import ConnectionTypePopup from "@/components/ConnectionTypePopup";
 import BluetoothSetupPopup from "@/components/BluetoothSetupPopup";
 import DebugStepsPopup from "@/components/DebugStepsPopup";
 import FirmwareInstallPopup from "@/components/FirmwareInstallPopup";
+import USBPortSelectionPopup from "@/components/USBPortSelectionPopup";
+import USBDebugStepsPopup from "@/components/USBDebugStepsPopup";
 
 // Simple type declarations
 interface BluetoothGATT {
@@ -140,6 +142,8 @@ export default function Playground() {
   const [showDebugStepsPopup, setShowDebugStepsPopup] = useState(false);
   const [showFirmwareInstallPopup, setShowFirmwareInstallPopup] = useState(false);
   const [firmwareInstalled, setFirmwareInstalled] = useState(false);
+  const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] = useState(false);
+  const [showUSBDebugStepsPopup, setShowUSBDebugStepsPopup] = useState(false);
 
   // Dashboard widget state
   const [widgets, setWidgets] = useState<
@@ -688,15 +692,14 @@ export default function Playground() {
     }
   };
 
-  const handleConnectionTypeSelection = async (type: "bluetooth" | "usb") => {
+  const handleConnectionTypeSelection = (type: "bluetooth" | "usb") => {
     setShowConnectionTypePopup(false);
     if (type === "bluetooth") {
       onConnectionTypeChange("bluetooth");
       setShowBluetoothSetupPopup(true);
     } else {
       onConnectionTypeChange("serial");
-      // Directly show native browser serial port selection
-      await handleShowRealPortList();
+      setShowUSBPortSelectionPopup(true);
     }
   };
 
@@ -736,6 +739,8 @@ export default function Playground() {
   };
 
   const handleShowRealPortList = async () => {
+    setShowUSBPortSelectionPopup(false);
+    
     try {
       // Request serial port access using Web Serial API
       const navSerial = (navigator as any).serial;
@@ -764,7 +769,7 @@ export default function Playground() {
     } catch (err) {
       console.error('Serial port selection failed:', err);
       
-      // If user cancelled, just keep disconnected state
+      // If user cancelled, just reset connection state
       if (err instanceof Error && 
           (err.name === "NotFoundError" || err.name === "NotAllowedError")) {
         // User cancelled - reset connection state
@@ -777,6 +782,11 @@ export default function Playground() {
         alert('Failed to connect to USB port. Please check your device and try again.');
       }
     }
+  };
+
+  const handleUSBDebugSteps = () => {
+    setShowUSBPortSelectionPopup(false);
+    setShowUSBDebugStepsPopup(true);
   };
 
   useEffect(() => {
@@ -1881,6 +1891,32 @@ export default function Playground() {
         onFirmwareInstalled={handleFirmwareInstalled}
       />
 
+      {/* USB Port Selection Popup */}
+      <USBPortSelectionPopup
+        isOpen={showUSBPortSelectionPopup}
+        onClose={() => setShowUSBPortSelectionPopup(false)}
+        onBack={() => {
+          setShowUSBPortSelectionPopup(false);
+          setShowConnectionTypePopup(true);
+        }}
+        onPortSelected={() => {}}
+        onShowRealPortList={handleShowRealPortList}
+        onDebugSteps={handleUSBDebugSteps}
+      />
+
+      {/* USB Debug Steps Popup */}
+      <USBDebugStepsPopup
+        isOpen={showUSBDebugStepsPopup}
+        onClose={() => setShowUSBDebugStepsPopup(false)}
+        onBack={() => {
+          setShowUSBDebugStepsPopup(false);
+          setShowUSBPortSelectionPopup(true);
+        }}
+        onFirmwareInstall={() => {
+          setShowUSBDebugStepsPopup(false);
+          setShowFirmwareInstallPopup(true);
+        }}
+      />
     </>
   );
 }
