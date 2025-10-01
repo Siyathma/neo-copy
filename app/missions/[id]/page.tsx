@@ -32,7 +32,7 @@ export default function MissionPage({
   const missionId = (resolved?.id || "").toString();
 
   // ✅ All hooks at top-level (never inside if/try/catch)
-  const { sidebarCollapsed } = useSidebar();
+  const { sidebarCollapsed, setSidebarCollapsed } = useSidebar();
   const { userData } = useUser();
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -41,6 +41,17 @@ export default function MissionPage({
   const [showHeader, setShowHeader] = useState<boolean>(false);
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [showCountdown, setShowCountdown] = useState<boolean>(false);
+
+  // Auto-collapse sidebar for Mission 3 and higher
+  useEffect(() => {
+    const missionNumber = parseInt(missionId);
+    if (!isNaN(missionNumber) && missionNumber >= 3) {
+      console.log(
+        `🎯 [MissionPage] Auto-collapsing sidebar for Mission ${missionNumber}`
+      );
+      setSidebarCollapsed(true);
+    }
+  }, [missionId, setSidebarCollapsed]);
 
   // ✅ Single effect to fetch data; no hooks inside try/catch
   useEffect(() => {
