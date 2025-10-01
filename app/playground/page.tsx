@@ -27,6 +27,7 @@ import DebugStepsPopup from "@/components/DebugStepsPopup";
 import FirmwareInstallPopup from "@/components/FirmwareInstallPopup";
 import USBPortSelectionPopup from "@/components/USBPortSelectionPopup";
 import USBDebugStepsPopup from "@/components/USBDebugStepsPopup";
+import ClearOptionsPopup from "@/components/ClearOptionsPopup";
 
 // Simple type declarations
 interface BluetoothGATT {
@@ -144,6 +145,7 @@ export default function Playground() {
   const [firmwareInstalled, setFirmwareInstalled] = useState(false);
   const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] = useState(false);
   const [showUSBDebugStepsPopup, setShowUSBDebugStepsPopup] = useState(false);
+  const [showClearOptionsPopup, setShowClearOptionsPopup] = useState(false);
 
   // Dashboard widget state
   const [widgets, setWidgets] = useState<
@@ -592,6 +594,33 @@ export default function Playground() {
     }
   };
 
+  const clearBlocks = () => {
+    clearWorkspace();
+  };
+
+  const clearDevice = async () => {
+    try {
+      const clearCode = `
+from machine import Pin
+for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
+    Pin(i, Pin.OUT).value(0)
+`;
+      
+      if (connectionType === "bluetooth" && isConnected) {
+        await bluetoothUpload(clearCode, writeCharacteristicRef.current);
+      } else if (connectionType === "serial" && isConnected) {
+        await usbUpload(clearCode, portRef);
+      }
+    } catch (error) {
+      console.error("Failed to clear device:", error);
+    }
+  };
+
+  const clearBoth = async () => {
+    clearWorkspace();
+    await clearDevice();
+  };
+
   // Simple upload code
   const uploadCode = async () => {
     // Prefer code from the active tab inside BlocklyComponent (edited Python when on Code tab)
@@ -935,6 +964,7 @@ export default function Playground() {
             connectionStatus={connectionStatus}
             setConnectionStatus={setConnectionStatus}
             onErase={clearWorkspace}
+            onEraseClick={() => setShowClearOptionsPopup(true)}
             onUndo={undoFunction || undefined}
             canUndo={canUndo}
             onConnectionTypeChange={handleConnectionTypeChangeWithPopup}
@@ -1916,6 +1946,15 @@ export default function Playground() {
           setShowUSBDebugStepsPopup(false);
           setShowFirmwareInstallPopup(true);
         }}
+      />
+
+      {/* Clear Options Popup */}
+      <ClearOptionsPopup
+        isOpen={showClearOptionsPopup}
+        onClose={() => setShowClearOptionsPopup(false)}
+        onClearBlocks={clearBlocks}
+        onClearDevice={clearDevice}
+        onClearBoth={clearBoth}
       />
     </>
   );

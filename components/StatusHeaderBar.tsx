@@ -16,6 +16,7 @@ interface HeaderProps {
   onRun?: () => void;
   onPause?: () => void;
   onErase?: () => void;
+  onEraseClick?: () => void;
   onUndo?: () => void;
   canUndo?: boolean;
   sidebarCollapsed?: boolean;
@@ -41,6 +42,7 @@ export default function Header({
   onRun,
   onPause,
   onErase,
+  onEraseClick,
   onUndo,
   canUndo = false,
   sidebarCollapsed: propSidebarCollapsed = false,
@@ -244,9 +246,9 @@ export default function Header({
 
               {/* Erase/Reset button */}
               <button
-                onClick={onErase}
+                onClick={isPlayground ? onEraseClick : onErase}
                 className="p-2 bg-[#BB23C9] hover:bg-[#f27aff] rounded-full transition-colors"
-                title="Erase"
+                title="Clear"
               >
                 <Image
                   src="/erase button.png"
