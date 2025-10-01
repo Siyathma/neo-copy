@@ -16,7 +16,6 @@ interface HeaderProps {
   onRun?: () => void;
   onPause?: () => void;
   onErase?: () => void;
-  onPowerUp?: () => void;
   onUndo?: () => void;
   canUndo?: boolean;
   sidebarCollapsed?: boolean;
@@ -42,7 +41,6 @@ export default function Header({
   onRun,
   onPause,
   onErase,
-  onPowerUp,
   onUndo,
   canUndo = false,
   sidebarCollapsed: propSidebarCollapsed = false,
@@ -211,28 +209,6 @@ export default function Header({
                   >
                     <path d="M3 7v6h6" />
                     <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
-                  </svg>
-                </button>
-              )}
-
-              {/* Power Up button - only for playground */}
-              {isPlayground && onPowerUp && (
-                <button
-                  onClick={onPowerUp}
-                  className="p-2 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] hover:from-[#0078D4] hover:to-[#0056A3] rounded-full transition-all duration-200 shadow-md hover:shadow-lg"
-                  title="Power Up - Select Connection Type"
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="white"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
                   </svg>
                 </button>
               )}

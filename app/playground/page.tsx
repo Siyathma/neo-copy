@@ -21,6 +21,10 @@ import AIChatbot from "@/components/AI/chatbot";
 import "@/components/AI/chatbot.css";
 import { useUser } from "@/context/UserContext";
 import UploadToast from "@/components/UploadToast";
+import ConnectionTypePopup from "@/components/ConnectionTypePopup";
+import BluetoothSetupPopup from "@/components/BluetoothSetupPopup";
+import DebugStepsPopup from "@/components/DebugStepsPopup";
+import FirmwareInstallPopup from "@/components/FirmwareInstallPopup";
 
 // Simple type declarations
 interface BluetoothGATT {
@@ -120,7 +124,6 @@ export default function Playground() {
   const [uploadToastType, setUploadToastType] = useState<
     "uploading" | "success" | "error"
   >("uploading");
-  const [showConnectionTypePopup, setShowConnectionTypePopup] = useState(false);
   const [showWelcomePopup, setShowWelcomePopup] = useState(false);
   const [showUsbInstructions, setShowUsbInstructions] = useState(false);
   const [showUsbPortSelection, setShowUsbPortSelection] = useState(false);
@@ -132,6 +135,11 @@ export default function Playground() {
     string | null
   >(null);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
+  const [showConnectionTypePopup, setShowConnectionTypePopup] = useState(false);
+  const [showBluetoothSetupPopup, setShowBluetoothSetupPopup] = useState(false);
+  const [showDebugStepsPopup, setShowDebugStepsPopup] = useState(false);
+  const [showFirmwareInstallPopup, setShowFirmwareInstallPopup] = useState(false);
+  const [firmwareInstalled, setFirmwareInstalled] = useState(false);
 
   // Dashboard widget state
   const [widgets, setWidgets] = useState<
@@ -630,51 +638,8 @@ export default function Playground() {
 
   const onConnectToggle = async (connected: boolean) => {
     if (connected) {
-      try {
-        if (connectionType === "bluetooth") {
-          setTryingToConnect(true);
-        } else {
-          // Serial connection - show connecting status first
-          setConnectionStatus("connecting");
-          setIsConnected(false);
-
-          try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const navSerial = (
-              navigator as unknown as {
-                serial: { requestPort: () => Promise<any> };
-              }
-            ).serial;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            let port = (portRef.current as any) || null;
-
-            // Request port selection if needed
-            if (!port || !port.readable || !port.writable) {
-              port = await navSerial.requestPort();
-              await port.open({ baudRate: 115200 });
-
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (portRef as any).current = port;
-            }
-
-            // Only set connected after successful port opening
-            setIsConnected(true);
-            setConnectionStatus("connected");
-
-            // Check for MicroPython and prompt installer if missing
-            const needs = await checkIfMicroPythonNeeded(port, undefined);
-            if (needs) setShowFirmwareModal(true);
-          } catch (error) {
-            console.error("Serial connection failed:", error);
-            setConnectionStatus("disconnected");
-            setIsConnected(false);
-            throw error; // Re-throw to be caught by outer catch
-          }
-        }
-      } catch {
-        setConnectionStatus("disconnected");
-        setIsConnected(false);
-      }
+      // Show connection type popup instead of directly connecting
+      setShowConnectionTypePopup(true);
     } else {
       setConnectionStatus("disconnecting");
 
@@ -720,6 +685,97 @@ export default function Playground() {
     if (type === "none") {
       setConnectionStatus("disconnected");
       setIsConnected(false);
+    }
+  };
+
+  const handleConnectionTypeSelection = async (type: "bluetooth" | "usb") => {
+    setShowConnectionTypePopup(false);
+    if (type === "bluetooth") {
+      onConnectionTypeChange("bluetooth");
+      setShowBluetoothSetupPopup(true);
+    } else {
+      onConnectionTypeChange("serial");
+      // Directly show native browser serial port selection
+      await handleShowRealPortList();
+    }
+  };
+
+  // Show connection type popup when connection type is changed to "none" or when first connecting
+  const handleConnectionTypeChangeWithPopup = (type: "bluetooth" | "serial" | "none") => {
+    if (type === "none") {
+      onConnectionTypeChange(type);
+    } else {
+      // Show the popup for bluetooth or serial selection
+      setShowConnectionTypePopup(true);
+    }
+  };
+
+  // Bluetooth setup popup handlers
+  const handleScanForDevices = async () => {
+    setShowBluetoothSetupPopup(false);
+    setTryingToConnect(true);
+    // This will trigger the existing Bluetooth connection flow
+  };
+
+  const handleDebugSteps = () => {
+    setShowBluetoothSetupPopup(false);
+    setShowDebugStepsPopup(true);
+  };
+
+  // Firmware install popup handlers
+  const handleFirmwareInstallClick = () => {
+    setShowDebugStepsPopup(false);
+    setShowFirmwareInstallPopup(true);
+  };
+
+  const handleFirmwareInstalled = () => {
+    setFirmwareInstalled(true);
+    setShowFirmwareInstallPopup(false);
+    // After firmware is installed, show connection type popup
+    setShowConnectionTypePopup(true);
+  };
+
+  const handleShowRealPortList = async () => {
+    try {
+      // Request serial port access using Web Serial API
+      const navSerial = (navigator as any).serial;
+      if (!navSerial) {
+        throw new Error('Web Serial API not supported in this browser');
+      }
+
+      // Show browser's native serial port selection dialog
+      const port = await navSerial.requestPort();
+      
+      // Open the port
+      await port.open({ baudRate: 115200 });
+      
+      // Store the port reference
+      portRef.current = port;
+      
+      // Set connection status
+      setIsConnected(true);
+      setConnectionStatus("connected");
+      setSelectedUsbPort(port.getInfo().usbProductName || "USB Serial Port");
+      
+      // Check for MicroPython and prompt installer if needed
+      const needs = await checkIfMicroPythonNeeded(port, undefined);
+      if (needs) setShowFirmwareModal(true);
+      
+    } catch (err) {
+      console.error('Serial port selection failed:', err);
+      
+      // If user cancelled, just keep disconnected state
+      if (err instanceof Error && 
+          (err.name === "NotFoundError" || err.name === "NotAllowedError")) {
+        // User cancelled - reset connection state
+        setIsConnected(false);
+        setConnectionStatus("disconnected");
+      } else {
+        // Other error - show error and reset
+        setIsConnected(false);
+        setConnectionStatus("disconnected");
+        alert('Failed to connect to USB port. Please check your device and try again.');
+      }
     }
   };
 
@@ -871,10 +927,9 @@ export default function Playground() {
             onErase={clearWorkspace}
             onUndo={undoFunction || undefined}
             canUndo={canUndo}
-            onConnectionTypeChange={onConnectionTypeChange}
+            onConnectionTypeChange={handleConnectionTypeChangeWithPopup}
             connectionType={connectionType}
             isUploading={isUploading}
-            onPowerUp={() => setShowConnectionTypePopup(true)}
           />
 
           {dashboardActive ? (
@@ -1185,210 +1240,27 @@ export default function Playground() {
               </div>
 
               <h2 className="text-xl font-bold text-gray-800 mb-2">
-                Power Up Robot!
+                Welcome to Playground!
               </h2>
               <p className="text-gray-600 mb-6 text-sm">
-                Welcome to the playground! Click the Power Up button to select
-                your connection type.
+                Welcome to the playground! Use the Connect button to connect your device and start building.
               </p>
 
               <button
                 onClick={() => {
                   setShowWelcomePopup(false);
-                  setShowConnectionTypePopup(true);
+                  localStorage.setItem("playground-welcome-seen", "true");
                 }}
-                className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base mb-3"
+                className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base"
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                </svg>
-                Power Up Now
-              </button>
-
-              <button
-                onClick={() => {
-                  setShowWelcomePopup(false);
-                }}
-                className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 transition-colors font-medium hover:bg-gray-100 rounded"
-              >
-                Skip for now
+                Get Started
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* 2. CONNECTION TYPE SELECTION POPUP */}
-      {showConnectionTypePopup && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 border-2 border-blue-300">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg
-                  width="32"
-                  height="32"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="2"
-                >
-                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                </svg>
-              </div>
-              <h2 className="text-2xl font-bold text-[#222E3A] mb-2">
-                Power Up
-              </h2>
-              <p className="text-gray-600">Choose your connection type</p>
-            </div>
-
-            <div className="space-y-4">
-              <button
-                onClick={() => {
-                  onConnectionTypeChange("bluetooth");
-                  setShowConnectionTypePopup(false);
-                  setShowBluetoothInstructions(true);
-                  // Mark welcome as seen when user selects connection
-                  localStorage.setItem("playground-welcome-seen", "true");
-                }}
-                className={`w-full p-4 rounded-xl border-2 transition-all duration-200 ${
-                  connectionType === "bluetooth"
-                    ? "border-[#00AEEF] bg-blue-50"
-                    : "border-gray-200 hover:border-gray-300"
-                }`}
-              >
-                <div className="flex items-center gap-4">
-                  <div
-                    className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                      connectionType === "bluetooth"
-                        ? "bg-[#00AEEF]"
-                        : "bg-gray-100"
-                    }`}
-                  >
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={connectionType === "bluetooth" ? "white" : "#666"}
-                      strokeWidth="2"
-                    >
-                      <path d="M6.5 6.5l11 11L12 23l-1-1-1-1 6-6-6-6 1-1 1-1 5.5 5.5z" />
-                      <path d="M17.5 6.5l-11 11L12 1l1 1 1 1-6 6 6 6-1 1-1 1-5.5-5.5z" />
-                    </svg>
-                  </div>
-                  <div className="text-left">
-                    <div className="font-semibold text-[#222E3A]">
-                      Bluetooth
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      Wireless connection
-                    </div>
-                  </div>
-                  {connectionType === "bluetooth" && (
-                    <div className="ml-auto">
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#00AEEF"
-                        strokeWidth="2"
-                      >
-                        <polyline points="20,6 9,17 4,12" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-              </button>
-
-              <button
-                onClick={() => {
-                  onConnectionTypeChange("serial");
-                  setShowConnectionTypePopup(false);
-                  setShowUsbInstructions(true);
-                  // Mark welcome as seen when user selects connection
-                  localStorage.setItem("playground-welcome-seen", "true");
-                }}
-                className={`w-full p-4 rounded-xl border-2 transition-all duration-200 ${
-                  connectionType === "serial"
-                    ? "border-[#00AEEF] bg-blue-50"
-                    : "border-gray-200 hover:border-gray-300"
-                }`}
-              >
-                <div className="flex items-center gap-4">
-                  <div
-                    className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                      connectionType === "serial"
-                        ? "bg-[#00AEEF]"
-                        : "bg-gray-100"
-                    }`}
-                  >
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={connectionType === "serial" ? "white" : "#666"}
-                      strokeWidth="2"
-                    >
-                      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                      <line x1="8" y1="21" x2="16" y2="21" />
-                      <line x1="12" y1="17" x2="12" y2="21" />
-                    </svg>
-                  </div>
-                  <div className="text-left">
-                    <div className="font-semibold text-[#222E3A]">USB</div>
-                    <div className="text-sm text-gray-600">
-                      Wired connection
-                    </div>
-                  </div>
-                  {connectionType === "serial" && (
-                    <div className="ml-auto">
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#00AEEF"
-                        strokeWidth="2"
-                      >
-                        <polyline points="20,6 9,17 4,12" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-              </button>
-            </div>
-
-            <div className="mt-6 flex gap-3">
-              <button
-                onClick={() => {
-                  setShowConnectionTypePopup(false);
-                }}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setShowConnectionTypePopup(false);
-                }}
-                className="flex-1 px-4 py-2 bg-[#00AEEF] text-white rounded-lg hover:bg-[#0078D4] transition-colors"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* 3. USB INSTRUCTIONS POPUP */}
+      {/* USB INSTRUCTIONS POPUP */}
       {showUsbInstructions && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center">
           <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-lg w-full mx-4 overflow-hidden border-2 border-blue-300">
@@ -1971,6 +1843,44 @@ export default function Playground() {
         type={uploadToastType}
         onClose={() => setShowUploadToast(false)}
       />
+
+      {/* Connection Type Selection Popup */}
+      <ConnectionTypePopup
+        isOpen={showConnectionTypePopup}
+        onClose={() => setShowConnectionTypePopup(false)}
+        onSelectConnection={handleConnectionTypeSelection}
+      />
+
+      {/* Bluetooth Setup Popup */}
+      <BluetoothSetupPopup
+        isOpen={showBluetoothSetupPopup}
+        onClose={() => setShowBluetoothSetupPopup(false)}
+        onScanForDevices={handleScanForDevices}
+        onDebugSteps={handleDebugSteps}
+      />
+
+      {/* Debug Steps Popup */}
+      <DebugStepsPopup
+        isOpen={showDebugStepsPopup}
+        onClose={() => setShowDebugStepsPopup(false)}
+        onBack={() => {
+          setShowDebugStepsPopup(false);
+          setShowBluetoothSetupPopup(true);
+        }}
+        onFirmwareInstall={handleFirmwareInstallClick}
+      />
+
+      {/* Firmware Install Popup */}
+      <FirmwareInstallPopup
+        isOpen={showFirmwareInstallPopup}
+        onClose={() => setShowFirmwareInstallPopup(false)}
+        onBack={() => {
+          setShowFirmwareInstallPopup(false);
+          setShowDebugStepsPopup(true);
+        }}
+        onFirmwareInstalled={handleFirmwareInstalled}
+      />
+
     </>
   );
 }
