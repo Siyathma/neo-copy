@@ -47,39 +47,62 @@ export default function MissionPage({
     let alive = true;
 
     async function load() {
+      console.log("🎯 [MissionPage] Starting to load mission:", missionId);
       try {
         setError(null);
         setLoading(true);
+        console.log("🎯 [MissionPage] Loading state set to true");
 
         // 1) Fetch mission meta
+        console.log("🎯 [MissionPage] Fetching mission meta...");
         const meta = await getMissionMeta(missionId);
+        console.log("🎯 [MissionPage] Mission meta fetched:", meta);
+
         if (!meta) {
           throw new Error(`Mission ${missionId} not found`);
         }
 
         // 2) Fetch mission JSON from Storage
+        console.log("🎯 [MissionPage] Fetching mission JSON from storage...");
         const json = await getMissionJsonPublic(
           meta.json_bucket,
           meta.object_path
         );
+        console.log("🎯 [MissionPage] Mission JSON fetched successfully");
 
         // 3) Normalize (resolves steps[].text/image, layout, intro, etc.)
+        console.log("🎯 [MissionPage] Normalizing mission data...");
         const normalized = normalizeMissionFromJson(meta, json);
+        console.log("🎯 [MissionPage] Mission normalized:", normalized);
 
-        if (!alive) return;
+        if (!alive) {
+          console.log(
+            "🎯 [MissionPage] Component unmounted, skipping state update"
+          );
+          return;
+        }
         setMission(normalized);
+        console.log("🎯 [MissionPage] Mission state updated successfully");
       } catch (e: any) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        console.error("[MissionDetails] fetch error:", e);
+        console.error("❌ [MissionDetails] fetch error:", e);
         if (!alive) return;
         setError(e?.message || "Failed to load mission");
       } finally {
-        if (alive) setLoading(false);
+        if (alive) {
+          setLoading(false);
+          console.log("🎯 [MissionPage] Loading state set to false");
+        }
       }
     }
 
+    console.log(
+      "🎯 [MissionPage] useEffect triggered for missionId:",
+      missionId
+    );
     load();
     return () => {
+      console.log("🎯 [MissionPage] Cleanup: Component unmounting");
       alive = false;
     };
   }, [missionId]);

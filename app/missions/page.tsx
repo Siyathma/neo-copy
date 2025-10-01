@@ -217,28 +217,75 @@ export default function MissionsPage() {
           return { ...m, isUnlocked };
         });
 
-        // OPTIMIZATION: Use Promise.all instead of Promise.allSettled for better performance
+        // PERFORMANCE OPTIMIZATION: Only fetch JSON for unlocked/completed missions + next 2 missions
+        // This dramatically reduces initial load time by not fetching all 14 JSONs
+        const currentMission = cachedUserData?.current_mission || 0;
+        const shouldFetchJson = (m: (typeof metas)[0]) => {
+          const missionNumber = parseInt(m.mission_uid);
+          // Fetch JSON for: completed missions, current mission, and next 2 missions
+          return missionNumber <= currentMission + 2;
+        };
+
+        const missionsToFetch =
+          missionsWithUnlockStatus.filter(shouldFetchJson).length;
+        console.log(
+          `⚡ [Performance] Fetching ${missionsToFetch}/${
+            metas.length
+          } mission JSONs (skipping ${
+            metas.length - missionsToFetch
+          } locked missions)`
+        );
+
         const settled = await Promise.allSettled(
           missionsWithUnlockStatus.map(async (m) => {
-            const j = await getMissionJsonPublic(m.json_bucket, m.object_path);
-            const norm = normalizeMissionFromJson(m, j);
+            // Only fetch JSON if needed (unlocked or soon to be unlocked)
+            if (shouldFetchJson(m)) {
+              const j = await getMissionJsonPublic(
+                m.json_bucket,
+                m.object_path
+              );
+              const norm = normalizeMissionFromJson(m, j);
 
-            // OPTIMIZATION: Calculate completion status without additional DB calls
-            let completed = false;
-            if (userData?._id && cachedUserData) {
+              // OPTIMIZATION: Calculate completion status without additional DB calls
+              let completed = false;
+              if (userData?._id && cachedUserData) {
+                const missionNumber = parseInt(m.mission_uid);
+                const currentMission = cachedUserData.current_mission || 0;
+                // A mission is completed if its number is less than or equal to current_mission
+                completed = missionNumber <= currentMission;
+              }
+
+              return {
+                ...norm,
+                id: m.mission_uid,
+                order_no: m.order_no,
+                isUnlocked: m.isUnlocked || false,
+                completed: completed,
+              } as MissionCard;
+            } else {
+              // Return lightweight placeholder for locked missions (no JSON fetch)
               const missionNumber = parseInt(m.mission_uid);
-              const currentMission = cachedUserData.current_mission || 0;
-              // A mission is completed if its number is less than or equal to current_mission
-              completed = missionNumber <= currentMission;
-            }
+              const completed =
+                userData?._id && cachedUserData
+                  ? missionNumber <= (cachedUserData.current_mission || 0)
+                  : false;
 
-            return {
-              ...norm,
-              id: m.mission_uid,
-              order_no: m.order_no,
-              isUnlocked: m.isUnlocked || false,
-              completed: completed,
-            } as MissionCard;
+              return {
+                id: m.mission_uid,
+                title: m.title || `Mission ${m.mission_uid}`,
+                missionPageImage: `/mission${m.mission_uid}-missionPageImage.png`,
+                missionDescription:
+                  m.description || `Complete previous missions to unlock`,
+                layout: "StandardMissionLayout" as const,
+                intro: { timeAllocated: "15 mins", image: undefined },
+                steps: [],
+                overlays: [],
+                order_no: m.order_no,
+                totalPoints: 0,
+                isUnlocked: m.isUnlocked || false,
+                completed: completed,
+              } as MissionCard;
+            }
           })
         );
 
@@ -301,18 +348,10 @@ export default function MissionsPage() {
     };
 
     fetchMissions();
-  }, [userData?._id, userData?.missionProgress, userData?.xp, refreshTrigger]);
+  }, [userData?._id, userData?.missionProgress, refreshTrigger]);
 
-  // Additional safety: Refresh missions when user data changes to ensure consistency
-  useEffect(() => {
-    if (userData?._id && missionList.length > 0) {
-      console.log(
-        "🎯 [Missions] User data changed, ensuring mission list consistency"
-      );
-      // Trigger a refresh to ensure mission status is up to date
-      setRefreshTrigger((prev) => prev + 1);
-    }
-  }, [userData?.missionProgress]);
+  // NOTE: Removed redundant useEffect that was causing double refreshes
+  // The handleMissionCompleted event handler already updates the mission list immediately
 
   // Global refresh function for mission completion
   useEffect(() => {
@@ -396,27 +435,55 @@ export default function MissionsPage() {
                   return { ...m, isUnlocked };
                 });
 
+                // Apply same lazy loading optimization as initial load
+                const shouldFetchJson = (m: (typeof metas)[0]) => {
+                  const missionNumber = parseInt(m.mission_uid);
+                  return missionNumber <= currentMission + 2;
+                };
+
                 const settled = await Promise.allSettled(
                   missionsWithUnlockStatus.map(async (m) => {
-                    const j = await getMissionJsonPublic(
-                      m.json_bucket,
-                      m.object_path
-                    );
-                    const norm = normalizeMissionFromJson(m, j);
                     const missionNumber = parseInt(m.mission_uid);
                     const currentMission = freshUserData.current_mission || 0;
                     const completed = missionNumber <= currentMission;
-                    console.log(
-                      `🎯 [Missions] Mission ${m.mission_uid}: completed=${completed}`
-                    );
 
-                    return {
-                      ...norm,
-                      id: m.mission_uid,
-                      order_no: m.order_no,
-                      isUnlocked: m.isUnlocked || false,
-                      completed: completed,
-                    } as MissionCard;
+                    // Only fetch JSON if needed (unlocked or soon to be unlocked)
+                    if (shouldFetchJson(m)) {
+                      const j = await getMissionJsonPublic(
+                        m.json_bucket,
+                        m.object_path
+                      );
+                      const norm = normalizeMissionFromJson(m, j);
+                      console.log(
+                        `🎯 [Missions] Mission ${m.mission_uid}: completed=${completed}`
+                      );
+
+                      return {
+                        ...norm,
+                        id: m.mission_uid,
+                        order_no: m.order_no,
+                        isUnlocked: m.isUnlocked || false,
+                        completed: completed,
+                      } as MissionCard;
+                    } else {
+                      // Return lightweight placeholder for locked missions
+                      return {
+                        id: m.mission_uid,
+                        title: m.title || `Mission ${m.mission_uid}`,
+                        missionPageImage: `/mission${m.mission_uid}-missionPageImage.png`,
+                        missionDescription:
+                          m.description ||
+                          `Complete previous missions to unlock`,
+                        layout: "StandardMissionLayout" as const,
+                        intro: { timeAllocated: "15 mins", image: undefined },
+                        steps: [],
+                        overlays: [],
+                        order_no: m.order_no,
+                        totalPoints: 0,
+                        isUnlocked: m.isUnlocked || false,
+                        completed: completed,
+                      } as MissionCard;
+                    }
                   })
                 );
 
