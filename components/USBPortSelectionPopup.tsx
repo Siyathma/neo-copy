@@ -1,5 +1,6 @@
 "use client";
-import React, { useState } from "react";
+import React from "react";
+import Image from "next/image";
 
 interface USBPortSelectionPopupProps {
   isOpen: boolean;
@@ -18,13 +19,7 @@ export default function USBPortSelectionPopup({
   onShowRealPortList,
   onDebugSteps,
 }: USBPortSelectionPopupProps) {
-  const [selectedPort, setSelectedPort] = useState<string>("USB Serial (COM5) - Paired");
-
   if (!isOpen) return null;
-
-  const handleConnect = () => {
-    onPortSelected(selectedPort);
-  };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center">
@@ -85,86 +80,21 @@ export default function USBPortSelectionPopup({
         {/* Content */}
         <div className="p-6">
           <div className="space-y-6">
-            {/* Port Selection Preview */}
-            <div className="bg-gray-900 rounded-lg p-4 border-2 border-gray-700">
-              <div className="space-y-4">
-                <h4 className="text-white font-medium text-sm">
-                  http://localhost:3001 wants to connect to a serial port
-                </h4>
-                
-                <div className="space-y-2">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="port"
-                      value="COM5 (COM3)"
-                      checked={selectedPort === "COM5 (COM3)"}
-                      onChange={(e) => setSelectedPort(e.target.value)}
-                      className="w-4 h-4 text-blue-600"
-                    />
-                    <span className="text-gray-300 text-sm">COM5 (COM3)</span>
-                  </label>
-                  
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="port"
-                      value="Bluetooth Peripheral Device (COM4)"
-                      checked={selectedPort === "Bluetooth Peripheral Device (COM4)"}
-                      onChange={(e) => setSelectedPort(e.target.value)}
-                      className="w-4 h-4 text-blue-600"
-                    />
-                    <span className="text-gray-300 text-sm">Bluetooth Peripheral Device (COM4)</span>
-                  </label>
-                  
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="port"
-                      value="USB Serial (COM5) - Paired"
-                      checked={selectedPort === "USB Serial (COM5) - Paired"}
-                      onChange={(e) => setSelectedPort(e.target.value)}
-                      className="w-4 h-4 text-blue-600"
-                    />
-                    <span className="text-gray-300 text-sm">USB Serial (COM5) - Paired</span>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-between pt-4">
-                  <div className="flex items-center gap-2">
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="gray"
-                      strokeWidth="2"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                      <line x1="12" y1="17" x2="12.01" y2="17" />
-                    </svg>
-                    <span className="text-gray-400 text-xs">
-                      This is how ports will appear in your browser when you click 'Show Real Port List'
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleConnect}
-                      className="px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-colors"
-                    >
-                      Connect
-                    </button>
-                    <button
-                      onClick={onClose}
-                      className="px-4 py-2 bg-gray-600 text-white text-sm rounded hover:bg-gray-700 transition-colors"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              </div>
+            {/* USB Connection Guide GIF */}
+            <div className="flex justify-center">
+              <Image 
+                src="/usb connect.gif" 
+                alt="USB Connection Guide" 
+                width={400}
+                height={300}
+                className="max-w-md h-auto rounded-lg shadow-lg border-2 border-gray-300"
+                unoptimized
+              />
             </div>
+
+            <p className="text-gray-700 text-sm text-center">
+              When you click 'Show Port List', your browser will display a dialog showing available serial ports. Select your Neo device to connect.
+            </p>
 
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3">
@@ -172,7 +102,7 @@ export default function USBPortSelectionPopup({
                 onClick={onShowRealPortList}
                 className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
               >
-                Show Real Port List
+                Show Port List
               </button>
               <button
                 onClick={onDebugSteps}
