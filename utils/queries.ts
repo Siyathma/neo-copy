@@ -1,4 +1,51 @@
 import { supabase } from "@/lib/supabaseClient";
+import { waitForReadyUser } from "./ensure";
+
+/**
+ * Ensure user_data row exists and fetch it using the robust chain waiting approach
+ * This handles the race condition by waiting for: session → user_profiles → user_data
+ */
+export async function ensureUserDataAndGet() {
+  try {
+    const { uid, userDataExists, profileExists } = await waitForReadyUser();
+
+    // If profile never appeared, bail early (surface a clear message in UI)
+    if (!profileExists) {
+      console.log("⚠️ [ensureUserDataAndGet] User profile not found, cannot proceed");
+      return { userData: null, ensured: false, reason: 'profile-missing' as const };
+    }
+
+    // If user_data didn't exist, we tried to create it; now fetch it
+    const { data, error, status } = await supabase
+      .from('user_data')
+      .select('*')
+      .eq('id', uid)
+      .maybeSingle();
+
+    if (status === 200 && data) {
+      const reason = userDataExists ? 'already' : 'created';
+      console.log(`✅ [ensureUserDataAndGet] User data ready (${reason}):`, data);
+      return { userData: data, ensured: true, reason };
+    }
+
+    // Last resort: return a neutral structure so UI doesn't crash
+    console.log("⚠️ [ensureUserDataAndGet] Fallback to default user data structure");
+    return { 
+      userData: { 
+        id: uid, 
+        current_mission: 0, 
+        xp: 0, 
+        total_time_spent: 0, 
+        k_level: 0 
+      }, 
+      ensured: false, 
+      reason: 'fallback' as const 
+    };
+  } catch (error) {
+    console.error("❌ [ensureUserDataAndGet] Error:", error);
+    return { userData: null, ensured: false, reason: 'error' as const };
+  }
+}
 
 export type MissionMeta = {
   mission_uid: string;
@@ -95,6 +142,58 @@ export async function getUserData(userId: string) {
   return data;
 }
 
+/**
+ * Robust progress update function that handles the "update affects 0 rows" issue
+ */
+export async function updateUserProgress(partial: {
+  current_mission?: number;
+  xp?: number;
+  total_time_spent?: number;
+  k_level?: number;
+}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const uid = session?.user?.id;
+  if (!uid) throw new Error('No session');
+
+  console.log("🔄 [updateUserProgress] Attempting to update progress:", partial);
+
+  // Try to update
+  let { data, error, status } = await supabase
+    .from('user_data')
+    .update(partial)
+    .eq('id', uid)
+    .select()
+    .maybeSingle();
+
+  const noRow =
+    status === 404 || status === 406 ||
+    (error && (error.code === 'PGRST116' || error.message?.includes('No rows')));
+
+  if (noRow) {
+    console.log("🔄 [updateUserProgress] Update failed (no row), ensuring existence chain...");
+    // Ensure existence chain
+    await ensureUserDataAndGet();
+    // Retry once
+    const retry = await supabase
+      .from('user_data')
+      .update(partial)
+      .eq('id', uid)
+      .select()
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+    status = retry.status;
+  }
+  
+  if (error) {
+    console.error("❌ [updateUserProgress] Final update error:", error);
+    throw error;
+  }
+  
+  console.log("✅ [updateUserProgress] Successfully updated:", data);
+  return data!;
+}
+
 export async function updateUserXP(userId: string, missionId: string, xpToAdd: number) {
   try {
     console.log(`🎯 [updateUserXP] User ${userId} attempting to complete mission ${missionId}`);
@@ -115,39 +214,14 @@ export async function updateUserXP(userId: string, missionId: string, xpToAdd: n
     await markMissionAsCompleted(userId, missionId);
     console.log(`🎯 [updateUserXP] Mission ${missionId} marked as completed`);
     
-    // First, try to get the current user data
-    let currentData;
-    try {
-      currentData = await getUserProgress(userId);
-    } catch (error) {
-      // If user doesn't exist, create a new record
-      console.log("User not found in user_data table, creating new record...");
-      const { data: newUser, error: createError } = await supabase
-        .from('user_data')
-        .insert({
-          id: userId,
-          current_mission: 0,
-          xp: 0,
-          total_time_spent: 0,
-          k_level: 0
-        })
-        .select()
-        .single();
-      
-      if (createError) {
-        console.error("Error creating user record:", createError);
-        throw createError;
-      }
-      
-      currentData = newUser;
-    }
-
-    if (!currentData) {
-      throw new Error("Failed to get or create user data");
+    // Ensure user data exists and get it
+    const { userData } = await ensureUserDataAndGet();
+    if (!userData) {
+      throw new Error("Failed to ensure user data exists");
     }
 
     // Calculate new values
-    const newXP = (currentData.xp || 0) + xpToAdd;
+    const newXP = (userData.xp || 0) + xpToAdd;
     // Handle different mission ID formats (e.g., "01", "1", "M1")
     let missionNumber: number;
     if (missionId.startsWith('M')) {
@@ -155,7 +229,7 @@ export async function updateUserXP(userId: string, missionId: string, xpToAdd: n
     } else {
       missionNumber = parseInt(missionId);
     }
-    const currentMission = currentData.current_mission || 0;
+    const currentMission = userData.current_mission || 0;
     
     // Validate mission completion order - only allow completing the next mission in sequence
     console.log(`🎯 [updateUserXP] Mission validation: missionId=${missionId}, missionNumber=${missionNumber}, currentMission=${currentMission}, expected=${currentMission + 1}`);
@@ -174,25 +248,15 @@ export async function updateUserXP(userId: string, missionId: string, xpToAdd: n
     
     console.log(`🎯 [updateUserXP] Mission ${missionId} completed. Updating current_mission from ${currentMission} to ${newCurrentMission}`);
 
-    console.log(`Updating user ${userId}: XP ${currentData.xp || 0} + ${xpToAdd} = ${newXP}, Mission ${currentMission} → ${newCurrentMission}`);
+    console.log(`Updating user ${userId}: XP ${userData.xp || 0} + ${xpToAdd} = ${newXP}, Mission ${currentMission} → ${newCurrentMission}`);
 
-    // Update the user data
-    const { data, error } = await supabase
-      .from('user_data')
-      .update({ 
-        xp: newXP,
-        current_mission: newCurrentMission
-      })
-      .eq('id', userId)
-      .select()
-      .single();
+    // Use the robust update function
+    const updatedData = await updateUserProgress({
+      xp: newXP,
+      current_mission: newCurrentMission
+    });
     
-    if (error) {
-      console.error("Supabase update error:", error);
-      throw error;
-    }
-    
-    console.log("Successfully updated user XP:", data);
+    console.log("Successfully updated user XP:", updatedData);
     return { 
       success: true, 
       message: `Mission ${missionId} completed successfully`,
@@ -215,8 +279,10 @@ export async function getUserProgress(userId: string) {
     
     if (error) {
       if (error.code === 'PGRST116') {
-        // User not found - return null instead of throwing
-        return null;
+        // User not found - try to ensure it exists
+        console.log(`🔄 [getUserProgress] User data not found for ${userId}, attempting to ensure it exists...`);
+        const { userData } = await ensureUserDataAndGet();
+        return userData;
       }
       throw error;
     }
