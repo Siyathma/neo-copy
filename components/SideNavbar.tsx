@@ -916,8 +916,6 @@ export default function SideNavbar({
               width: sidebarCollapsed ? "2.5vw" : "85%",
               minWidth: sidebarCollapsed ? "35px" : "110px",
               maxWidth: sidebarCollapsed ? "50px" : "180px",
-              paddingLeft: sidebarCollapsed ? "0" : "1vw",
-              paddingRight: sidebarCollapsed ? "0" : "1vw",
             }}
           >
             {/* Help Button */}
@@ -931,9 +929,13 @@ export default function SideNavbar({
               }}
               onClick={() => setHelpMenuOpen(!helpMenuOpen)}
             >
-              {/* Help Icon */}
-              <div
-                className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+              {/* Help Icon - Exclamation mark in circle */}
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
                 style={{
                   width: "1.5vw",
                   height: "1.5vw",
@@ -943,21 +945,28 @@ export default function SideNavbar({
                   maxHeight: "30px",
                 }}
               >
-                <Image
-                  src="/help.svg"
-                  alt="Help"
-                  width={25}
-                  height={25}
-                  style={{
-                    width: "1vw",
-                    height: "1vw",
-                    minWidth: "12px",
-                    minHeight: "12px",
-                    maxWidth: "20px",
-                    maxHeight: "20px",
-                  }}
+                {/* Circle */}
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="#222E3A"
+                  strokeWidth="2"
+                  fill="none"
                 />
-              </div>
+                {/* Exclamation mark - line */}
+                <line
+                  x1="12"
+                  y1="7"
+                  x2="12"
+                  y2="13"
+                  stroke="#222E3A"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                {/* Exclamation mark - dot */}
+                <circle cx="12" cy="16" r="1" fill="#222E3A" />
+              </svg>
 
               {!sidebarCollapsed && (
                 <span
@@ -1019,25 +1028,41 @@ export default function SideNavbar({
                     router.push("/faq");
                   }}
                 >
-                  <div
-                    className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
                     style={{
-                      width: "1vw",
-                      height: "1vw",
-                      minWidth: "12px",
-                      minHeight: "12px",
-                      maxWidth: "20px",
-                      maxHeight: "20px",
+                      width: "1.5vw",
+                      height: "1.5vw",
+                      minWidth: "16px",
+                      minHeight: "16px",
+                      maxWidth: "24px",
+                      maxHeight: "24px",
                     }}
                   >
-                    <Image
-                      src="/help-icon.png"
-                      alt="FAQ"
-                      width={8}
-                      height={8}
-                      className="object-contain"
+                    {/* Circle */}
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="#222E3A"
+                      strokeWidth="2"
+                      fill="none"
                     />
-                  </div>
+                    {/* Question mark - curved line */}
+                    <path
+                      d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"
+                      stroke="#222E3A"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {/* Question mark - dot */}
+                    <circle cx="12" cy="17" r="1" fill="#222E3A" />
+                  </svg>
                   <span
                     className="text-[#222E3A]"
                     style={{
@@ -1064,33 +1089,29 @@ export default function SideNavbar({
                     router.push("/contact");
                   }}
                 >
-                  <div
-                    className="rounded-full bg-white border border-[#222E3A] flex items-center justify-center"
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
                     style={{
-                      width: "1vw",
-                      height: "1vw",
-                      minWidth: "12px",
-                      minHeight: "12px",
-                      maxWidth: "20px",
-                      maxHeight: "20px",
+                      width: "1.5vw",
+                      height: "1.5vw",
+                      minWidth: "16px",
+                      minHeight: "16px",
+                      maxWidth: "24px",
+                      maxHeight: "24px",
                     }}
                   >
-                    <svg
-                      width="8"
-                      height="8"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                        stroke="#222E3A"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
+                    <path
+                      d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                      stroke="#222E3A"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                   <span
                     className="text-[#222E3A]"
                     style={{
