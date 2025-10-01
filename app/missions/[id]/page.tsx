@@ -42,16 +42,17 @@ export default function MissionPage({
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [showCountdown, setShowCountdown] = useState<boolean>(false);
 
-  // Auto-collapse sidebar for Mission 3 and higher
+  // Auto-collapse sidebar for Mission 3 and higher (only once on mount)
   useEffect(() => {
     const missionNumber = parseInt(missionId);
-    if (!isNaN(missionNumber) && missionNumber >= 3) {
+    if (!isNaN(missionNumber) && missionNumber >= 3 && !sidebarCollapsed) {
       console.log(
         `🎯 [MissionPage] Auto-collapsing sidebar for Mission ${missionNumber}`
       );
       setSidebarCollapsed(true);
     }
-  }, [missionId, setSidebarCollapsed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missionId]); // Only run when missionId changes, not when sidebar state changes
 
   // ✅ Single effect to fetch data; no hooks inside try/catch
   useEffect(() => {
