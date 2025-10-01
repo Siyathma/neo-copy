@@ -62,6 +62,15 @@ export default function MissionsPage() {
   );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
+  // Update selected mission index when user progress changes
+  useEffect(() => {
+    const newIdx = getInitialSelectedMissionIdx();
+    console.log(
+      `🎯 [Missions] User progress changed, updating selected mission index to ${newIdx}`
+    );
+    setSelectedMissionIdx(newIdx);
+  }, [userData?.missionProgress]);
+
   // Use real user data for progress bar
   const xpPoints = userData?.xp || 0;
   const currentMission = userData?.missionProgress || 0;
@@ -73,6 +82,7 @@ export default function MissionsPage() {
     missionProgress: userData?.missionProgress,
     xp: userData?.xp,
     currentMission,
+    selectedMissionIdx,
   });
 
   // Function to refresh missions with current user data
@@ -341,10 +351,13 @@ export default function MissionsPage() {
         event.detail
       );
 
-      if (userData?._id) {
+      // Use ref to get the latest userData
+      const currentUserData = userDataRef.current;
+
+      if (currentUserData?._id) {
         try {
           // Refresh user data from database
-          const freshUserData = await getUserProgress(userData._id);
+          const freshUserData = await getUserProgress(currentUserData._id);
           if (freshUserData) {
             console.log("🎯 [Missions] Refreshing user data:", freshUserData);
             updateUserData({
@@ -352,6 +365,18 @@ export default function MissionsPage() {
               missionProgress: freshUserData.current_mission || 0,
               hasCompletedMission2: (freshUserData.current_mission || 0) >= 2,
             });
+
+            // Immediately update selected mission index
+            const currentMission = freshUserData.current_mission || 0;
+            const totalMissions = 14;
+            const newSelectedIdx =
+              currentMission >= totalMissions
+                ? 0
+                : Math.min(currentMission, totalMissions - 1);
+            console.log(
+              `🎯 [Missions] Updating selected mission index from ${selectedMissionIdx} to ${newSelectedIdx} (currentMission: ${currentMission})`
+            );
+            setSelectedMissionIdx(newSelectedIdx);
 
             // Immediately refresh mission list with fresh data
             console.log(
