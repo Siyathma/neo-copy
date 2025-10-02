@@ -15,22 +15,57 @@ export default function ConnectionTypePopup({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
-      <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-transparent">
+      <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden border-2 border-blue-300">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-100">
-          <h3 className="text-xl font-semibold text-gray-900">Select Connection Type</h3>
+        <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              {/* Bluetooth Icon */}
+              <div className="w-9 h-9 bg-white bg-opacity-20 rounded-lg flex items-center justify-center">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2.5"
+                >
+                  <path d="M12 2v20" />
+                  <path d="m17 7-5 5 5 5V7z" />
+                  <path d="m7 17 5-5-5-5v10z" />
+                </svg>
+              </div>
+              {/* USB Icon */}
+              <div className="w-9 h-9 bg-white bg-opacity-20 rounded-lg flex items-center justify-center">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2.5"
+                >
+                  <path d="M12 19V5" />
+                  <path d="M5 12h14" />
+                  <circle cx="12" cy="19" r="2" />
+                  <path d="M16 5l-4 4-4-4" />
+                </svg>
+              </div>
+            </div>
+            <h3 className="text-xl font-semibold text-white">Select Connection</h3>
+          </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 rounded-full transition-colors text-gray-400 hover:text-gray-600"
+            className="w-8 h-8 flex items-center justify-center hover:bg-white hover:bg-opacity-20 rounded-full transition-colors text-white"
           >
             <svg
-              width="16"
-              height="16"
+              width="18"
+              height="18"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="2.5"
             >
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -39,52 +74,63 @@ export default function ConnectionTypePopup({
         </div>
 
         {/* Connection Options */}
-        <div className="p-6 space-y-3">
+        <div className="p-6 space-y-4">
+          <p className="text-gray-600 text-center text-sm mb-2">
+            Choose your preferred connection method
+          </p>
+
           {/* Bluetooth Option */}
           <button
             onClick={() => onSelectConnection("bluetooth")}
-            className="w-full flex items-center gap-4 p-4 border border-gray-200 rounded-xl hover:bg-blue-50 hover:border-blue-300 transition-all duration-200 group cursor-pointer"
+            className="w-full flex items-center gap-4 p-5 bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-2xl hover:from-blue-100 hover:to-blue-200 hover:border-blue-400 hover:shadow-lg transition-all duration-200 group cursor-pointer"
           >
-            <div className="w-14 h-14 bg-blue-100 rounded-xl flex items-center justify-center group-hover:bg-blue-200 transition-colors">
+            <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
               <svg
-                width="28"
-                height="28"
+                width="32"
+                height="32"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="#2563EB"
                 strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <path d="M6.5 6.5l11 11L12 23l-1-1-1-1 6-6-6-6 1-1 1-1 5.5 5.5z" />
-                <path d="M17.5 6.5l-11 11L12 1l1 1 1 1-6 6 6 6-1 1-1 1-5.5-5.5z" />
+                <path d="M12 2v20" />
+                <path d="m17 7-5 5 5 5V7z" />
+                <path d="m7 17 5-5-5-5v10z" />
               </svg>
             </div>
             <div className="flex-1 text-left">
-              <h4 className="text-xl font-semibold text-gray-900 mb-1">Bluetooth</h4>
-              <p className="text-sm text-gray-500">Wireless connection</p>
+              <h4 className="text-xl font-bold text-gray-900 mb-1">Bluetooth</h4>
+              <p className="text-sm text-gray-600">Wireless connection to your device</p>
             </div>
           </button>
 
           {/* USB Option */}
           <button
             onClick={() => onSelectConnection("usb")}
-            className="w-full flex items-center gap-4 p-4 border border-gray-200 rounded-xl hover:bg-green-50 hover:border-green-300 transition-all duration-200 group cursor-pointer"
+            className="w-full flex items-center gap-4 p-5 bg-gradient-to-r from-green-50 to-green-100 border-2 border-green-200 rounded-2xl hover:from-green-100 hover:to-green-200 hover:border-green-400 hover:shadow-lg transition-all duration-200 group cursor-pointer"
           >
-            <div className="w-14 h-14 bg-green-100 rounded-xl flex items-center justify-center group-hover:bg-green-200 transition-colors">
+            <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
               <svg
-                width="28"
-                height="28"
+                width="32"
+                height="32"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="#16a34a"
                 strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <path d="M4 8h16l-2 8H6l-2-8z" />
-                <path d="M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M12 19V5" />
+                <path d="M5 12h14" />
+                <circle cx="12" cy="19" r="2" />
+                <path d="M16 5l-4 4-4-4" />
               </svg>
             </div>
             <div className="flex-1 text-left">
-              <h4 className="text-xl font-semibold text-gray-900 mb-1">USB</h4>
-              <p className="text-sm text-gray-500">Wired connection</p>
+              <h4 className="text-xl font-bold text-gray-900 mb-1">USB</h4>
+              <p className="text-sm text-gray-600">Wired connection via USB cable</p>
             </div>
           </button>
         </div>
