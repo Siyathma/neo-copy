@@ -35,6 +35,8 @@ import USBPortSelectionPopup from "@/components/USBPortSelectionPopup";
 import USBDebugStepsPopup from "@/components/USBDebugStepsPopup";
 import FirmwareInstallModal from "@/components/FirmwareInstallModal";
 import UploadToast from "@/components/UploadToast";
+import ClearOptionsPopup from "@/components/ClearOptionsPopup";
+import * as Blockly from "blockly/core";
 
 // Bluetooth type declarations
 interface BluetoothGATT {
@@ -162,6 +164,7 @@ export default function BlocklySplitLayout({
   const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] = useState(false);
   const [showUSBDebugStepsPopup, setShowUSBDebugStepsPopup] = useState(false);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
+  const [showClearOptionsPopup, setShowClearOptionsPopup] = useState(false);
   
   // Upload toast state
   const [showUploadToast, setShowUploadToast] = useState(false);
@@ -857,6 +860,45 @@ export default function BlocklySplitLayout({
     }
   };
 
+  // Clear workspace function
+  const clearWorkspace = () => {
+    const workspace = Blockly.getMainWorkspace();
+    if (workspace) {
+      workspace.clear();
+      setGeneratedCode(""); // Clear the generated code state too
+    }
+  };
+
+  // Clear device function
+  const clearDevice = async () => {
+    try {
+      const clearCode = `
+from machine import Pin
+for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
+    Pin(i, Pin.OUT).value(0)
+`;
+      
+      if (connectionType === "bluetooth" && isConnected) {
+        await bluetoothUpload(clearCode, writeCharacteristicRef.current);
+      } else if (connectionType === "serial" && isConnected) {
+        await usbUpload(clearCode, portRef);
+      }
+    } catch (error) {
+      console.error("Failed to clear device:", error);
+    }
+  };
+
+  // Clear both workspace and device
+  const clearBoth = async () => {
+    clearWorkspace();
+    await clearDevice();
+  };
+
+  // Clear blocks handler (for erase button)
+  const clearBlocks = () => {
+    clearWorkspace();
+  };
+
   // Bluetooth connection effect
   useEffect(() => {
     async function connect() {
@@ -1043,6 +1085,9 @@ export default function BlocklySplitLayout({
           isUploading={isUploading}
           isRunning={false}
           onRun={uploadCode}
+          onPause={() => {}}
+          onErase={clearWorkspace}
+          onEraseClick={() => setShowClearOptionsPopup(true)}
           onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
@@ -1642,6 +1687,15 @@ export default function BlocklySplitLayout({
         message={uploadToastMessage}
         type={uploadToastType}
         onClose={() => setShowUploadToast(false)}
+      />
+
+      {/* Clear Options Popup */}
+      <ClearOptionsPopup
+        isOpen={showClearOptionsPopup}
+        onClose={() => setShowClearOptionsPopup(false)}
+        onClearBlocks={clearBlocks}
+        onClearDevice={clearDevice}
+        onClearBoth={clearBoth}
       />
     </>
   );
