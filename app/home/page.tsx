@@ -146,7 +146,7 @@ export default function HomePage() {
     };
 
     loadName();
-  }, [userData, mounted]);
+  }, [mounted]); // userData is captured in closure
 
   // Listen for localStorage changes to update name
   useEffect(() => {
@@ -304,7 +304,7 @@ export default function HomePage() {
     };
 
     checkFirstTimeOAuth();
-  }, [searchParams, router, userData]);
+  }, [searchParams, router]); // userData is captured in closure
 
   // Function to refresh profile status (can be called when returning from settings)
   const refreshProfileStatus = async () => {
@@ -365,13 +365,14 @@ export default function HomePage() {
     const handleMissionCompleted = async (event: CustomEvent) => {
       console.log("🎯 [Home] Mission completed event received:", event.detail);
 
-      if (userData?._id) {
+      const userId = userData?._id;
+      if (userId) {
         try {
           // Import the getUserProgress function
           const { getUserProgress } = await import("@/utils/queries");
 
           // Refresh user data from database
-          const freshUserData = await getUserProgress(userData._id);
+          const freshUserData = await getUserProgress(userId);
           if (freshUserData) {
             console.log("🎯 [Home] Refreshing user data:", freshUserData);
 
@@ -399,7 +400,8 @@ export default function HomePage() {
         handleMissionCompleted as unknown as EventListener
       );
     };
-  }, [userData?._id, updateUserData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only set up listener once - userData is captured in closure
 
   // Fetch mission data to determine total missions and next mission
   useEffect(() => {
@@ -423,7 +425,7 @@ export default function HomePage() {
     if (userData) {
       fetchMissionData();
     }
-  }, [userData]);
+  }, [userData?._id]); // Only re-run when user changes, not on every userData update
 
   // Real user data for mission progress
   const totalSteps = totalMissions; // Dynamic total number of missions

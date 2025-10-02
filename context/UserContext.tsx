@@ -173,7 +173,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       unsub?.();
     };
-  }, [loadUserData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run once on mount - loadUserData is stable
 
   const checkAuthSimple = useCallback(async () => {
     // This function is now deprecated - we use onAuthStateChange instead

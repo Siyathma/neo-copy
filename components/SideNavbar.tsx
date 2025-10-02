@@ -116,15 +116,8 @@ export default function SideNavbar({
   const [lsName, setLsName] = useState<string | null>(null);
   const [lsAvatar, setLsAvatar] = useState<string | null>(null);
 
-  // Supabase user data
-  const [supabaseUserData, setSupabaseUserData] = useState<{
-    full_name?: string;
-    avatar?: string;
-    email?: string;
-  } | null>(null);
-
   // Loading and error states
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // Always false since we use UserContext
   const [error, setError] = useState<string | null>(null);
 
   const pathname = usePathname();
@@ -133,136 +126,11 @@ export default function SideNavbar({
   const helpMenuRef = useRef<HTMLDivElement>(null);
   const dropRef = useRef<HTMLLabelElement>(null);
 
-  // Fetch user data from Supabase table
-  const fetchUserDataFromSupabase = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      console.log("🔍 Fetching user data from Supabase...");
+  // REMOVED: Independent user data fetching - SideNavbar now only uses UserContext data
+  // This eliminates the race condition where both UserContext and SideNavbar were fetching data simultaneously
 
-      // Get current authenticated user
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        console.log("❌ No authenticated user found in Supabase Auth");
-        setError("No authenticated user found");
-        setLoading(false);
-        return;
-      }
-
-      console.log("✅ Found authenticated user:", user.id);
-
-      // Fetch user profile from user_profiles table
-      const { data: profile, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("full_name, avatar, email")
-        .eq("user_id", user.id)
-        .single();
-
-      if (profileError) {
-        console.error("❌ Error fetching user profile:", profileError);
-
-        // If profile doesn't exist, try to get user metadata from auth
-        if (profileError.code === "PGRST116") {
-          console.log(
-            "🔄 Profile not found, trying to get user metadata from auth..."
-          );
-
-          const userMetadata = user.user_metadata;
-          if (userMetadata && (userMetadata.full_name || userMetadata.avatar)) {
-            const fallbackProfile = {
-              full_name: userMetadata.full_name || null,
-              avatar: userMetadata.avatar || null,
-              email: user.email,
-            };
-            setSupabaseUserData(fallbackProfile);
-            console.log(
-              "✅ Using fallback data from auth metadata:",
-              fallbackProfile
-            );
-            setLoading(false);
-            return;
-          }
-        }
-        setError("Failed to load user profile");
-        setLoading(false);
-        return;
-      }
-
-      if (profile) {
-        // Ensure avatar has proper path
-        let avatarPath = profile.avatar;
-        if (
-          avatarPath &&
-          !avatarPath.startsWith("/") &&
-          !avatarPath.startsWith("http")
-        ) {
-          avatarPath = `/${avatarPath}`;
-        }
-
-        const updatedProfile = {
-          ...profile,
-          avatar: avatarPath,
-        };
-
-        setSupabaseUserData(updatedProfile);
-        console.log("✅ User profile fetched from Supabase:", updatedProfile);
-
-        // Update localStorage with Supabase data for consistency
-        if (profile.full_name) {
-          localStorage.setItem("name", profile.full_name);
-        }
-        if (profile.avatar) {
-          localStorage.setItem("avatar", profile.avatar);
-        }
-        if (profile.email) {
-          localStorage.setItem("email", profile.email);
-        }
-      } else {
-        console.log("❌ No profile found for user");
-        setError("No user profile found");
-      }
-    } catch (error) {
-      console.error("❌ Error fetching user data from Supabase:", error);
-      setError("Failed to load user data");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Fetch user data when component mounts
-  useEffect(() => {
-    fetchUserDataFromSupabase();
-  }, []);
-
-  // Listen for profile updates from settings page
-  useEffect(() => {
-    const handleProfileUpdate = () => {
-      console.log(
-        "🔄 Profile update event received, refreshing sidebar data..."
-      );
-      fetchUserDataFromSupabase();
-    };
-
-    // Listen for custom event when profile is updated
-    window.addEventListener("profileUpdated", handleProfileUpdate);
-
-    return () => {
-      window.removeEventListener("profileUpdated", handleProfileUpdate);
-    };
-  }, []);
-
-  // Refresh data periodically to catch changes - increased interval to reduce excessive calls
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetchUserDataFromSupabase();
-    }, 60000); // Refresh every 60 seconds instead of 30
-
-    return () => clearInterval(interval);
-  }, []);
+  // REMOVED: All independent data fetching useEffect hooks
+  // SideNavbar now relies entirely on UserContext for user data
 
   // Try to create user profile if it doesn't exist
   const createUserProfileIfNeeded = async () => {
@@ -326,25 +194,20 @@ export default function SideNavbar({
     }
   };
 
-  // Try to create profile after fetching data
-  useEffect(() => {
-    if (supabaseUserData === null) {
-      // Wait a bit then try to create profile
-      const timer = setTimeout(createUserProfileIfNeeded, 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [supabaseUserData]);
+  // REMOVED: Profile creation logic - handled by UserContext
 
   // Debug contact modal state
   useEffect(() => {
     console.log("🔍 contactOpen state changed to:", contactOpen);
   }, [contactOpen]);
 
-  // We'll use the user data from Supabase table (what user selected during signup)
-  console.log("🔍 Using user data from Supabase table:", {
-    supabaseUserData,
-    userData,
-    registrationData,
+  // Using user data from UserContext (single source of truth)
+  console.log("🔍 SideNavbar data sources:", {
+    userData: { avatar: userData?.avatar, name: userData?.name },
+    registrationData: {
+      avatar: registrationData?.avatar,
+      name: registrationData?.name,
+    },
   });
 
   // ---- load from localStorage
@@ -432,12 +295,9 @@ export default function SideNavbar({
     };
   }, []);
 
-  // final sources (prefer Supabase table → context → localStorage → default)
+  // User data sources (prefer localStorage → props → UserContext → default)
   const userAvatar = (() => {
-    // Priority: Supabase > localStorage > props > context > default
-    if (supabaseUserData?.avatar) {
-      return supabaseUserData.avatar;
-    }
+    // Priority: localStorage > props > UserContext > default
     if (lsAvatar) {
       return lsAvatar;
     }
@@ -454,10 +314,7 @@ export default function SideNavbar({
   })();
 
   const userName = (() => {
-    // Priority: Supabase > localStorage > props > context > default
-    if (supabaseUserData?.full_name) {
-      return supabaseUserData.full_name;
-    }
+    // Priority: localStorage > props > UserContext > default
     if (lsName) {
       return lsName;
     }
@@ -486,13 +343,12 @@ export default function SideNavbar({
 
   // Debug logging
   console.log("🔍 SideNavbar data sources:", {
-    supabaseUserData,
     lsAvatar,
     lsName,
     userData: { avatar: userData?.avatar, name: userData?.name },
     registrationData: {
-      avatar: registrationData.avatar,
-      name: registrationData.name,
+      avatar: registrationData?.avatar,
+      name: registrationData?.name,
     },
     finalAvatar: finalAvatar,
     finalName: finalName,

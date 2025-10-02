@@ -2,20 +2,20 @@ import { supabase } from "@/lib/supabaseClient";
 import { waitForReadyUser } from "./ensure";
 
 /**
- * Ensure user_data row exists and fetch it using the robust chain waiting approach
- * This handles the race condition by waiting for: session → user_profiles → user_data
+ * Ensure user_data row exists and fetch it
+ * Fast path: Try direct fetch first, only use robust chain waiting if needed
  */
 export async function ensureUserDataAndGet() {
   try {
-    const { uid, userDataExists, profileExists } = await waitForReadyUser();
-
-    // If profile never appeared, bail early (surface a clear message in UI)
-    if (!profileExists) {
-      console.log("⚠️ [ensureUserDataAndGet] User profile not found, cannot proceed");
-      return { userData: null, ensured: false, reason: 'profile-missing' as const };
+    // Fast path: Try to get session and data directly (no waiting)
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user?.id) {
+      return { userData: null, ensured: false, reason: 'no-session' as const };
     }
 
-    // If user_data didn't exist, we tried to create it; now fetch it
+    const uid = session.user.id;
+
+    // Fast path: Try to fetch user_data directly (most common case for existing users)
     const { data, error, status } = await supabase
       .from('user_data')
       .select('*')
@@ -23,13 +23,34 @@ export async function ensureUserDataAndGet() {
       .maybeSingle();
 
     if (status === 200 && data) {
-      const reason = userDataExists ? 'already' : 'created';
-      console.log(`✅ [ensureUserDataAndGet] User data ready (${reason}):`, data);
-      return { userData: data, ensured: true, reason };
+      // ✅ Success - data exists, no waiting needed
+      return { userData: data, ensured: true, reason: 'already' as const };
     }
 
-    // Last resort: return a neutral structure so UI doesn't crash
-    console.log("⚠️ [ensureUserDataAndGet] Fallback to default user data structure");
+    // Slow path: Data doesn't exist, use robust chain waiting (for new signups)
+    console.log("🔄 [ensureUserDataAndGet] Data not found, using robust ensure...");
+    const { uid: ensuredUid, userDataExists, profileExists } = await waitForReadyUser();
+
+    if (!profileExists) {
+      console.log("⚠️ [ensureUserDataAndGet] User profile not found");
+      return { userData: null, ensured: false, reason: 'profile-missing' as const };
+    }
+
+    // Fetch again after ensuring
+    const retry = await supabase
+      .from('user_data')
+      .select('*')
+      .eq('id', ensuredUid)
+      .maybeSingle();
+
+    if (retry.status === 200 && retry.data) {
+      const reason = userDataExists ? 'already' : 'created';
+      console.log(`✅ [ensureUserDataAndGet] User data ready (${reason})`);
+      return { userData: retry.data, ensured: true, reason };
+    }
+
+    // Last resort
+    console.log("⚠️ [ensureUserDataAndGet] Fallback to default structure");
     return { 
       userData: { 
         id: uid, 
