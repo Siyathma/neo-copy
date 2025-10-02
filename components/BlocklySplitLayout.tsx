@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import MissionIntro from "@/components/MissionIntro";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusHeaderBar from "@/components/StatusHeaderBar";
@@ -24,6 +24,46 @@ import {
 import AIChatbot from "@/components/AI/chatbot";
 import YouTubeVideo from "@/components/YouTubeVideo";
 import "@/components/AI/chatbot.css";
+import { usbUpload } from "@/utils/usbUpload";
+import { bluetoothUpload } from "@/utils/bluetoothUpload";
+import { checkIfMicroPythonNeeded } from "@/utils/firmwareInstaller";
+import ConnectionTypePopup from "@/components/ConnectionTypePopup";
+import BluetoothSetupPopup from "@/components/BluetoothSetupPopup";
+import DebugStepsPopup from "@/components/DebugStepsPopup";
+import FirmwareInstallPopup from "@/components/FirmwareInstallPopup";
+import USBPortSelectionPopup from "@/components/USBPortSelectionPopup";
+import USBDebugStepsPopup from "@/components/USBDebugStepsPopup";
+import FirmwareInstallModal from "@/components/FirmwareInstallModal";
+import UploadToast from "@/components/UploadToast";
+import ClearOptionsPopup from "@/components/ClearOptionsPopup";
+import * as Blockly from "blockly/core";
+
+// Bluetooth type declarations
+interface BluetoothGATT {
+  connected: boolean;
+  connect: () => Promise<BluetoothGATTServer>;
+  disconnect: () => void;
+}
+
+interface BluetoothGATTServer {
+  connected: boolean;
+  getPrimaryService: (serviceId: string) => Promise<BluetoothGATTService>;
+}
+
+interface BluetoothGATTService {
+  getCharacteristic: (
+    characteristicId: string
+  ) => Promise<BluetoothRemoteGATTCharacteristic>;
+}
+
+interface BluetoothRemoteGATTCharacteristic {
+  writeValue: (value: BufferSource) => Promise<void>;
+}
+
+interface BluetoothDevice {
+  gatt?: BluetoothGATT;
+  addEventListener: (event: string, callback: () => void) => void;
+}
 
 export default function BlocklySplitLayout({
   mission,
@@ -106,6 +146,36 @@ export default function BlocklySplitLayout({
     },
     []
   );
+
+  // Connection state
+  const [isConnected, setIsConnected] = useState(false);
+  const [connectionType, setConnectionType] = useState<"bluetooth" | "serial" | "none">("bluetooth");
+  const [connectionStatus, setConnectionStatus] = useState("disconnected");
+  const [tryingToConnect, setTryingToConnect] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [showFirmwareModal, setShowFirmwareModal] = useState(false);
+  
+  // Connection popup states
+  const [showConnectionTypePopup, setShowConnectionTypePopup] = useState(false);
+  const [showBluetoothSetupPopup, setShowBluetoothSetupPopup] = useState(false);
+  const [showDebugStepsPopup, setShowDebugStepsPopup] = useState(false);
+  const [showFirmwareInstallPopup, setShowFirmwareInstallPopup] = useState(false);
+  const [firmwareInstalled, setFirmwareInstalled] = useState(false);
+  const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] = useState(false);
+  const [showUSBDebugStepsPopup, setShowUSBDebugStepsPopup] = useState(false);
+  const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
+  const [showClearOptionsPopup, setShowClearOptionsPopup] = useState(false);
+  
+  // Upload toast state
+  const [showUploadToast, setShowUploadToast] = useState(false);
+  const [uploadToastMessage, setUploadToastMessage] = useState("");
+  const [uploadToastType, setUploadToastType] = useState<"uploading" | "success" | "error">("uploading");
+  
+  // Connection refs
+  const portRef = useRef<unknown>(null);
+  const bluetoothDeviceRef = useRef<BluetoothDevice | null>(null);
+  const writeCharacteristicRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
+  const server = useRef<BluetoothGATTServer | null>(null);
 
   // Check if this is the last mission
   useEffect(() => {
@@ -550,6 +620,316 @@ export default function BlocklySplitLayout({
     MissionStatePersistence.clearMissionState();
   };
 
+  // Bluetooth connection handler
+  const connectBluetooth = useCallback(async () => {
+    try {
+      setConnectionStatus("connecting");
+      if (!bluetoothDeviceRef.current) {
+        const navBle = (
+          navigator as unknown as {
+            bluetooth: {
+              requestDevice: (options: {
+                filters: Array<{ name: string }>;
+                optionalServices: string[];
+              }) => Promise<BluetoothDevice>;
+            };
+          }
+        ).bluetooth;
+        bluetoothDeviceRef.current = await navBle.requestDevice({
+          filters: [{ name: "Neo" }],
+          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+        });
+
+        bluetoothDeviceRef.current.addEventListener(
+          "gattserverdisconnected",
+          async () => {
+            setIsConnected(false);
+            setConnectionStatus("disconnected");
+          }
+        );
+      }
+
+      if (!server.current?.connected) {
+        const device = bluetoothDeviceRef.current;
+        if (!device || !device.gatt) {
+          throw new Error("No GATT available on device");
+        }
+
+        server.current = await device.gatt.connect();
+        const service = await server.current?.getPrimaryService(
+          "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+
+        const characteristic = await service.getCharacteristic(
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+
+        writeCharacteristicRef.current = characteristic;
+        setConnectionStatus("connected");
+        setIsConnected(true);
+        setTryingToConnect(false);
+      }
+    } catch (error) {
+      console.error("Connection failed:", error);
+
+      if (
+        error instanceof Error &&
+        (error.name === "NotFoundError" || error.name === "NotAllowedError")
+      ) {
+        setConnectionStatus("disconnected");
+        setIsConnected(false);
+        setTryingToConnect(false);
+        return;
+      }
+
+      setConnectionStatus("disconnected");
+      setIsConnected(false);
+      if (tryingToConnect) {
+        setTimeout(async () => {
+          setTryingToConnect(false);
+          await connectBluetooth();
+        }, 2000);
+      }
+    }
+  }, [tryingToConnect]);
+
+  // Connection toggle handler
+  const onConnectToggle = async (connected: boolean) => {
+    if (connected) {
+      setShowConnectionTypePopup(true);
+    } else {
+      setConnectionStatus("disconnecting");
+
+      if (bluetoothDeviceRef.current?.gatt?.connected) {
+        bluetoothDeviceRef.current.gatt.disconnect();
+      }
+      bluetoothDeviceRef.current = null;
+      writeCharacteristicRef.current = null;
+
+      if (portRef.current) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const port = portRef.current as any;
+          if (port && (port.readable || port.writable)) {
+            await port.close();
+          }
+        } catch (error) {
+          console.error("Error closing port:", error);
+        }
+      }
+      portRef.current = null;
+
+      setIsConnected(false);
+      setConnectionStatus("disconnected");
+    }
+  };
+
+  // Connection type change handler
+  const onConnectionTypeChange = (type: "bluetooth" | "serial" | "none") => {
+    if (isConnected) onConnectToggle(false);
+    setConnectionType(type);
+    if (type === "none") {
+      setConnectionStatus("disconnected");
+      setIsConnected(false);
+    }
+  };
+
+  // Connection type selection handler
+  const handleConnectionTypeSelection = (type: "bluetooth" | "usb") => {
+    setShowConnectionTypePopup(false);
+    if (type === "bluetooth") {
+      onConnectionTypeChange("bluetooth");
+      setShowBluetoothSetupPopup(true);
+    } else {
+      onConnectionTypeChange("serial");
+      setShowUSBPortSelectionPopup(true);
+    }
+  };
+
+  // Bluetooth setup handlers
+  const handleScanForDevices = async () => {
+    setShowBluetoothSetupPopup(false);
+    setTryingToConnect(true);
+  };
+
+  const handleDebugSteps = () => {
+    setShowBluetoothSetupPopup(false);
+    setShowDebugStepsPopup(true);
+  };
+
+  const handleFirmwareInstallClick = () => {
+    setShowDebugStepsPopup(false);
+    setShowFirmwareInstallPopup(true);
+  };
+
+  const handleFirmwareInstalled = () => {
+    setFirmwareInstalled(true);
+    setShowFirmwareInstallPopup(false);
+    setShowConnectionTypePopup(true);
+  };
+
+  // USB connection handler
+  const handleShowRealPortList = async () => {
+    setShowUSBPortSelectionPopup(false);
+    
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const navSerial = (navigator as any).serial;
+      if (!navSerial) {
+        throw new Error('Web Serial API not supported in this browser');
+      }
+
+      const port = await navSerial.requestPort();
+      await port.open({ baudRate: 115200 });
+      
+      portRef.current = port;
+      
+      setIsConnected(true);
+      setConnectionStatus("connected");
+      setSelectedUsbPort(port.getInfo().usbProductName || "USB Serial Port");
+      
+      const needs = await checkIfMicroPythonNeeded(port, undefined);
+      if (needs) setShowFirmwareModal(true);
+      
+    } catch (err) {
+      console.error('Serial port selection failed:', err);
+      
+      if (err instanceof Error && 
+          (err.name === "NotFoundError" || err.name === "NotAllowedError")) {
+        setIsConnected(false);
+        setConnectionStatus("disconnected");
+      } else {
+        setIsConnected(false);
+        setConnectionStatus("disconnected");
+        alert('Failed to connect to USB port. Please check your device and try again.');
+      }
+    }
+  };
+
+  const handleUSBDebugSteps = () => {
+    setShowUSBPortSelectionPopup(false);
+    setShowUSBDebugStepsPopup(true);
+  };
+
+  // Upload code handler
+  const uploadCode = async () => {
+    if (!generatedCode) {
+      console.log("No code to upload");
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadToastMessage("Uploading code to device...");
+    setUploadToastType("uploading");
+    setShowUploadToast(true);
+
+    try {
+      if (connectionType === "bluetooth") {
+        if (!isConnected) await connectBluetooth();
+        await bluetoothUpload(generatedCode, writeCharacteristicRef.current);
+        setUploadToastMessage("Code uploaded successfully via Bluetooth!");
+        setUploadToastType("success");
+        setShowUploadToast(true);
+      } else {
+        await usbUpload(generatedCode, portRef);
+        setIsConnected(true);
+        setUploadToastMessage("Code uploaded successfully via USB!");
+        setUploadToastType("success");
+        setShowUploadToast(true);
+      }
+    } catch (error) {
+      console.error("Upload failed:", error);
+      setUploadToastMessage(
+        `Upload failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      setUploadToastType("error");
+      setShowUploadToast(true);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // Connection type popup handler
+  const handleConnectionTypeChangeWithPopup = (type: "bluetooth" | "serial" | "none") => {
+    if (type === "none") {
+      onConnectionTypeChange(type);
+    } else {
+      setShowConnectionTypePopup(true);
+    }
+  };
+
+  // Clear workspace function
+  const clearWorkspace = () => {
+    const workspace = Blockly.getMainWorkspace();
+    if (workspace) {
+      workspace.clear();
+      setGeneratedCode(""); // Clear the generated code state too
+    }
+  };
+
+  // Clear device function
+  const clearDevice = async () => {
+    try {
+      const clearCode = `
+from machine import Pin
+for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
+    Pin(i, Pin.OUT).value(0)
+`;
+      
+      if (connectionType === "bluetooth" && isConnected) {
+        await bluetoothUpload(clearCode, writeCharacteristicRef.current);
+      } else if (connectionType === "serial" && isConnected) {
+        await usbUpload(clearCode, portRef);
+      }
+    } catch (error) {
+      console.error("Failed to clear device:", error);
+    }
+  };
+
+  // Clear both workspace and device
+  const clearBoth = async () => {
+    clearWorkspace();
+    await clearDevice();
+  };
+
+  // Clear blocks handler (for erase button)
+  const clearBlocks = () => {
+    clearWorkspace();
+  };
+
+  // Bluetooth connection effect
+  useEffect(() => {
+    async function connect() {
+      if (tryingToConnect) {
+        await connectBluetooth();
+      }
+    }
+    connect();
+  }, [connectBluetooth, tryingToConnect]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (bluetoothDeviceRef.current?.gatt?.connected) {
+        bluetoothDeviceRef.current.gatt.disconnect();
+      }
+
+      if (portRef.current) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const port = portRef.current as any;
+          if (port && (port.readable || port.writable)) {
+            port.close().catch(console.error);
+          }
+        } catch (error) {
+          console.error("Error cleaning up port:", error);
+        }
+      }
+    };
+  }, []);
+
   // Calculate time spent on mission
   const calculateTimeSpent = (): string => {
     if (!missionStartTime) {
@@ -695,14 +1075,19 @@ export default function BlocklySplitLayout({
           title={mission.title}
           timeAllocated={mission.intro.timeAllocated}
           liveUsers={0}
-          isConnected={false}
-          setIsConnected={() => {}}
-          onConnectionTypeChange={() => {}}
-          setConnectionStatus={() => {}}
-          connectionStatus="disconnected"
-          connectionType="bluetooth"
-          isUploading={false}
+          isConnected={isConnected}
+          setIsConnected={setIsConnected}
+          onConnectToggle={onConnectToggle}
+          onConnectionTypeChange={handleConnectionTypeChangeWithPopup}
+          setConnectionStatus={setConnectionStatus}
+          connectionStatus={connectionStatus}
+          connectionType={connectionType}
+          isUploading={isUploading}
           isRunning={false}
+          onRun={uploadCode}
+          onPause={() => {}}
+          onErase={clearWorkspace}
+          onEraseClick={() => setShowClearOptionsPopup(true)}
           onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
@@ -1233,6 +1618,87 @@ export default function BlocklySplitLayout({
         onClose={() => {}}
         username={userData?.name || "there"}
         visible={!showIntro && !showCountdown}
+      />
+
+      {/* Connection Popups */}
+      <ConnectionTypePopup
+        isOpen={showConnectionTypePopup}
+        onClose={() => setShowConnectionTypePopup(false)}
+        onSelectConnection={handleConnectionTypeSelection}
+      />
+
+      <BluetoothSetupPopup
+        isOpen={showBluetoothSetupPopup}
+        onClose={() => setShowBluetoothSetupPopup(false)}
+        onScanForDevices={handleScanForDevices}
+        onDebugSteps={handleDebugSteps}
+      />
+
+      <DebugStepsPopup
+        isOpen={showDebugStepsPopup}
+        onClose={() => setShowDebugStepsPopup(false)}
+        onBack={() => {
+          setShowDebugStepsPopup(false);
+          setShowBluetoothSetupPopup(true);
+        }}
+        onFirmwareInstall={handleFirmwareInstallClick}
+      />
+
+      <FirmwareInstallPopup
+        isOpen={showFirmwareInstallPopup}
+        onClose={() => setShowFirmwareInstallPopup(false)}
+        onBack={() => {
+          setShowFirmwareInstallPopup(false);
+          setShowDebugStepsPopup(true);
+        }}
+        onFirmwareInstalled={handleFirmwareInstalled}
+      />
+
+      <USBPortSelectionPopup
+        isOpen={showUSBPortSelectionPopup}
+        onClose={() => setShowUSBPortSelectionPopup(false)}
+        onBack={() => {
+          setShowUSBPortSelectionPopup(false);
+          setShowConnectionTypePopup(true);
+        }}
+        onPortSelected={() => {}}
+        onShowRealPortList={handleShowRealPortList}
+        onDebugSteps={handleUSBDebugSteps}
+      />
+
+      <USBDebugStepsPopup
+        isOpen={showUSBDebugStepsPopup}
+        onClose={() => setShowUSBDebugStepsPopup(false)}
+        onBack={() => {
+          setShowUSBDebugStepsPopup(false);
+          setShowUSBPortSelectionPopup(true);
+        }}
+        onFirmwareInstall={() => {
+          setShowUSBDebugStepsPopup(false);
+          setShowFirmwareInstallPopup(true);
+        }}
+      />
+
+      <FirmwareInstallModal
+        open={showFirmwareModal}
+        onClose={() => setShowFirmwareModal(false)}
+        portRef={portRef}
+      />
+
+      <UploadToast
+        isVisible={showUploadToast}
+        message={uploadToastMessage}
+        type={uploadToastType}
+        onClose={() => setShowUploadToast(false)}
+      />
+
+      {/* Clear Options Popup */}
+      <ClearOptionsPopup
+        isOpen={showClearOptionsPopup}
+        onClose={() => setShowClearOptionsPopup(false)}
+        onClearBlocks={clearBlocks}
+        onClearDevice={clearDevice}
+        onClearBoth={clearBoth}
       />
     </>
   );
