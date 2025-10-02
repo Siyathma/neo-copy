@@ -890,7 +890,10 @@ export default function BlocklySplitLayout({
               onMouseDown={handleMouseDown}
               style={{ cursor: isResizing ? "ew-resize" : "ew-resize" }}
             />
-            <div className="w-full mb-16">
+            <div
+              className="w-full mb-16"
+              style={{ maxWidth: "100%", overflow: "hidden" }}
+            >
               {/* Right Side - Coding Workspace - Flex grow to fill remaining space */}
               <BlocklyComponent
                 generatedCode={generatedCode}

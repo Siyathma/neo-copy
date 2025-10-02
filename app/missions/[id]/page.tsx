@@ -171,6 +171,7 @@ export default function MissionPage({
           maxWidth: sidebarCollapsed
             ? "calc(100vw - 50px)"
             : "calc(100vw - 180px)",
+          overflow: "hidden", // Prevent horizontal expansion
         }}
       >
         {/* Loading / Error */}

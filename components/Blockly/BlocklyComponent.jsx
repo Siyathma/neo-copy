@@ -60,7 +60,7 @@ const BlocklyComponent = (
 
   const workspaceRef = useRef(null);
   const isLoadingWorkspace = useRef(false);
-  
+
   // Undo system state
   const [undoStack, setUndoStack] = useState([]);
   const [canUndo, setCanUndo] = useState(false);
@@ -70,7 +70,7 @@ const BlocklyComponent = (
     if (onUndoStateChange) {
       onUndoStateChange({
         canUndo,
-        undoFunction: undoLastAction
+        undoFunction: undoLastAction,
       });
     }
   }, [canUndo, onUndoStateChange]);
@@ -113,11 +113,11 @@ const BlocklyComponent = (
   // Undo system functions
   const saveWorkspaceState = useCallback(() => {
     if (!workspaceRef.current) return;
-    
+
     const xml = Blockly.Xml.workspaceToDom(workspaceRef.current);
     const xmlText = Blockly.Xml.domToText(xml);
-    
-    setUndoStack(prev => {
+
+    setUndoStack((prev) => {
       const newStack = [...prev, xmlText];
       // Keep only last 10 states to prevent memory issues
       return newStack.slice(-10);
@@ -127,35 +127,35 @@ const BlocklyComponent = (
 
   const undoLastAction = useCallback(() => {
     if (!workspaceRef.current || undoStack.length === 0) return;
-    
+
     // Get the last saved state
     const lastState = undoStack[undoStack.length - 1];
-    
+
     // Save current state before undoing (for potential redo)
     const currentXml = Blockly.Xml.workspaceToDom(workspaceRef.current);
     const currentXmlText = Blockly.Xml.domToText(currentXml);
-    
+
     try {
       // Load the previous state
       const xml = Blockly.utils.xml.textToDom(lastState);
       isLoadingWorkspace.current = true;
       Blockly.Xml.clearWorkspaceAndLoadFromXml(xml, workspaceRef.current);
       isLoadingWorkspace.current = false;
-      
+
       // Update undo stack
-      setUndoStack(prev => {
+      setUndoStack((prev) => {
         const newStack = [...prev];
         newStack.pop(); // Remove the state we just used
         return newStack;
       });
-      
+
       // Update canUndo state
       setCanUndo(undoStack.length > 1);
-      
+
       // Save the restored state to localStorage
       const xmlText = Blockly.Xml.domToText(xml);
       localStorage.setItem("blocklyWorkspace", xmlText);
-      
+
       console.log("✅ Undo successful");
     } catch (error) {
       console.error("❌ Error during undo:", error);
@@ -577,9 +577,13 @@ const BlocklyComponent = (
           togglePin();
         }
       }
-      
+
       // Undo shortcut (Ctrl+Z or Cmd+Z)
-      if ((event.ctrlKey || event.metaKey) && event.key === "z" && !event.shiftKey) {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key === "z" &&
+        !event.shiftKey
+      ) {
         event.preventDefault();
         event.stopPropagation();
         if (activeTab === "Blocks" && canUndo) {
@@ -590,7 +594,14 @@ const BlocklyComponent = (
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTab, expandMenu, selectedCategory, togglePin, canUndo, undoLastAction]);
+  }, [
+    activeTab,
+    expandMenu,
+    selectedCategory,
+    togglePin,
+    canUndo,
+    undoLastAction,
+  ]);
 
   // Apply dynamic styles for Blocks tab
   useEffect(() => {
@@ -757,22 +768,22 @@ const BlocklyComponent = (
      /* Hide scrollbars in Blockly workspace */
      .blocklyMainWorkspace {
        overflow: hidden !important;
-       border-radius: ${isPlayground ? '60px' : '0px'} !important;
+       border-radius: ${isPlayground ? "60px" : "0px"} !important;
      }
      
      .blocklyMainWorkspace > svg {
        overflow: hidden !important;
-       border-radius: ${isPlayground ? '60px' : '0px'} !important;
+       border-radius: ${isPlayground ? "60px" : "0px"} !important;
      }
      
      .blocklyWorkspace {
        overflow: hidden !important;
-       border-radius: ${isPlayground ? '60px' : '0px'} !important;
+       border-radius: ${isPlayground ? "60px" : "0px"} !important;
      }
      
      .blocklyWorkspace > svg {
        overflow: hidden !important;
-       border-radius: ${isPlayground ? '60px' : '0px'} !important;
+       border-radius: ${isPlayground ? "60px" : "0px"} !important;
      }
      
      /* Hide scrollbars in flyout */
@@ -889,7 +900,7 @@ const BlocklyComponent = (
         const xml = Blockly.utils.xml.textToDom(savedWorkspace);
         Blockly.Xml.domToWorkspace(xml, workspace);
         console.log("Loaded saved workspace");
-        
+
         // Initialize undo stack with the loaded workspace
         setTimeout(() => {
           saveWorkspaceState();
@@ -899,13 +910,13 @@ const BlocklyComponent = (
       workspace.addChangeListener((event) => {
         // Ignore events fired while programmatically loading/restoring workspace
         if (isLoadingWorkspace.current) return;
-        
+
         // Save state before deletion for undo functionality
         if (event.type === "delete") {
           console.log("🔄 Block deletion detected, saving state for undo");
           saveWorkspaceState();
         }
-        
+
         if (
           event.type == "create" ||
           event.type == "move" ||
@@ -1379,7 +1390,7 @@ const BlocklyComponent = (
 
   // Calculate dynamic margin based on sidebar state - keep sidebar size consistent
   const sidebarWidth = sidebarCollapsed ? 80 : 260; // Consistent sidebar size across all pages
-  
+
   // Special logic for playground - no margin calculations, rely on parent container
   const isPlayground = window.location.href.includes("playground");
   const isMissions = window.location.href.includes("missions");
@@ -1387,18 +1398,20 @@ const BlocklyComponent = (
     ? -50
     : -50; // Mission page needs smaller gap (-50)
   const consistentGap = 1; // Reduced gap between instruction and Blockly
-  const containerMarginLeft = isPlayground 
-    ? 12  // Playground: small margin from sidebar
+  const containerMarginLeft = isPlayground
+    ? 12 // Playground: small margin from sidebar
     : isMissions
     ? 0 // Missions: no margin needed, parent container handles sidebar positioning
     : sidebarWidth + instructionColumnWidth + consistentGap;
 
-  const borderRadiusValue = isPlayground ? '60px' : isMissions ? '24px' : '0px';
+  const borderRadiusValue = isPlayground ? "60px" : isMissions ? "24px" : "0px";
 
   return (
     <div className="h-full bg-white flex flex-col w-full">
       <div
-        className={`relative gap-3px my-2 rounded-3xl border border-blue-200 bg-white flex ${isPlayground ? 'w-full' : 'h-full'}`}
+        className={`relative gap-3px my-2 rounded-3xl border border-blue-200 bg-white flex ${
+          isPlayground ? "w-full" : "h-full"
+        }`}
         style={{
           borderRadius: "60px", // Increased border radius for more rounded corners
           marginLeft: `${containerMarginLeft}px`, // Use calculated margin for both playground and missions
@@ -1406,14 +1419,25 @@ const BlocklyComponent = (
           marginTop: isPlayground ? "80px" : isMissions ? "12px" : "0px", // Add white space between header and Blockly workspace
           marginBottom: isMissions ? "10px" : "0px",
           padding: "0px", // Ensure canvas fits container exactly
-          width: isPlayground ? 'auto' : 'auto', // Let it size naturally
-          maxWidth: isPlayground ? 'none' : 'none', // No max width constraint
-          height: isPlayground ? 'calc(100vh - 100px)' : isMissions ? 'calc(100vh - 90px)' : '100%',
+          width: isPlayground ? "auto" : "auto", // Let it size naturally
+          maxWidth: isPlayground ? "none" : "none", // No max width constraint
+          height: isPlayground
+            ? "calc(100vh - 100px)"
+            : isMissions
+            ? "calc(100vh - 90px)"
+            : "100%",
         }}
       >
         {/* Tab Navigation */}
-        <div className="absolute top-0 right-4 m-2 flex items-center gap-0 z-20">
-
+        <div
+          className="absolute top-0 right-4 m-2 flex items-center gap-0 z-20"
+          style={{
+            position: "absolute",
+            transform: "translateZ(0)", // Force hardware acceleration to prevent layout shifts
+            willChange: "auto", // Optimize for stability
+            pointerEvents: "auto", // Ensure tabs remain clickable
+          }}
+        >
           <button
             onClick={() => handleTabSwitch("Blocks")}
             className={`flex items-center gap-2 px-5 py-2 font-semibold text-sm border transition-colors duration-150 ${
@@ -1456,7 +1480,6 @@ const BlocklyComponent = (
             <span className="ml-1 font-bold">Dashboard</span>
           </button>
         </div>
-
 
         {/* Main Content Area */}
         <div className="z-5 flex-grow w-full">
@@ -1530,27 +1553,51 @@ const BlocklyComponent = (
 
           {/* Code Tab */}
           {activeTab === "Code" && (
-            <Editor
-              height="90vh"
-              defaultLanguage="python"
-              value={editableCode}
-              onChange={(value) => {
-                setEditableCode(value);
-                if (value !== generatedCode) {
-                  setCodeHasBeenEdited(true);
-                } else {
-                  setCodeHasBeenEdited(false);
-                }
+            <div
+              style={{
+                width: "100%",
+                height: "90vh",
+                overflow: "hidden",
+                position: "relative",
+                maxWidth: "100%",
+                contain: "layout style size", // Maximum CSS containment
+                isolation: "isolate", // Create stacking context
+                transform: "translateZ(0)", // Force hardware acceleration
               }}
-              theme="vs-light"
-              options={{
-                readOnly: false,
-                padding: { top: 40, bottom: 20, left: 20, right: 20 },
-                minimap: false,
-                scrollBeyondLastLine: false,
-                automaticLayout: true,
-              }}
-            />
+            >
+              <Editor
+                height="90vh"
+                defaultLanguage="python"
+                value={editableCode}
+                onChange={(value) => {
+                  setEditableCode(value);
+                  if (value !== generatedCode) {
+                    setCodeHasBeenEdited(true);
+                  } else {
+                    setCodeHasBeenEdited(false);
+                  }
+                }}
+                theme="vs-light"
+                options={{
+                  readOnly: false,
+                  padding: { top: 40, bottom: 20, left: 20, right: 20 },
+                  minimap: false,
+                  scrollBeyondLastLine: false,
+                  automaticLayout: false, // Disable automatic layout to prevent container expansion
+                  fixedOverflowWidgets: true, // Prevent Monaco widgets from affecting layout
+                  scrollbar: {
+                    vertical: "auto",
+                    horizontal: "auto",
+                  },
+                }}
+                onMount={(editor) => {
+                  // Manually trigger layout when editor mounts
+                  setTimeout(() => {
+                    editor.layout();
+                  }, 100);
+                }}
+              />
+            </div>
           )}
 
           {/* Dashboard Tab */}
@@ -1882,7 +1929,6 @@ const BlocklyComponent = (
                     userAge={userData?.age}
                   />
                 </div>
-
               </div>
             </div>
           )}
