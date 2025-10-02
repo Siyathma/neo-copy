@@ -36,6 +36,9 @@ export default function MissionsPage() {
   // Use ref to store latest userData for event handler
   const userDataRef = useRef(userData);
   userDataRef.current = userData;
+
+  // Fetch guard to prevent overlapping fetches
+  const fetchingRef = useRef(false);
   // Calculate initial selected mission based on current progress
   const getInitialSelectedMissionIdx = () => {
     const currentMission = userData?.missionProgress || 0;
@@ -176,15 +179,19 @@ export default function MissionsPage() {
   }, [userData?._id]);
 
   useEffect(() => {
-    const fetchMissions = async () => {
+    // 1) Gate on stable signal only
+    if (!userData?._id) return;
+
+    // 2) Prevent overlap/races
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
+
+    // 3) Start loading
+    setLoading(true);
+
+    (async () => {
       try {
-        setLoading(true);
-        console.log("🎯 [Missions] Fetching missions with user data:", {
-          userId: userData?._id,
-          currentMission: userData?.missionProgress,
-          xp: userData?.xp,
-          refreshTrigger,
-        });
+        console.log("🎯 [Missions] Fetching missions");
 
         const metas = await getAllMissionsMeta();
 
@@ -194,51 +201,27 @@ export default function MissionsPage() {
           return;
         }
 
-        // OPTIMIZATION: Fetch user data once and reuse it
-        let cachedUserData = null;
-        if (userData?._id) {
-          cachedUserData = await getUserProgress(userData._id);
-          console.log("🎯 [Missions] Cached user data:", cachedUserData);
-        }
+        // ✅ Read progress from context (no redundant DB fetch)
+        const currentMission = userData.missionProgress ?? 0;
 
-        // OPTIMIZATION: Calculate unlock status without additional DB calls
+        // Calculate unlock status
         const missionsWithUnlockStatus = metas.map((m) => {
-          let isUnlocked = false;
-          if (userData?._id && cachedUserData) {
-            const missionNumber = parseInt(m.mission_uid);
-            const currentMission = cachedUserData.current_mission || 0;
-            // Mission 1 is always unlocked, others are unlocked if missionNumber <= currentMission + 1
-            isUnlocked =
-              missionNumber === 1 || missionNumber <= currentMission + 1;
-          } else {
-            // Only mission 1 unlocked for non-authenticated users
-            isUnlocked = parseInt(m.mission_uid) === 1;
-          }
+          const missionNumber = parseInt(m.mission_uid);
+          const isUnlocked =
+            missionNumber === 1 || missionNumber <= currentMission + 1;
           return { ...m, isUnlocked };
         });
 
-        // PERFORMANCE OPTIMIZATION: Only fetch JSON for unlocked/completed missions + next 2 missions
-        // This dramatically reduces initial load time by not fetching all 14 JSONs
-        const currentMission = cachedUserData?.current_mission || 0;
         const shouldFetchJson = (m: (typeof metas)[0]) => {
           const missionNumber = parseInt(m.mission_uid);
-          // Fetch JSON for: completed missions, current mission, and next 2 missions
           return missionNumber <= currentMission + 2;
         };
 
-        const missionsToFetch =
-          missionsWithUnlockStatus.filter(shouldFetchJson).length;
-        console.log(
-          `⚡ [Performance] Fetching ${missionsToFetch}/${
-            metas.length
-          } mission JSONs (skipping ${
-            metas.length - missionsToFetch
-          } locked missions)`
-        );
-
         const settled = await Promise.allSettled(
           missionsWithUnlockStatus.map(async (m) => {
-            // Only fetch JSON if needed (unlocked or soon to be unlocked)
+            const missionNumber = parseInt(m.mission_uid);
+            const completed = missionNumber <= currentMission;
+
             if (shouldFetchJson(m)) {
               const j = await getMissionJsonPublic(
                 m.json_bucket,
@@ -246,29 +229,15 @@ export default function MissionsPage() {
               );
               const norm = normalizeMissionFromJson(m, j);
 
-              // OPTIMIZATION: Calculate completion status without additional DB calls
-              let completed = false;
-              if (userData?._id && cachedUserData) {
-                const missionNumber = parseInt(m.mission_uid);
-                const currentMission = cachedUserData.current_mission || 0;
-                // A mission is completed if its number is less than or equal to current_mission
-                completed = missionNumber <= currentMission;
-              }
-
               return {
                 ...norm,
                 id: m.mission_uid,
                 order_no: m.order_no,
                 isUnlocked: m.isUnlocked || false,
-                completed: completed,
+                completed,
               } as MissionCard;
             } else {
-              // Return lightweight placeholder for locked missions (no JSON fetch)
-              const missionNumber = parseInt(m.mission_uid);
-              const completed =
-                userData?._id && cachedUserData
-                  ? missionNumber <= (cachedUserData.current_mission || 0)
-                  : false;
+              // Lightweight placeholder for locked missions
 
               return {
                 id: m.mission_uid,
@@ -324,8 +293,8 @@ export default function MissionsPage() {
           "missions loaded"
         );
         setMissionList(full);
-      } catch (error) {
-        console.error("[Missions] Fetch error:", error);
+      } catch (e) {
+        console.error("[Missions] load error:", e);
         setMissionList([
           {
             id: "01",
@@ -343,12 +312,11 @@ export default function MissionsPage() {
           },
         ]);
       } finally {
+        fetchingRef.current = false;
         setLoading(false);
       }
-    };
-
-    fetchMissions();
-  }, [userData?._id, userData?.missionProgress, refreshTrigger]);
+    })();
+  }, [userData?._id, refreshTrigger]); // ✅ Only user ID + manual refresh trigger
 
   // NOTE: Removed redundant useEffect that was causing double refreshes
   // The handleMissionCompleted event handler already updates the mission list immediately
