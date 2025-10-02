@@ -42,6 +42,7 @@ const getThumbnailWidth = () => {
 
 const DOT_SIZE = 20; // px (w-5)
 const LINE_HEIGHT = 4; // px
+const GAP_SIZE = 16; // px (gap-4 in Tailwind CSS)
 
 // Helper to ensure image src is always valid for Next.js Image
 function getSafeImageSrc(src: string | undefined) {
@@ -115,9 +116,9 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
     Math.min(startIdx + visibleCount, missionList.length)
   );
   // Calculate dynamic line positions for the stepper
-  // Each dot center: left = idx * (thumbnailWidth + 32) + thumbnailWidth/2
+  // Each dot center: left = idx * (thumbnailWidth + GAP_SIZE) + thumbnailWidth/2
   const dotCenters = visibleMissions.map(
-    (_, idx) => idx * (thumbnailWidth + 32) + thumbnailWidth / 2
+    (_, idx) => idx * (thumbnailWidth + GAP_SIZE) + thumbnailWidth / 2
   );
   // Find the last completed dot in the visible range
   const firstDotCenter = dotCenters[0];
@@ -132,10 +133,13 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
       : firstDotCenter;
 
   // For the full line
-  const fullLineWidth = (missionList.length - 1) * (thumbnailWidth + 32);
-  const completedIdx = completed - 1;
+  const fullLineWidth = (missionList.length - 1) * (thumbnailWidth + GAP_SIZE);
+  // Orange line should go to the center of the last completed mission dot
+  // If completed = 2, we want to go to the center of the 2nd mission (index 1)
   const orangeLineWidth =
-    completedIdx >= 0 ? completedIdx * (thumbnailWidth + 32) + DOT_SIZE / 2 : 0;
+    completed > 0
+      ? (completed - 1) * (thumbnailWidth + GAP_SIZE) + thumbnailWidth / 2
+      : 0;
   const greyLineLeft = orangeLineWidth;
   const greyLineWidth = fullLineWidth + DOT_SIZE / 2 - orangeLineWidth;
 
@@ -344,7 +348,7 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
                       position: "absolute",
                       left: 0,
                       top: 6,
-                      width: 0,
+                      width: orangeLineWidth,
                       height: 4,
                       background: "#FFB037",
                       borderRadius: 2,
@@ -356,9 +360,9 @@ const StepperMissionProgressBar: React.FC<StepperMissionProgressBarProps> = ({
                   <div
                     style={{
                       position: "absolute",
-                      left: 0,
+                      left: greyLineLeft,
                       top: 6,
-                      width: "100%",
+                      width: greyLineWidth,
                       height: 4,
                       background: "#D9D9D9",
                       borderRadius: 2,
