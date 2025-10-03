@@ -65,19 +65,6 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       setCheckingAuth(true);
 
-      // Quick check: if we're on the OAuth callback route, don't block
-      const isOAuthCallback =
-        typeof window !== "undefined" &&
-        window.location.pathname === "/auth/callback";
-      if (isOAuthCallback) {
-        console.log(
-          "🔄 [UserContext] On OAuth callback route, skipping blocking load"
-        );
-        setLoading(false);
-        setCheckingAuth(false);
-        return;
-      }
-
       const {
         userData: userProgress,
         ensured,
@@ -153,10 +140,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let unsub: (() => void) | undefined;
     let hasHandledAuth = false; // Prevent duplicate loadUserData calls
+    let loadAttempted = false;
 
     // Wait for SIGNED_IN reliably to avoid pre-auth calls during signup
     const { data: sub } = supabase.auth.onAuthStateChange(async (event) => {
-      if (event === "SIGNED_IN" && !hasHandledAuth) {
+      console.log(`🔄 [UserContext] Auth state changed: ${event}`);
+
+      if (event === "SIGNED_IN" && !loadAttempted) {
+        loadAttempted = true;
         hasHandledAuth = true;
         console.log(
           "✅ [UserContext] SIGNED_IN event detected, loading user data..."
@@ -167,6 +158,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       if (event === "SIGNED_OUT") {
         console.log("❌ [UserContext] SIGNED_OUT event detected");
         hasHandledAuth = false;
+        loadAttempted = false;
         setUserData(null);
         setLoading(false);
         setCheckingAuth(false);
@@ -178,11 +170,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     // Check for existing session on mount (for page refreshes) after a small delay
     // This delay ensures onAuthStateChange handles fresh sign-ins first
     const timeoutId = setTimeout(async () => {
-      if (!hasHandledAuth) {
+      if (!loadAttempted) {
         const {
           data: { session },
         } = await supabase.auth.getSession();
         if (session?.user) {
+          loadAttempted = true;
           hasHandledAuth = true;
           console.log("✅ [UserContext] Existing session found on mount");
           await loadUserData();

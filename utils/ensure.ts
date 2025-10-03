@@ -17,7 +17,7 @@ export type EnsureResult = {
  * This handles the race condition where frontend tries to access user_data before
  * the database triggers have finished creating user_profiles and user_data
  */
-export async function waitForReadyUser(timeoutMs = 12000): Promise<EnsureResult> {
+export async function waitForReadyUser(timeoutMs = 5000): Promise<EnsureResult> {
   const t0 = Date.now();
   
   // A) Wait for a real session
