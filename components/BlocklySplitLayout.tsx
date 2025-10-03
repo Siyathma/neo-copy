@@ -149,32 +149,39 @@ export default function BlocklySplitLayout({
 
   // Connection state
   const [isConnected, setIsConnected] = useState(false);
-  const [connectionType, setConnectionType] = useState<"bluetooth" | "serial" | "none">("bluetooth");
+  const [connectionType, setConnectionType] = useState<
+    "bluetooth" | "serial" | "none"
+  >("bluetooth");
   const [connectionStatus, setConnectionStatus] = useState("disconnected");
   const [tryingToConnect, setTryingToConnect] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [showFirmwareModal, setShowFirmwareModal] = useState(false);
-  
+
   // Connection popup states
   const [showConnectionTypePopup, setShowConnectionTypePopup] = useState(false);
   const [showBluetoothSetupPopup, setShowBluetoothSetupPopup] = useState(false);
   const [showDebugStepsPopup, setShowDebugStepsPopup] = useState(false);
-  const [showFirmwareInstallPopup, setShowFirmwareInstallPopup] = useState(false);
+  const [showFirmwareInstallPopup, setShowFirmwareInstallPopup] =
+    useState(false);
   const [firmwareInstalled, setFirmwareInstalled] = useState(false);
-  const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] = useState(false);
+  const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] =
+    useState(false);
   const [showUSBDebugStepsPopup, setShowUSBDebugStepsPopup] = useState(false);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
   const [showClearOptionsPopup, setShowClearOptionsPopup] = useState(false);
-  
+
   // Upload toast state
   const [showUploadToast, setShowUploadToast] = useState(false);
   const [uploadToastMessage, setUploadToastMessage] = useState("");
-  const [uploadToastType, setUploadToastType] = useState<"uploading" | "success" | "error">("uploading");
-  
+  const [uploadToastType, setUploadToastType] = useState<
+    "uploading" | "success" | "error"
+  >("uploading");
+
   // Connection refs
   const portRef = useRef<unknown>(null);
   const bluetoothDeviceRef = useRef<BluetoothDevice | null>(null);
-  const writeCharacteristicRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
+  const writeCharacteristicRef =
+    useRef<BluetoothRemoteGATTCharacteristic | null>(null);
   const server = useRef<BluetoothGATTServer | null>(null);
 
   // Check if this is the last mission
@@ -273,13 +280,13 @@ export default function BlocklySplitLayout({
     onCurrentStepChange?.(currentStep);
   }, [currentStep, onCurrentStepChange]);
 
-  // Check if mission has been completed before (for Mission 3+)
+  // Check if mission has been completed before (for Mission 2+)
   useEffect(() => {
     const checkMissionCompletion = async () => {
       if (!userData?._id) return;
 
       const missionNumber = parseInt(mission.id.replace(/\D/g, "")) || 0;
-      if (missionNumber >= 3) {
+      if (missionNumber >= 2) {
         try {
           const alreadyCompleted = await isMissionAlreadyCompleted(
             userData._id,
@@ -456,9 +463,9 @@ export default function BlocklySplitLayout({
       hasMCQ: !!mission.steps[currentStep]?.mcq,
     });
 
-    // For Mission 3+, show MCQ question after each step (including final step)
-    if (mission.id >= 3) {
-      console.log("🎯 Mission 3+ detected, checking for MCQ data");
+    // For Mission 2+, show MCQ question after each step (including final step)
+    if (mission.id >= 2) {
+      console.log("🎯 Mission 2+ detected, checking for MCQ data");
       const stepData = mission.steps[currentStep];
       console.log("🎯 Step data:", {
         stepIndex: currentStep,
@@ -583,8 +590,8 @@ export default function BlocklySplitLayout({
 
   const handleNiceContinue = () => {
     setShowNice(false);
-    // For Mission 3+, check if this is the final step
-    if (mission.id >= 3) {
+    // For Mission 2+, check if this is the final step
+    if (mission.id >= 2) {
       if (currentStep === mission.steps.length - 1) {
         // Final step - show congrats
         console.log("🎯 Final step completed, showing congrats");
@@ -607,8 +614,8 @@ export default function BlocklySplitLayout({
   };
   const handleDontWorryContinue = () => {
     setShowDontWorry(false);
-    // For Mission 3+, go back to MCQ. For older missions, go to last step
-    if (mission.id >= 3) {
+    // For Mission 2+, go back to MCQ. For older missions, go to last step
+    if (mission.id >= 2) {
       setShowMCQ(true); // Go back to MCQ for retry
     } else {
       setCurrentStep(mission.steps.length - 1);
@@ -771,37 +778,40 @@ export default function BlocklySplitLayout({
   // USB connection handler
   const handleShowRealPortList = async () => {
     setShowUSBPortSelectionPopup(false);
-    
+
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const navSerial = (navigator as any).serial;
       if (!navSerial) {
-        throw new Error('Web Serial API not supported in this browser');
+        throw new Error("Web Serial API not supported in this browser");
       }
 
       const port = await navSerial.requestPort();
       await port.open({ baudRate: 115200 });
-      
+
       portRef.current = port;
-      
+
       setIsConnected(true);
       setConnectionStatus("connected");
       setSelectedUsbPort(port.getInfo().usbProductName || "USB Serial Port");
-      
+
       const needs = await checkIfMicroPythonNeeded(port, undefined);
       if (needs) setShowFirmwareModal(true);
-      
     } catch (err) {
-      console.error('Serial port selection failed:', err);
-      
-      if (err instanceof Error && 
-          (err.name === "NotFoundError" || err.name === "NotAllowedError")) {
+      console.error("Serial port selection failed:", err);
+
+      if (
+        err instanceof Error &&
+        (err.name === "NotFoundError" || err.name === "NotAllowedError")
+      ) {
         setIsConnected(false);
         setConnectionStatus("disconnected");
       } else {
         setIsConnected(false);
         setConnectionStatus("disconnected");
-        alert('Failed to connect to USB port. Please check your device and try again.');
+        alert(
+          "Failed to connect to USB port. Please check your device and try again."
+        );
       }
     }
   };
@@ -852,7 +862,9 @@ export default function BlocklySplitLayout({
   };
 
   // Connection type popup handler
-  const handleConnectionTypeChangeWithPopup = (type: "bluetooth" | "serial" | "none") => {
+  const handleConnectionTypeChangeWithPopup = (
+    type: "bluetooth" | "serial" | "none"
+  ) => {
     if (type === "none") {
       onConnectionTypeChange(type);
     } else {
@@ -877,7 +889,7 @@ from machine import Pin
 for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
     Pin(i, Pin.OUT).value(0)
 `;
-      
+
       if (connectionType === "bluetooth" && isConnected) {
         await bluetoothUpload(clearCode, writeCharacteristicRef.current);
       } else if (connectionType === "serial" && isConnected) {
@@ -1052,6 +1064,9 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
           timeAllocated={mission.intro.timeAllocated}
           image={mission.intro.image}
           instructions={mission.missionDescription}
+          description={mission.intro.description}
+          learn_before_you_code={mission.intro.learn_before_you_code}
+          requirements={mission.intro.requirements}
           onStart={handleStart}
           onMissionStart={handleCountdownGo}
         />

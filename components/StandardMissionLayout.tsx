@@ -549,6 +549,9 @@ export default function StandardMissionLayout({
         timeAllocated={mission.intro.timeAllocated}
         image={mission.intro.image || mission.missionPageImage || ""}
         instructions={mission.missionDescription}
+        description={mission.intro.description}
+        learn_before_you_code={mission.intro.learn_before_you_code}
+        requirements={mission.intro.requirements}
         onStart={handleStart}
         onMissionStart={handleCountdownGo}
       />
@@ -565,6 +568,9 @@ export default function StandardMissionLayout({
           timeAllocated={mission.intro.timeAllocated}
           image={mission.intro.image || mission.missionPageImage || ""}
           instructions={mission.missionDescription}
+          description={mission.intro.description}
+          learn_before_you_code={mission.intro.learn_before_you_code}
+          requirements={mission.intro.requirements}
           onStart={handleStart}
           onMissionStart={handleCountdownGo}
         />

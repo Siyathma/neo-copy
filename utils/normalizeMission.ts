@@ -62,6 +62,9 @@ export type NormalizedMission = {
   intro: {
     timeAllocated: string;
     image?: string;
+    description?: string;
+    learn_before_you_code?: (string | { topic?: string; explanation?: string })[];
+    requirements?: (string | { topic?: string; name?: string; item?: string })[];
   };
   steps: NormalizedStep[];
   overlays: any[];
@@ -171,6 +174,9 @@ export function normalizeMissionFromJson(meta: MissionMeta, json: any): Normaliz
     intro: {
       timeAllocated,
       image: resolveMissionImage(json?.intro?.image, meta),
+      description: json?.intro?.description ?? json?.intro_description,
+      learn_before_you_code: Array.isArray(json?.learn_before_you_code) ? json.learn_before_you_code : undefined,
+      requirements: Array.isArray(json?.requirements) ? json.requirements : undefined,
     },
     steps,
     overlays: Array.isArray(json?.overlays) ? json.overlays : [],
