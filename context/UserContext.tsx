@@ -138,10 +138,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   // Load existing user data on mount - only after SIGNED_IN event
   useEffect(() => {
     let unsub: (() => void) | undefined;
+    let hasHandledAuth = false; // Prevent duplicate loadUserData calls
 
     // Wait for SIGNED_IN reliably to avoid pre-auth calls during signup
     const { data: sub } = supabase.auth.onAuthStateChange(async (event) => {
-      if (event === "SIGNED_IN") {
+      if (event === "SIGNED_IN" && !hasHandledAuth) {
+        hasHandledAuth = true;
         console.log(
           "✅ [UserContext] SIGNED_IN event detected, loading user data..."
         );
@@ -150,6 +152,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (event === "SIGNED_OUT") {
         console.log("❌ [UserContext] SIGNED_OUT event detected");
+        hasHandledAuth = false;
         setUserData(null);
         setLoading(false);
         setCheckingAuth(false);
@@ -158,20 +161,28 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
     unsub = () => sub.subscription.unsubscribe();
 
-    // Also check for existing session on mount (for page refreshes)
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.user) {
-        console.log("✅ [UserContext] Existing session found on mount");
-        await loadUserData();
-      } else {
-        console.log("❌ [UserContext] No existing session found on mount");
-        setLoading(false);
-        setCheckingAuth(false);
+    // Check for existing session on mount (for page refreshes) after a small delay
+    // This delay ensures onAuthStateChange handles fresh sign-ins first
+    const timeoutId = setTimeout(async () => {
+      if (!hasHandledAuth) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.user) {
+          hasHandledAuth = true;
+          console.log("✅ [UserContext] Existing session found on mount");
+          await loadUserData();
+        } else {
+          console.log("❌ [UserContext] No existing session found on mount");
+          setLoading(false);
+          setCheckingAuth(false);
+        }
       }
-    });
+    }, 100);
 
     return () => {
       unsub?.();
+      clearTimeout(timeoutId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run once on mount - loadUserData is stable
