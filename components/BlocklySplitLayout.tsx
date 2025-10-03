@@ -363,7 +363,7 @@ export default function BlocklySplitLayout({
   }, [onUploadCode, generatedCode]);
 
   // Store the user's preferred width
-  const [userPanelWidth, setUserPanelWidth] = useState(200); // Initial size set to minimum
+  const [userPanelWidth, setUserPanelWidth] = useState(380); // Initial size for better readability
   const SIDEBAR_EXPANDED = 260;
   const SIDEBAR_COLLAPSED = 80;
 
