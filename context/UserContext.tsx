@@ -64,6 +64,20 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const loadUserData = useCallback(async () => {
     try {
       setCheckingAuth(true);
+
+      // Quick check: if we're on the OAuth callback route, don't block
+      const isOAuthCallback =
+        typeof window !== "undefined" &&
+        window.location.pathname === "/auth/callback";
+      if (isOAuthCallback) {
+        console.log(
+          "🔄 [UserContext] On OAuth callback route, skipping blocking load"
+        );
+        setLoading(false);
+        setCheckingAuth(false);
+        return;
+      }
+
       const {
         userData: userProgress,
         ensured,
