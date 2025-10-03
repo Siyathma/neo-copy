@@ -755,8 +755,8 @@ export default function StandardMissionLayout({
               {/* Step Note - Left Side */}
               {currentStepData.note &&
                 currentStepData.note.trim().length > 0 && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-md p-3 flex-1">
-                    <p className="text-sm text-amber-700">
+                  <div className="bg-green-50 border border-green-200 rounded-md p-3 flex-1">
+                    <p className="text-sm text-green-700">
                       <span className="font-semibold">Note:</span>{" "}
                       {currentStepData.note}
                     </p>

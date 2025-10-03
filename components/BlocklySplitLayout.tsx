@@ -1160,6 +1160,16 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
                       </div>
                     )}
 
+                    {mission.steps[currentStep].note &&
+                      mission.steps[currentStep].note.trim().length > 0 && (
+                        <div className="mb-3 ml-2 bg-green-50 border border-green-200 rounded-md p-3">
+                          <p className="text-sm text-green-700">
+                            <span className="font-semibold">Note:</span>{" "}
+                            {mission.steps[currentStep].note}
+                          </p>
+                        </div>
+                      )}
+
                     {mission.steps[currentStep].blocks && (
                       <div className="mb-3 ml-2 pt-2">
                         <h3 className="text-sm font-bold text-[#222E3A] mb-2">
