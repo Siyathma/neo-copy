@@ -951,6 +951,8 @@ export default function StandardMissionLayout({
             isPracticeCompletion={!isFirstCompletion}
             timeSpent={calculateTimeSpent()}
             robotImageSrc="/confettiBot.png"
+            reportCard={isFirstCompletion ? mission.report_card : undefined}
+            learningOutcomes={mission.learning_outcomes}
           />
         </div>
       )}

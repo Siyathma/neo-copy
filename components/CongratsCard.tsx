@@ -29,6 +29,8 @@ interface CongratsCardProps {
   nextMissionText?: string;
   isPracticeCompletion?: boolean;
   hideNextMissionButton?: boolean;
+  reportCard?: (string | { task?: string; points?: number })[];
+  learningOutcomes?: string[];
 }
 
 export default function CongratsCard({
@@ -43,6 +45,8 @@ export default function CongratsCard({
   nextMissionText = "Mission 2",
   isPracticeCompletion = false,
   hideNextMissionButton = false,
+  reportCard,
+  learningOutcomes,
 }: CongratsCardProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [showContent, setShowContent] = useState(false);
@@ -81,7 +85,7 @@ export default function CongratsCard({
       <div
         className="fixed inset-0 flex items-center justify-center"
         style={{
-          backgroundColor: "rgba(0, 0, 0, 0.3)",
+          backgroundColor: "rgba(0, 0, 0, 0.5)",
           zIndex: 70,
         }}
       >
@@ -169,7 +173,12 @@ export default function CongratsCard({
           animate={showContent ? { scale: 1, opacity: 1 } : {}}
           transition={{ duration: 0.6, delay: 0.3, ease: "easeOut" }}
           className="bg-white rounded-[40px] shadow-lg flex flex-col items-center min-w-[280px] max-w-[90vw] px-0 py-0 overflow-visible"
-          style={{ width: 460, position: "relative", zIndex: 80 }}
+          style={{
+            width: 500,
+            position: "relative",
+            zIndex: 80,
+            maxHeight: "90vh",
+          }}
         >
           {/* Curved dark background with robot + animation */}
           <div className="w-full relative" style={{ height: 120 }}>
@@ -234,7 +243,10 @@ export default function CongratsCard({
           </div>
 
           {/* Content */}
-          <div className="flex flex-col items-center w-full px-4 pb-6 pt-2">
+          <div
+            className="flex flex-col items-center w-full px-4 pb-6 pt-2 overflow-y-auto"
+            style={{ maxHeight: "calc(90vh - 120px)" }}
+          >
             <div className="mb-1 text-center text-3xl font-extrabold text-black">
               {headline}
             </div>
@@ -278,6 +290,50 @@ export default function CongratsCard({
                 </div>
               </div>
             </div>
+
+            {/* Report Card - Only for first completion */}
+            {!isPracticeCompletion && reportCard && reportCard.length > 0 && (
+              <div className="w-full mb-6 bg-[#F8F9FC] rounded-lg p-4">
+                <h3 className="text-sm font-bold text-[#222E3A] mb-3 text-left">
+                  Report Card
+                </h3>
+                <ul className="space-y-2">
+                  {reportCard.map((item, index) => {
+                    // Handle both string and object formats
+                    const content =
+                      typeof item === "string" ? item : item?.task || "";
+
+                    return (
+                      <li key={index} className="flex items-start text-left">
+                        <span className="text-[#00AEEF] mr-2 flex-shrink-0 mt-0.5">
+                          ✓
+                        </span>
+                        <span className="text-sm text-[#555]">{content}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {/* Learning Outcomes - What You Learned */}
+            {learningOutcomes && learningOutcomes.length > 0 && (
+              <div className="w-full mb-6 bg-[#F8F9FC] rounded-lg p-4">
+                <h3 className="text-sm font-bold text-[#222E3A] mb-3 text-left">
+                  What You Learned
+                </h3>
+                <ul className="space-y-2">
+                  {learningOutcomes.map((item, index) => (
+                    <li key={index} className="flex items-start text-left">
+                      <span className="text-green-600 mr-2 flex-shrink-0 mt-0.5">
+                        ✓
+                      </span>
+                      <span className="text-sm text-[#555]">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Buttons */}
             <div className="flex gap-4 w-full justify-center">

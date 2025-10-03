@@ -185,7 +185,6 @@ export default function SideNavbar({
             console.error("❌ Failed to create profile:", createError);
           } else {
             console.log("✅ Created user profile:", newProfile);
-            setSupabaseUserData(newProfile);
           }
         }
       }

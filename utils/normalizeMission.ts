@@ -72,6 +72,8 @@ export type NormalizedMission = {
   totalPoints: number;      // Total points from all steps
   isUnlocked?: boolean;     // Whether this mission is unlocked for the user
   completed?: boolean;      // Whether this mission has been completed by the user
+  report_card?: (string | { task?: string; points?: number })[]; // Report card items for congrats card
+  learning_outcomes?: string[]; // Learning outcomes for congrats card
 };
 
 /** Build a storage public URL under: <bucket>/<prefix>/images/<file> */
@@ -182,5 +184,7 @@ export function normalizeMissionFromJson(meta: MissionMeta, json: any): Normaliz
     overlays: Array.isArray(json?.overlays) ? json.overlays : [],
     order_no,
     totalPoints,
+    report_card: Array.isArray(json?.report_card) ? json.report_card : undefined,
+    learning_outcomes: Array.isArray(json?.learning_outcomes) ? json.learning_outcomes : undefined,
   };
 }
