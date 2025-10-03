@@ -301,18 +301,8 @@ export default function StandardMissionLayout({
 
     // TEMPORARILY DISABLED: Playground unlock logic - playground is now enabled from the beginning
     // TODO: Re-enable this logic if playground unlock is needed again
-    /*
-    // Check if this is Mission 2 first completion - show playground unlock
-    const isMission2 =
-      mission.id === "M2" || mission.id === "02" || mission.id === "2";
-    if (isMission2 && isFirstCompletion) {
-      console.log("🎯 Mission 2 - showing playground unlock overlay on back");
-      setShowPlaygroundUnlock(true);
-    } else if (isFirstCompletion) {
-    */
-
     if (isFirstCompletion) {
-      // For all missions (including Mission 2), show HelpNeo overlay for first completion
+      // For all missions, show HelpNeo overlay for first completion
       setShowHelpNeo(true);
     } else {
       // For practice completion, just go back to missions list
@@ -460,14 +450,10 @@ export default function StandardMissionLayout({
           setIsFirstCompletion(true); // This is first completion
 
           // Update local user data
-          const isMission2 =
-            mission.id === "M2" || mission.id === "02" || mission.id === "2";
           updateUserData({
             xp: (userData.xp || 0) + result.xpAdded,
             missionProgress: result.missionProgress,
-            hasCompletedMission2: isMission2
-              ? true
-              : userData.hasCompletedMission2,
+            hasCompletedMission2: (result.missionProgress || 0) >= 2,
           });
 
           // Trigger a custom event to refresh user data in parent components

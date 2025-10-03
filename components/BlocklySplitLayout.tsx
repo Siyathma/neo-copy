@@ -1012,14 +1012,10 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
         if (result.success) {
           console.log("✅ Mission completed successfully:", result);
           // Update local user data
-          const isMission2 =
-            mission.id === "M2" || mission.id === "02" || mission.id === "2";
           updateUserData({
             xp: (userData.xp || 0) + result.xpAdded,
             missionProgress: result.missionProgress,
-            hasCompletedMission2: isMission2
-              ? true
-              : userData.hasCompletedMission2,
+            hasCompletedMission2: (result.missionProgress || 0) >= 2,
           });
 
           // Update isFirstCompletion to false for future attempts
