@@ -1152,6 +1152,14 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
                       </span>
                     </div>
 
+                    {mission.steps[currentStep].text && (
+                      <div className="mb-3 ml-2">
+                        <p className="text-[#555] text-sm leading-relaxed">
+                          {mission.steps[currentStep].text}
+                        </p>
+                      </div>
+                    )}
+
                     {mission.steps[currentStep].blocks && (
                       <div className="mb-3 ml-2 pt-2">
                         <h3 className="text-sm font-bold text-[#222E3A] mb-2">
