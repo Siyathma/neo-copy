@@ -15,7 +15,7 @@ export async function ensureUserDataAndGet() {
     // Add timeout to getSession call (Supabase can hang in production)
     const sessionPromise = supabase.auth.getSession();
     const sessionTimeout = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('getSession timeout')), 2000)
+      setTimeout(() => reject(new Error('getSession timeout')), 8000)
     );
     
     let session;
@@ -23,7 +23,8 @@ export async function ensureUserDataAndGet() {
       const result = await Promise.race([sessionPromise, sessionTimeout]) as any;
       session = result.data?.session;
     } catch (sessionErr) {
-      console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 2s");
+      console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 8s - Production Supabase issue!");
+      console.error("This indicates a network/Supabase connectivity problem");
       return { userData: null, ensured: false, reason: 'session-timeout' as const };
     }
     

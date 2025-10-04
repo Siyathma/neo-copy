@@ -139,26 +139,38 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   // Load existing user data on mount - only after SIGNED_IN event
   useEffect(() => {
     let unsub: (() => void) | undefined;
-    let loadInitiated = false;
 
     // Listen for auth state changes
     const { data: sub } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log(`🔄 [UserContext] Auth state changed: ${event}`);
+        console.log(
+          `🔄 [UserContext] Auth state changed: ${event}, has session:`,
+          !!session,
+          "route:",
+          window.location.pathname
+        );
 
-        if (event === "SIGNED_IN") {
-          if (!loadInitiated) {
-            loadInitiated = true;
+        if (event === "SIGNED_IN" && session?.user) {
+          // Skip loading on callback route to prevent concurrent calls
+          const isCallback = window.location.pathname === "/auth/callback";
+
+          if (isCallback) {
             console.log(
-              "✅ [UserContext] SIGNED_IN event detected, loading user data..."
+              "🔄 [UserContext] SIGNED_IN on callback route, skipping load (callback will handle)"
             );
-            await loadUserData();
+            setLoading(false);
+            setCheckingAuth(false);
+            return;
           }
+
+          console.log(
+            "✅ [UserContext] SIGNED_IN event detected, loading user data..."
+          );
+          await loadUserData();
         }
 
         if (event === "SIGNED_OUT") {
           console.log("❌ [UserContext] SIGNED_OUT event detected");
-          loadInitiated = false;
           setUserData(null);
           setLoading(false);
           setCheckingAuth(false);
@@ -171,28 +183,50 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     // Also check for existing session on mount (for page refreshes)
     // Add small delay to avoid race with onAuthStateChange
     const checkInitialSession = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 200));
 
-      if (!loadInitiated) {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (session?.user) {
-          loadInitiated = true;
-          console.log("✅ [UserContext] Existing session found on mount");
-          await loadUserData();
-        } else {
-          console.log("❌ [UserContext] No existing session found on mount");
-          setLoading(false);
-          setCheckingAuth(false);
-        }
+      // Skip on callback route
+      const isCallback = window.location.pathname === "/auth/callback";
+      if (isCallback) {
+        console.log(
+          "🔄 [UserContext] On callback route, skipping initial session check"
+        );
+        setLoading(false);
+        setCheckingAuth(false);
+        return;
+      }
+
+      console.log("🔄 [UserContext] Checking for existing session on mount...");
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        console.log(
+          "✅ [UserContext] Existing session found on mount, loading data"
+        );
+        await loadUserData();
+      } else {
+        console.log("❌ [UserContext] No existing session found on mount");
+        setLoading(false);
+        setCheckingAuth(false);
       }
     };
 
     checkInitialSession();
 
+    // Listen for custom reload event (triggered after OAuth callback redirect)
+    const handleReloadRequest = async () => {
+      console.log(
+        "🔄 [UserContext] Received userDataReload event, loading data..."
+      );
+      await loadUserData();
+    };
+
+    window.addEventListener("userDataReload", handleReloadRequest);
+
     return () => {
       unsub?.();
+      window.removeEventListener("userDataReload", handleReloadRequest);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run once on mount - loadUserData is stable

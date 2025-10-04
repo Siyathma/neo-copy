@@ -13,11 +13,21 @@ export default function OAuthCallback() {
       try {
         setStatus("Processing authentication...");
 
-        // Give Supabase a moment to process the OAuth callback
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        // Give Supabase more time in production to process the OAuth callback
+        await new Promise((resolve) => setTimeout(resolve, 2000));
 
         console.log("🔄 [OAuth Callback] Checking session...");
-        const { data: sessionData } = await supabase.auth.getSession();
+
+        // Add timeout for getSession in production
+        const sessionPromise = supabase.auth.getSession();
+        const timeout = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Session check timeout")), 5000)
+        );
+
+        const { data: sessionData } = (await Promise.race([
+          sessionPromise,
+          timeout,
+        ])) as any;
 
         if (!sessionData?.session?.user) {
           console.error("❌ [OAuth Callback] No session found after OAuth");
@@ -76,6 +86,13 @@ export default function OAuthCallback() {
             "🔄 [OAuth Callback] Returning user, redirecting to home"
           );
           setStatus("Redirecting to home...");
+
+          // Trigger UserContext to reload data after navigation
+          setTimeout(() => {
+            console.log("🔄 [OAuth Callback] Triggering userDataReload event");
+            window.dispatchEvent(new CustomEvent("userDataReload"));
+          }, 500);
+
           router.push("/home");
         }
       } catch (err) {
