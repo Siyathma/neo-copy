@@ -19,9 +19,9 @@ export default function BasicAuthGuard({
     try {
       console.log("🔄 [BasicAuthGuard] Checking authentication...");
 
-      // Add timeout to prevent infinite checking
+      // Add aggressive timeout to prevent hanging (Supabase can hang in production)
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Auth check timeout")), 5000)
+        setTimeout(() => reject(new Error("Auth check timeout")), 3000)
       );
 
       const authPromise = supabase.auth.getUser();
@@ -33,7 +33,9 @@ export default function BasicAuthGuard({
 
       if (!user || error) {
         console.log(
-          "🚫 [BasicAuthGuard] User not authenticated, redirecting to:",
+          "🚫 [BasicAuthGuard] User not authenticated or error:",
+          error?.message || "no user",
+          "- redirecting to:",
           redirectTo
         );
         window.location.replace(redirectTo);
@@ -44,44 +46,54 @@ export default function BasicAuthGuard({
       setIsAuthenticated(true);
       setIsChecking(false);
     } catch (err) {
-      console.error("❌ [BasicAuthGuard] Auth check failed:", err);
+      console.error("❌ [BasicAuthGuard] Auth check failed or timeout:", err);
       window.location.replace(redirectTo);
     }
   };
 
   useEffect(() => {
-    // Single auth check on mount
-    checkAuth();
+    let mounted = true;
 
-    // Failsafe: If still checking after 6 seconds, force redirect or allow through
-    const failsafe = setTimeout(async () => {
-      console.warn(
-        "⚠️ [BasicAuthGuard] Auth check timeout after 6s, forcing state resolution"
-      );
-      // Try one more quick check
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (user) {
-          console.log(
-            "✅ [BasicAuthGuard] Failsafe found user, allowing access"
-          );
-          setIsAuthenticated(true);
-          setIsChecking(false);
-        } else {
-          console.log(
-            "🚫 [BasicAuthGuard] Failsafe found no user, redirecting"
-          );
-          window.location.replace(redirectTo);
+    const runAuthCheck = async () => {
+      await checkAuth();
+
+      // Failsafe: If still checking after 6 seconds, force resolution
+      setTimeout(async () => {
+        if (!mounted) return;
+
+        console.warn(
+          "⚠️ [BasicAuthGuard] Auth check timeout after 6s, forcing state resolution"
+        );
+        try {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (user && mounted) {
+            console.log(
+              "✅ [BasicAuthGuard] Failsafe found user, allowing access"
+            );
+            setIsAuthenticated(true);
+            setIsChecking(false);
+          } else if (mounted) {
+            console.log(
+              "🚫 [BasicAuthGuard] Failsafe found no user, redirecting"
+            );
+            window.location.replace(redirectTo);
+          }
+        } catch {
+          if (mounted) {
+            console.error("❌ [BasicAuthGuard] Failsafe failed, redirecting");
+            window.location.replace(redirectTo);
+          }
         }
-      } catch {
-        console.error("❌ [BasicAuthGuard] Failsafe failed, redirecting");
-        window.location.replace(redirectTo);
-      }
-    }, 6000);
+      }, 6000);
+    };
 
-    return () => clearTimeout(failsafe);
+    runAuthCheck();
+
+    return () => {
+      mounted = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
