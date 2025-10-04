@@ -7,13 +7,16 @@ import { waitForReadyUser } from "./ensure";
  */
 export async function ensureUserDataAndGet() {
   try {
+    console.log("🔄 [ensureUserDataAndGet] Starting...");
     // Fast path: Try to get session and data directly (no waiting)
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user?.id) {
+      console.log("❌ [ensureUserDataAndGet] No session found");
       return { userData: null, ensured: false, reason: 'no-session' as const };
     }
 
     const uid = session.user.id;
+    console.log("✅ [ensureUserDataAndGet] Session found for user:", uid);
 
     // Fast path: Try to fetch user_data directly (most common case for existing users)
     const { data, error, status } = await supabase
@@ -24,6 +27,7 @@ export async function ensureUserDataAndGet() {
 
     if (status === 200 && data) {
       // ✅ Success - data exists, no waiting needed
+      console.log("✅ [ensureUserDataAndGet] User data found immediately:", data);
       return { userData: data, ensured: true, reason: 'already' as const };
     }
 
@@ -32,7 +36,7 @@ export async function ensureUserDataAndGet() {
     const { uid: ensuredUid, userDataExists, profileExists } = await waitForReadyUser();
 
     if (!profileExists) {
-      console.log("⚠️ [ensureUserDataAndGet] User profile not found");
+      console.error("❌ [ensureUserDataAndGet] User profile not found after waiting");
       return { userData: null, ensured: false, reason: 'profile-missing' as const };
     }
 
