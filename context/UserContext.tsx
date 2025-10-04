@@ -147,6 +147,22 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       console.log(`🔄 [UserContext] Auth state changed: ${event}`);
 
       if (event === "SIGNED_IN" && !loadAttempted) {
+        // Check if we're on the OAuth callback route - if so, skip heavy loading
+        const isOAuthCallback =
+          typeof window !== "undefined" &&
+          window.location.pathname === "/auth/callback";
+
+        if (isOAuthCallback) {
+          console.log(
+            "🔄 [UserContext] SIGNED_IN on OAuth callback, deferring load to next page"
+          );
+          // Set minimal state to allow callback page to proceed
+          setLoading(false);
+          setCheckingAuth(false);
+          // Don't set loadAttempted - let the next page load the data
+          return;
+        }
+
         loadAttempted = true;
         hasHandledAuth = true;
         console.log(
@@ -167,10 +183,27 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
     unsub = () => sub.subscription.unsubscribe();
 
-    // Check for existing session on mount (for page refreshes) after a small delay
-    // This delay ensures onAuthStateChange handles fresh sign-ins first
+    // Check for existing session on mount (for page refreshes) after a delay
+    // Production needs more time than localhost for session propagation
     const timeoutId = setTimeout(async () => {
+      // Skip on OAuth callback route - let it handle its own redirect
+      const isOAuthCallback =
+        typeof window !== "undefined" &&
+        window.location.pathname === "/auth/callback";
+
+      if (isOAuthCallback) {
+        console.log(
+          "🔄 [UserContext] On OAuth callback, skipping session load"
+        );
+        setLoading(false);
+        setCheckingAuth(false);
+        return;
+      }
+
       if (!loadAttempted) {
+        console.log(
+          "🔄 [UserContext] Checking for existing session after delay..."
+        );
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -184,8 +217,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           setLoading(false);
           setCheckingAuth(false);
         }
+      } else {
+        console.log(
+          "🔄 [UserContext] Load already attempted, skipping session check"
+        );
       }
-    }, 100);
+    }, 300);
 
     return () => {
       unsub?.();

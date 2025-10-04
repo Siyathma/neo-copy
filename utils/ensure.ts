@@ -19,6 +19,7 @@ export type EnsureResult = {
  */
 export async function waitForReadyUser(timeoutMs = 5000): Promise<EnsureResult> {
   const t0 = Date.now();
+  console.log("🔄 [waitForReadyUser] Starting, timeout:", timeoutMs, "ms");
   
   // A) Wait for a real session
   let uid: string | null = null;
@@ -26,10 +27,13 @@ export async function waitForReadyUser(timeoutMs = 5000): Promise<EnsureResult> 
     const { data: { session } } = await supabase.auth.getSession();
     uid = session?.user?.id ?? null;
     if (uid) {
-      console.log("✅ [waitForReadyUser] Session found:", uid);
+      console.log("✅ [waitForReadyUser] Session found:", uid, "in", Date.now() - t0, "ms");
       break;
     }
-    if (Date.now() - t0 > timeoutMs) throw new Error('Timeout waiting for session');
+    if (Date.now() - t0 > timeoutMs) {
+      console.error("❌ [waitForReadyUser] Timeout waiting for session after", timeoutMs, "ms");
+      throw new Error('Timeout waiting for session');
+    }
     await sleep(ms);
   }
   if (!uid) throw new Error('No session/uid');
@@ -39,11 +43,11 @@ export async function waitForReadyUser(timeoutMs = 5000): Promise<EnsureResult> 
   for (const ms of backoff()) {
     const { data, error, status } = await supabase
       .from('user_profiles')
-      .select('id')
-      .eq('id', uid)
+      .select('user_id')
+      .eq('user_id', uid)
       .maybeSingle();
     
-    if (status === 200 && data?.id) { 
+    if (status === 200 && data?.user_id) { 
       profileExists = true; 
       console.log("✅ [waitForReadyUser] User profile found:", uid);
       break; 
