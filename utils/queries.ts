@@ -5,36 +5,44 @@ import { waitForReadyUser } from "./ensure";
  * Ensure user_data row exists and fetch it
  * Fast path: Try direct fetch first, only use robust chain waiting if needed
  */
-export async function ensureUserDataAndGet() {
+export async function ensureUserDataAndGet(existingUid?: string) {
   try {
-    console.log("🔄 [ensureUserDataAndGet] Step 1: Starting...");
+    console.log("🔄 [ensureUserDataAndGet] Step 1: Starting...", existingUid ? `with provided uid: ${existingUid}` : "");
     
-    // Fast path: Try to get session and data directly (no waiting)
-    console.log("🔄 [ensureUserDataAndGet] Step 2: Getting session...");
+    let uid: string;
     
-    // Add timeout to getSession call (Supabase can hang in production)
-    const sessionPromise = supabase.auth.getSession();
-    const sessionTimeout = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('getSession timeout')), 8000)
-    );
-    
-    let session;
-    try {
-      const result = await Promise.race([sessionPromise, sessionTimeout]) as any;
-      session = result.data?.session;
-    } catch (sessionErr) {
-      console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 8s - Production Supabase issue!");
-      console.error("This indicates a network/Supabase connectivity problem");
-      return { userData: null, ensured: false, reason: 'session-timeout' as const };
-    }
-    
-    if (!session?.user?.id) {
-      console.log("❌ [ensureUserDataAndGet] Step 2 FAILED: No session found");
-      return { userData: null, ensured: false, reason: 'no-session' as const };
-    }
+    // If uid is provided (from SIGNED_IN event), skip getSession call
+    if (existingUid) {
+      uid = existingUid;
+      console.log("✅ [ensureUserDataAndGet] Step 2: Using provided uid:", uid);
+    } else {
+      // Fast path: Try to get session and data directly (no waiting)
+      console.log("🔄 [ensureUserDataAndGet] Step 2: Getting session...");
+      
+      // Add timeout to getSession call (Supabase can hang in production)
+      const sessionPromise = supabase.auth.getSession();
+      const sessionTimeout = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('getSession timeout')), 8000)
+      );
+      
+      let session;
+      try {
+        const result = await Promise.race([sessionPromise, sessionTimeout]) as any;
+        session = result.data?.session;
+      } catch (sessionErr) {
+        console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 8s - Production Supabase issue!");
+        console.error("This indicates a network/Supabase connectivity problem");
+        return { userData: null, ensured: false, reason: 'session-timeout' as const };
+      }
+      
+      if (!session?.user?.id) {
+        console.log("❌ [ensureUserDataAndGet] Step 2 FAILED: No session found");
+        return { userData: null, ensured: false, reason: 'no-session' as const };
+      }
 
-    const uid = session.user.id;
-    console.log("✅ [ensureUserDataAndGet] Step 2 SUCCESS: Session found for user:", uid);
+      uid = session.user.id;
+      console.log("✅ [ensureUserDataAndGet] Step 2 SUCCESS: Session found for user:", uid);
+    }
 
     // Fast path: Try to fetch user_data directly (most common case for existing users)
     console.log("🔄 [ensureUserDataAndGet] Step 3: Fetching user_data from database...");
