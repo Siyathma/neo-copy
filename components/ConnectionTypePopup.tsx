@@ -20,18 +20,16 @@ export default function ConnectionTypePopup({
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-5 flex items-center justify-between relative">
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              {/* Power Up Icon */}
-              <div className="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-md">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="#3B82F6"
-                >
-                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-                </svg>
-              </div>
+            {/* Power Up Icon */}
+            <div className="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-md">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="#3B82F6"
+              >
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+              </svg>
             </div>
             <h3 className="text-2xl font-bold text-white">Select Connection</h3>
           </div>
