@@ -301,18 +301,8 @@ export default function StandardMissionLayout({
 
     // TEMPORARILY DISABLED: Playground unlock logic - playground is now enabled from the beginning
     // TODO: Re-enable this logic if playground unlock is needed again
-    /*
-    // Check if this is Mission 2 first completion - show playground unlock
-    const isMission2 =
-      mission.id === "M2" || mission.id === "02" || mission.id === "2";
-    if (isMission2 && isFirstCompletion) {
-      console.log("🎯 Mission 2 - showing playground unlock overlay on back");
-      setShowPlaygroundUnlock(true);
-    } else if (isFirstCompletion) {
-    */
-
     if (isFirstCompletion) {
-      // For all missions (including Mission 2), show HelpNeo overlay for first completion
+      // For all missions, show HelpNeo overlay for first completion
       setShowHelpNeo(true);
     } else {
       // For practice completion, just go back to missions list
@@ -460,14 +450,10 @@ export default function StandardMissionLayout({
           setIsFirstCompletion(true); // This is first completion
 
           // Update local user data
-          const isMission2 =
-            mission.id === "M2" || mission.id === "02" || mission.id === "2";
           updateUserData({
             xp: (userData.xp || 0) + result.xpAdded,
             missionProgress: result.missionProgress,
-            hasCompletedMission2: isMission2
-              ? true
-              : userData.hasCompletedMission2,
+            hasCompletedMission2: (result.missionProgress || 0) >= 2,
           });
 
           // Trigger a custom event to refresh user data in parent components
@@ -549,6 +535,9 @@ export default function StandardMissionLayout({
         timeAllocated={mission.intro.timeAllocated}
         image={mission.intro.image || mission.missionPageImage || ""}
         instructions={mission.missionDescription}
+        description={mission.intro.description}
+        learn_before_you_code={mission.intro.learn_before_you_code}
+        requirements={mission.intro.requirements}
         onStart={handleStart}
         onMissionStart={handleCountdownGo}
       />
@@ -565,6 +554,9 @@ export default function StandardMissionLayout({
           timeAllocated={mission.intro.timeAllocated}
           image={mission.intro.image || mission.missionPageImage || ""}
           instructions={mission.missionDescription}
+          description={mission.intro.description}
+          learn_before_you_code={mission.intro.learn_before_you_code}
+          requirements={mission.intro.requirements}
           onStart={handleStart}
           onMissionStart={handleCountdownGo}
         />
@@ -763,8 +755,8 @@ export default function StandardMissionLayout({
               {/* Step Note - Left Side */}
               {currentStepData.note &&
                 currentStepData.note.trim().length > 0 && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-md p-3 flex-1">
-                    <p className="text-sm text-amber-700">
+                  <div className="bg-green-50 border border-green-200 rounded-md p-3 flex-1">
+                    <p className="text-sm text-green-700">
                       <span className="font-semibold">Note:</span>{" "}
                       {currentStepData.note}
                     </p>
@@ -959,6 +951,8 @@ export default function StandardMissionLayout({
             isPracticeCompletion={!isFirstCompletion}
             timeSpent={calculateTimeSpent()}
             robotImageSrc="/confettiBot.png"
+            reportCard={isFirstCompletion ? mission.report_card : undefined}
+            learningOutcomes={mission.learning_outcomes}
           />
         </div>
       )}

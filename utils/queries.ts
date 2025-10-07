@@ -5,34 +5,113 @@ import { waitForReadyUser } from "./ensure";
  * Ensure user_data row exists and fetch it
  * Fast path: Try direct fetch first, only use robust chain waiting if needed
  */
-export async function ensureUserDataAndGet() {
+export async function ensureUserDataAndGet(existingUid?: string) {
   try {
-    // Fast path: Try to get session and data directly (no waiting)
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user?.id) {
-      return { userData: null, ensured: false, reason: 'no-session' as const };
+    console.log("🔄 [ensureUserDataAndGet] Step 1: Starting...", existingUid ? `with provided uid: ${existingUid}` : "");
+    
+    let uid: string;
+    
+    // If uid is provided (from SIGNED_IN event), skip getSession call
+    if (existingUid) {
+      uid = existingUid;
+      console.log("✅ [ensureUserDataAndGet] Step 2: Using provided uid:", uid);
+    } else {
+      // Fast path: Try to get session and data directly (no waiting)
+      console.log("🔄 [ensureUserDataAndGet] Step 2: Getting session...");
+      
+      // Add timeout to getSession call (Supabase can hang in production)
+      const sessionPromise = supabase.auth.getSession();
+      const sessionTimeout = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('getSession timeout')), 8000)
+      );
+      
+      let session;
+      try {
+        const result = await Promise.race([sessionPromise, sessionTimeout]) as any;
+        session = result.data?.session;
+      } catch (sessionErr) {
+        console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 8s - Production Supabase issue!");
+        console.error("This indicates a network/Supabase connectivity problem");
+        return { userData: null, ensured: false, reason: 'session-timeout' as const };
+      }
+      
+      if (!session?.user?.id) {
+        console.log("❌ [ensureUserDataAndGet] Step 2 FAILED: No session found");
+        return { userData: null, ensured: false, reason: 'no-session' as const };
+      }
+
+      uid = session.user.id;
+      console.log("✅ [ensureUserDataAndGet] Step 2 SUCCESS: Session found for user:", uid);
     }
 
-    const uid = session.user.id;
-
     // Fast path: Try to fetch user_data directly (most common case for existing users)
-    const { data, error, status } = await supabase
+    console.log("🔄 [ensureUserDataAndGet] Step 3: Fetching user_data from database...");
+    
+    // Add timeout to prevent hanging on slow queries
+    const queryPromise = supabase
       .from('user_data')
       .select('*')
       .eq('id', uid)
       .maybeSingle();
+    
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error('user_data query timeout')), 3000)
+    );
+    
+    let data, error, status;
+    try {
+      const result = await Promise.race([queryPromise, timeoutPromise]) as any;
+      data = result.data;
+      error = result.error;
+      status = result.status;
+      console.log("🔄 [ensureUserDataAndGet] Step 3 RESULT: status=", status, "hasData=", !!data, "error=", error);
+    } catch (timeoutErr) {
+      console.error("❌ [ensureUserDataAndGet] Step 3 TIMEOUT: Database query took > 3s");
+      // Continue to slow path instead of failing
+      data = null;
+      error = timeoutErr;
+      status = 0;
+    }
 
     if (status === 200 && data) {
       // ✅ Success - data exists, no waiting needed
+      console.log("✅ [ensureUserDataAndGet] Step 3 SUCCESS: User data found immediately:", data);
       return { userData: data, ensured: true, reason: 'already' as const };
     }
 
     // Slow path: Data doesn't exist, use robust chain waiting (for new signups)
     console.log("🔄 [ensureUserDataAndGet] Data not found, using robust ensure...");
-    const { uid: ensuredUid, userDataExists, profileExists } = await waitForReadyUser();
+    
+    let ensureResult;
+    try {
+      // Add timeout wrapper to prevent infinite waiting
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('waitForReadyUser timeout')), 6000)
+      );
+      ensureResult = await Promise.race([
+        waitForReadyUser(),
+        timeoutPromise
+      ]) as any;
+    } catch (timeoutError) {
+      console.error("❌ [ensureUserDataAndGet] Timeout waiting for user to be ready:", timeoutError);
+      // Return fallback data instead of null
+      return { 
+        userData: { 
+          id: uid, 
+          current_mission: 0, 
+          xp: 0, 
+          total_time_spent: 0, 
+          k_level: 0 
+        }, 
+        ensured: false, 
+        reason: 'timeout' as const 
+      };
+    }
+
+    const { uid: ensuredUid, userDataExists, profileExists } = ensureResult;
 
     if (!profileExists) {
-      console.log("⚠️ [ensureUserDataAndGet] User profile not found");
+      console.error("❌ [ensureUserDataAndGet] User profile not found after waiting");
       return { userData: null, ensured: false, reason: 'profile-missing' as const };
     }
 

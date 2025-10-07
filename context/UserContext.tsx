@@ -60,15 +60,16 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Helper function to load user data (shared by both SIGNED_IN and existing session)
-  const loadUserData = useCallback(async () => {
+  // Helper function to load user data (can optionally use existing session to avoid redundant calls)
+  const loadUserData = useCallback(async (existingUid?: string) => {
     try {
       setCheckingAuth(true);
+
       const {
         userData: userProgress,
         ensured,
         reason,
-      } = await ensureUserDataAndGet();
+      } = await ensureUserDataAndGet(existingUid);
 
       const {
         data: { user },
@@ -138,40 +139,107 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   // Load existing user data on mount - only after SIGNED_IN event
   useEffect(() => {
     let unsub: (() => void) | undefined;
+    let signedInEventFired = false;
 
-    // Wait for SIGNED_IN reliably to avoid pre-auth calls during signup
-    const { data: sub } = supabase.auth.onAuthStateChange(async (event) => {
-      if (event === "SIGNED_IN") {
+    // Listen for auth state changes
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
         console.log(
-          "✅ [UserContext] SIGNED_IN event detected, loading user data..."
+          `🔄 [UserContext] Auth state changed: ${event}, has session:`,
+          !!session,
+          "route:",
+          window.location.pathname
         );
-        await loadUserData();
-      }
 
-      if (event === "SIGNED_OUT") {
-        console.log("❌ [UserContext] SIGNED_OUT event detected");
-        setUserData(null);
-        setLoading(false);
-        setCheckingAuth(false);
+        if (event === "SIGNED_IN" && session?.user) {
+          signedInEventFired = true; // Mark that event fired
+
+          // Skip loading on callback route to prevent concurrent calls
+          const isCallback = window.location.pathname === "/auth/callback";
+
+          if (isCallback) {
+            console.log(
+              "🔄 [UserContext] SIGNED_IN on callback route, skipping load (callback will handle)"
+            );
+            setLoading(false);
+            setCheckingAuth(false);
+            return;
+          }
+
+          console.log(
+            "✅ [UserContext] SIGNED_IN event detected, loading user data with session from event..."
+          );
+          // Use the uid from the event session to avoid calling getSession() again
+          await loadUserData(session.user.id);
+        }
+
+        if (event === "SIGNED_OUT") {
+          console.log("❌ [UserContext] SIGNED_OUT event detected");
+          signedInEventFired = false;
+          setUserData(null);
+          setLoading(false);
+          setCheckingAuth(false);
+        }
       }
-    });
+    );
 
     unsub = () => sub.subscription.unsubscribe();
 
     // Also check for existing session on mount (for page refreshes)
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    // Add delay to let SIGNED_IN event fire first (if it's going to)
+    const checkInitialSession = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // Skip if SIGNED_IN event already handled it
+      if (signedInEventFired) {
+        console.log(
+          "🔄 [UserContext] SIGNED_IN event already handled, skipping initial check"
+        );
+        return;
+      }
+
+      // Skip on callback route
+      const isCallback = window.location.pathname === "/auth/callback";
+      if (isCallback) {
+        console.log(
+          "🔄 [UserContext] On callback route, skipping initial session check"
+        );
+        setLoading(false);
+        setCheckingAuth(false);
+        return;
+      }
+
+      console.log("🔄 [UserContext] Checking for existing session on mount...");
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (session?.user) {
-        console.log("✅ [UserContext] Existing session found on mount");
-        await loadUserData();
+        console.log(
+          "✅ [UserContext] Existing session found on mount, loading data"
+        );
+        await loadUserData(session.user.id);
       } else {
         console.log("❌ [UserContext] No existing session found on mount");
         setLoading(false);
         setCheckingAuth(false);
       }
-    });
+    };
+
+    checkInitialSession();
+
+    // Listen for custom reload event (triggered after OAuth callback redirect)
+    const handleReloadRequest = async () => {
+      console.log(
+        "🔄 [UserContext] Received userDataReload event, loading data..."
+      );
+      await loadUserData();
+    };
+
+    window.addEventListener("userDataReload", handleReloadRequest);
 
     return () => {
       unsub?.();
+      window.removeEventListener("userDataReload", handleReloadRequest);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run once on mount - loadUserData is stable

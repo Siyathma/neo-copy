@@ -184,8 +184,8 @@ export default function Header({
             </span>
           </div>
 
-          {/* Control buttons for mission 3+ */}
-          {(missionNumber >= 3 || isPlayground) && (
+          {/* Control buttons for mission 2+ */}
+          {(missionNumber >= 2 || isPlayground) && (
             <div className="flex items-center gap-3">
               {/* Undo button */}
               {onUndo && (
@@ -197,7 +197,9 @@ export default function Header({
                       ? "bg-[#6B7280] hover:bg-[#9CA3AF] cursor-pointer"
                       : "bg-[#4B5563] opacity-50 cursor-not-allowed"
                   }`}
-                  title={canUndo ? "Undo last action (Ctrl+Z)" : "No actions to undo"}
+                  title={
+                    canUndo ? "Undo last action (Ctrl+Z)" : "No actions to undo"
+                  }
                 >
                   <svg
                     width="16"

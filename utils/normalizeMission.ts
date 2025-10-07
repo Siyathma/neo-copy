@@ -62,6 +62,9 @@ export type NormalizedMission = {
   intro: {
     timeAllocated: string;
     image?: string;
+    description?: string;
+    learn_before_you_code?: (string | { topic?: string; explanation?: string })[];
+    requirements?: (string | { topic?: string; name?: string; item?: string })[];
   };
   steps: NormalizedStep[];
   overlays: any[];
@@ -69,6 +72,8 @@ export type NormalizedMission = {
   totalPoints: number;      // Total points from all steps
   isUnlocked?: boolean;     // Whether this mission is unlocked for the user
   completed?: boolean;      // Whether this mission has been completed by the user
+  report_card?: (string | { task?: string; points?: number })[]; // Report card items for congrats card
+  learning_outcomes?: string[]; // Learning outcomes for congrats card
 };
 
 /** Build a storage public URL under: <bucket>/<prefix>/images/<file> */
@@ -171,10 +176,15 @@ export function normalizeMissionFromJson(meta: MissionMeta, json: any): Normaliz
     intro: {
       timeAllocated,
       image: resolveMissionImage(json?.intro?.image, meta),
+      description: json?.intro?.description ?? json?.intro_description,
+      learn_before_you_code: Array.isArray(json?.learn_before_you_code) ? json.learn_before_you_code : undefined,
+      requirements: Array.isArray(json?.requirements) ? json.requirements : undefined,
     },
     steps,
     overlays: Array.isArray(json?.overlays) ? json.overlays : [],
     order_no,
     totalPoints,
+    report_card: Array.isArray(json?.report_card) ? json.report_card : undefined,
+    learning_outcomes: Array.isArray(json?.learning_outcomes) ? json.learning_outcomes : undefined,
   };
 }
