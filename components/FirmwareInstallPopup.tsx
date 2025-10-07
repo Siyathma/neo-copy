@@ -130,8 +130,8 @@ export default function FirmwareInstallPopup({
                   <Image 
                     src="/port.png" 
                     alt="Port" 
-                    width={80}
-                    height={53}
+                    width={200}
+                    height={133}
                     className="rounded-lg shadow-sm"
                   />
                   <p className="text-xs text-gray-600 mt-1">Port</p>
