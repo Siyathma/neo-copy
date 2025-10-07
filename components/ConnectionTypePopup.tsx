@@ -21,35 +21,15 @@ export default function ConnectionTypePopup({
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
-              {/* Bluetooth Icon */}
-              <div className="w-9 h-9 bg-white bg-opacity-20 rounded-lg flex items-center justify-center">
+              {/* Power Up Icon */}
+              <div className="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-md">
                 <svg
                   width="20"
                   height="20"
                   viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="2.5"
+                  fill="#3B82F6"
                 >
-                  <path d="M12 2v20" />
-                  <path d="m17 7-5 5 5 5V7z" />
-                  <path d="m7 17 5-5-5-5v10z" />
-                </svg>
-              </div>
-              {/* USB Icon */}
-              <div className="w-9 h-9 bg-white bg-opacity-20 rounded-lg flex items-center justify-center">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="2.5"
-                >
-                  <path d="M12 19V5" />
-                  <path d="M5 12h14" />
-                  <circle cx="12" cy="19" r="2" />
-                  <path d="M16 5l-4 4-4-4" />
+                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
                 </svg>
               </div>
             </div>
