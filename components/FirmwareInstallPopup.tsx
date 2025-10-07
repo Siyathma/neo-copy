@@ -128,6 +128,20 @@ export default function FirmwareInstallPopup({
                 </p>
               </div>
 
+              {/* Device Image */}
+              <div className="flex justify-center">
+                <div className="text-center">
+                  <Image 
+                    src="/port.png" 
+                    alt="Port" 
+                    width={200}
+                    height={133}
+                    className="rounded-lg shadow-sm"
+                  />
+                  <p className="text-xs text-gray-600 mt-1">Port</p>
+                </div>
+              </div>
+
               {/* Warning Message */}
               <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
                 <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center flex-shrink-0">
