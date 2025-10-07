@@ -20,7 +20,7 @@ export default function USBPortSelectionPopup({
   onDebugSteps,
 }: USBPortSelectionPopupProps) {
   const [currentSlide, setCurrentSlide] = useState(0);
-  
+  //gif size
   const gifs = [
     { src: "/usb connect.gif", alt: "USB Connection Guide", step: "Step 1: Connect USB cable to your Neo device", width: 500, height: 300 },
     { src: "/usb connection.gif", alt: "USB Connection Process", step: "Step 2: Select your device from the port list", width: 500, height: 300 }
