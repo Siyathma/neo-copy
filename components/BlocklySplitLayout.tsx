@@ -1422,8 +1422,15 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
         {/* MCQ Modal */}
         {showMCQ && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center">
-            <div className="absolute inset-0 bg-black opacity-50" />
-            <div className="relative z-10">
+            {/* Backdrop - click to dismiss */}
+            <div
+              className="absolute inset-0 bg-black opacity-50 cursor-pointer"
+              onClick={() => setShowMCQ(false)}
+            />
+            <div
+              className="relative z-10"
+              onClick={(e) => e.stopPropagation()} // Prevent closing when clicking on the card
+            >
               {(() => {
                 const stepData = mission.steps[currentStep];
                 console.log("🎯 Rendering MCQ:", {
