@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 
 interface USBPortSelectionPopupProps {
@@ -19,11 +19,26 @@ export default function USBPortSelectionPopup({
   onShowRealPortList,
   onDebugSteps,
 }: USBPortSelectionPopupProps) {
+  const [currentSlide, setCurrentSlide] = useState(0);
+  
+  const gifs = [
+    { src: "/usb connect.gif", alt: "USB Connection Guide", step: "Step 1: Connect USB cable to your Neo device", width: 500, height: 300 },
+    { src: "/usb connection.gif", alt: "USB Connection Process", step: "Step 2: Select your device from the port list", width: 500, height: 300 }
+  ];
+
+  const nextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % gifs.length);
+  };
+
+  const prevSlide = () => {
+    setCurrentSlide((prev) => (prev - 1 + gifs.length) % gifs.length);
+  };
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center">
-      <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
+      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
           <div className="flex items-center gap-3">
@@ -33,7 +48,7 @@ export default function USBPortSelectionPopup({
             >
               <svg
                 width="16"
-                height="16"
+                height="20"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -79,23 +94,64 @@ export default function USBPortSelectionPopup({
         </div>
 
         {/* Content */}
-        <div className="p-4">
+        <div className="p-6">
           <div className="space-y-4">
-            {/* USB Connection Guide GIF */}
-            <div className="flex justify-center">
-              <Image 
-                src="/usb connect.gif" 
-                alt="USB Connection Guide" 
-                width={300}
-                height={225}
-                className="max-w-sm h-auto rounded-lg shadow-lg border-2 border-gray-300"
-                unoptimized
-              />
+            {/* Dynamic Step Instructions */}
+            <div className="text-center">
+              <p className="text-gray-800 text-base leading-relaxed font-bold">
+                {gifs[currentSlide].step}
+              </p>
             </div>
 
-            <p className="text-gray-700 text-sm text-center leading-relaxed">
-              When you click 'Show Port List', your browser will display a dialog showing available serial ports. Select your Neo device to connect.
-            </p>
+            {/* GIF Slider */}
+            <div className="relative">
+              <div className="flex justify-center">
+                <Image 
+                  src={gifs[currentSlide].src}
+                  alt={gifs[currentSlide].alt}
+                  width={gifs[currentSlide].width}
+                  height={gifs[currentSlide].height}
+                  className="max-w-xl h-auto rounded-lg shadow-lg border-2 border-gray-300"
+                  unoptimized
+                />
+              </div>
+              
+              {/* Navigation Arrows */}
+              {currentSlide > 0 && (
+                <button
+                  onClick={prevSlide}
+                  className="absolute left-1 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-blue-500 bg-opacity-90 hover:bg-opacity-100 text-white rounded-full flex items-center justify-center transition-all shadow-lg"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M15 18l-6-6 6-6" />
+                  </svg>
+                </button>
+              )}
+              
+              {currentSlide < gifs.length - 1 && (
+                <button
+                  onClick={nextSlide}
+                  className="absolute right-1 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-blue-500 bg-opacity-90 hover:bg-opacity-100 text-white rounded-full flex items-center justify-center transition-all shadow-lg"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M9 18l6-6-6-6" />
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            {/* Slide Indicators */}
+            <div className="flex justify-center space-x-2">
+              {gifs.map((_, index) => (
+                <button
+                  key={index}
+                  onClick={() => setCurrentSlide(index)}
+                  className={`w-2 h-2 rounded-full transition-all ${
+                    index === currentSlide ? 'bg-blue-500' : 'bg-gray-300'
+                  }`}
+                />
+              ))}
+            </div>
 
             {/* Debug Steps Link */}
             <div className="text-center">
