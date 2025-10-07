@@ -55,7 +55,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       .maybeSingle();
     
     const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('user_data query timeout')), 3000)
+      setTimeout(() => reject(new Error('user_data query timeout')), 10000)
     );
     
     let data, error, status;
@@ -66,11 +66,21 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       status = result.status;
       console.log("🔄 [ensureUserDataAndGet] Step 3 RESULT: status=", status, "hasData=", !!data, "error=", error);
     } catch (timeoutErr) {
-      console.error("❌ [ensureUserDataAndGet] Step 3 TIMEOUT: Database query took > 3s");
-      // Continue to slow path instead of failing
-      data = null;
-      error = timeoutErr;
-      status = 0;
+      console.error("❌ [ensureUserDataAndGet] Step 3 TIMEOUT: Database query took > 10s");
+      console.warn("⚠️ Your Supabase database is extremely slow!");
+      console.warn("⚠️ Returning fallback data to keep user logged in");
+      // Return fallback immediately instead of waiting more
+      return { 
+        userData: { 
+          id: uid, 
+          current_mission: 0, 
+          xp: 0, 
+          total_time_spent: 0, 
+          k_level: 0 
+        }, 
+        ensured: false, 
+        reason: 'timeout' as const 
+      };
     }
 
     if (status === 200 && data) {
@@ -80,13 +90,13 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     }
 
     // Slow path: Data doesn't exist, use robust chain waiting (for new signups)
-    console.log("🔄 [ensureUserDataAndGet] Data not found, using robust ensure...");
+    console.log("🔄 [ensureUserDataAndGet] Data not found (but query succeeded with no data), using robust ensure...");
     
     let ensureResult;
     try {
       // Add timeout wrapper to prevent infinite waiting
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('waitForReadyUser timeout')), 6000)
+        setTimeout(() => reject(new Error('waitForReadyUser timeout')), 12000)
       );
       ensureResult = await Promise.race([
         waitForReadyUser(),
@@ -94,7 +104,8 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       ]) as any;
     } catch (timeoutError) {
       console.error("❌ [ensureUserDataAndGet] Timeout waiting for user to be ready:", timeoutError);
-      // Return fallback data instead of null
+      console.warn("⚠️ Database is too slow. Using fallback data to let user in.");
+      // Return fallback data instead of null to keep user logged in
       return { 
         userData: { 
           id: uid, 

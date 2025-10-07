@@ -87,7 +87,32 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.warn(
           `⚠️ [UserContext] Failed to get user data, reason: ${reason}`
         );
-        // Fallback to basic data
+
+        // If we have userProgress from timeout fallback, use it
+        if (reason === "timeout" && user) {
+          // Timeout fallback - still set minimal userData to keep user logged in
+          console.log("✅ [UserContext] Using fallback data due to timeout");
+          basicUserData = {
+            _id: user.id,
+            email: user.email || "",
+            name: user.user_metadata?.full_name || "",
+            phone: user.user_metadata?.phone || "",
+            age: user.user_metadata?.age || 0,
+            avatar: user.user_metadata?.avatar || "",
+            isNewUser: true,
+            missionProgress: 0,
+            xp: 0,
+            hasCompletedMission2: false,
+            hasCompletedMission3: false,
+            createdAt: new Date().toISOString(),
+          };
+          setUserData(basicUserData);
+          setLoading(false);
+          setCheckingAuth(false);
+          return; // Important: return here to set the data
+        }
+
+        // Fallback to basic data for other reasons
         basicUserData = {
           _id: user.id,
           email: user.email || "",
