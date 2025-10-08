@@ -21,7 +21,7 @@ export default function BasicAuthGuard({
 
       // Add timeout to prevent hanging (Supabase can be slow in production)
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Auth check timeout")), 8000)
+        setTimeout(() => reject(new Error("Auth check timeout")), 60000)
       );
 
       const authPromise = supabase.auth.getUser();

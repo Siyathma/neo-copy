@@ -22,7 +22,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       // Add timeout to getSession call (Supabase can hang in production)
       const sessionPromise = supabase.auth.getSession();
       const sessionTimeout = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('getSession timeout')), 8000)
+        setTimeout(() => reject(new Error('getSession timeout')), 60000)
       );
       
       let session;
@@ -30,7 +30,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         const result = await Promise.race([sessionPromise, sessionTimeout]) as any;
         session = result.data?.session;
       } catch (sessionErr) {
-        console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 8s - Production Supabase issue!");
+        console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 60s - Production Supabase issue!");
         console.error("This indicates a network/Supabase connectivity problem");
         return { userData: null, ensured: false, reason: 'session-timeout' as const };
       }
@@ -50,12 +50,12 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Add timeout to prevent hanging on slow queries
     const queryPromise = supabase
       .from('user_data')
-      .select('*')
+      .select('current_mission,xp,total_time_spent')
       .eq('id', uid)
       .maybeSingle();
     
     const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('user_data query timeout')), 10000)
+      setTimeout(() => reject(new Error('user_data query timeout')), 60000)
     );
     
     let data, error, status;
@@ -66,7 +66,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       status = result.status;
       console.log("🔄 [ensureUserDataAndGet] Step 3 RESULT: status=", status, "hasData=", !!data, "error=", error);
     } catch (timeoutErr) {
-      console.error("❌ [ensureUserDataAndGet] Step 3 TIMEOUT: Database query took > 10s");
+      console.error("❌ [ensureUserDataAndGet] Step 3 TIMEOUT: Database query took > 60s");
       console.warn("⚠️ Your Supabase database is extremely slow!");
       console.warn("⚠️ Returning fallback data to keep user logged in");
       // Return fallback immediately instead of waiting more
@@ -96,7 +96,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     try {
       // Add timeout wrapper to prevent infinite waiting
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('waitForReadyUser timeout')), 12000)
+        setTimeout(() => reject(new Error('waitForReadyUser timeout')), 60000)
       );
       ensureResult = await Promise.race([
         waitForReadyUser(),
@@ -129,7 +129,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Fetch again after ensuring
     const retry = await supabase
       .from('user_data')
-      .select('*')
+      .select('current_mission,xp,total_time_spent')
       .eq('id', ensuredUid)
       .maybeSingle();
 
@@ -437,7 +437,7 @@ export async function isMissionUnlocked(userId: string, missionId: string): Prom
 export async function getUserBadges(userId: string) {
   const { data, error } = await supabase
     .from('v_user_badges')
-    .select('*')
+    .select('badge_id,badge_name,earned_at,resource_name')
     .eq('user_id', userId)
     .order('earned_at', { ascending: false });
   

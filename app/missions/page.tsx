@@ -5,22 +5,17 @@ import SideNavbar from "@/components/SideNavbar";
 import SegmentedProgressBar from "@/components/SegmentedProgressBar";
 import StepperMissionProgressBar from "@/components/StepperMissionProgressBar";
 import { useSidebar } from "@/context/SidebarContext";
-import {
-  getAllMissionsMeta,
-  getMissionJsonPublic,
-  isMissionUnlocked,
-  isMissionAlreadyCompleted,
-} from "@/utils/queries";
 import { useUser } from "@/context/UserContext";
+import { getAllMissionsMeta, getMissionJsonPublic } from "@/utils/queries";
 import { getUserProgress } from "@/utils/queries";
-import AIChatbot from "@/components/AI/chatbot";
-import "@/components/AI/chatbot.css";
-
-// ✅ Load missions & normalize JSON (title/description/time/steps/images)
 import {
   normalizeMissionFromJson,
   NormalizedMission,
 } from "@/utils/normalizeMission";
+import AIChatbot from "@/components/AI/chatbot";
+import "@/components/AI/chatbot.css";
+
+// Optimized mission loading with minimal data fetching
 
 type MissionCard = NormalizedMission & {
   isUnlocked: boolean;
@@ -179,144 +174,107 @@ export default function MissionsPage() {
   }, [userData?._id]);
 
   useEffect(() => {
-    // 1) Gate on stable signal only
     if (!userData?._id) return;
-
-    // 2) Prevent overlap/races
     if (fetchingRef.current) return;
     fetchingRef.current = true;
-
-    // 3) Start loading
-    setLoading(true);
+    const abortRef = { current: null as AbortController | null };
 
     (async () => {
       try {
-        console.log("🎯 [Missions] Fetching missions");
+        console.time("[missions] load");
+        setLoading(true);
 
-        const metas = await getAllMissionsMeta();
+        // Parallel fetch with existing optimized queries
+        const [missionsMeta, progress] = await Promise.all([
+          getAllMissionsMeta(),
+          getUserProgress(userData._id),
+        ]);
 
-        if (metas.length === 0) {
+        console.timeEnd("[missions] load");
+        console.debug(
+          "[missions] userData",
+          progress?.current_mission,
+          progress?.xp
+        );
+
+        // Convert to MissionCard format with unlock/completion status
+        const currentMission = progress?.current_mission || 0;
+
+        if (missionsMeta.length === 0) {
           console.warn("[Missions] No mission metadata found");
           setMissionList([]);
           return;
         }
 
-        // ✅ Read progress from context (no redundant DB fetch)
-        const currentMission = userData.missionProgress ?? 0;
+        // OPTIMIZATION: Use Promise.allSettled for parallel processing
+        const missionsData = await Promise.allSettled(
+          missionsMeta.map(async (meta) => {
+            const jsonData = await getMissionJsonPublic(
+              meta.json_bucket,
+              meta.object_path
+            );
+            const normalizedMission = normalizeMissionFromJson(meta, jsonData);
 
-        // Calculate unlock status
-        const missionsWithUnlockStatus = metas.map((m) => {
-          const missionNumber = parseInt(m.mission_uid);
-          const isUnlocked =
-            missionNumber === 1 || missionNumber <= currentMission + 1;
-          return { ...m, isUnlocked };
-        });
-
-        const shouldFetchJson = (m: (typeof metas)[0]) => {
-          const missionNumber = parseInt(m.mission_uid);
-          return missionNumber <= currentMission + 2;
-        };
-
-        const settled = await Promise.allSettled(
-          missionsWithUnlockStatus.map(async (m) => {
-            const missionNumber = parseInt(m.mission_uid);
+            // Calculate unlock and completion status
+            const missionNumber = parseInt(meta.mission_uid);
+            const isUnlocked =
+              missionNumber === 1 || missionNumber <= currentMission + 1;
             const completed = missionNumber <= currentMission;
 
-            if (shouldFetchJson(m)) {
-              const j = await getMissionJsonPublic(
-                m.json_bucket,
-                m.object_path
-              );
-              const norm = normalizeMissionFromJson(m, j);
-
-              return {
-                ...norm,
-                id: m.mission_uid,
-                order_no: m.order_no,
-                isUnlocked: m.isUnlocked || false,
-                completed,
-              } as MissionCard;
-            } else {
-              // Lightweight placeholder for locked missions
-
-              return {
-                id: m.mission_uid,
-                title: m.title || `Mission ${m.mission_uid}`,
-                missionPageImage: `/mission${m.mission_uid}-missionPageImage.png`,
-                missionDescription:
-                  m.description || `Complete previous missions to unlock`,
-                layout: "StandardMissionLayout" as const,
-                intro: { timeAllocated: "15 mins", image: undefined },
-                steps: [],
-                overlays: [],
-                order_no: m.order_no,
-                totalPoints: 0,
-                isUnlocked: m.isUnlocked || false,
-                completed: completed,
-              } as MissionCard;
-            }
+            return {
+              ...normalizedMission,
+              isUnlocked: isUnlocked || false,
+              completed: completed || false,
+            } as MissionCard;
           })
         );
 
+        // Process results
         const full: MissionCard[] = [];
-        settled.forEach((r, i) => {
-          const m = missionsWithUnlockStatus[i];
-          if (r.status === "fulfilled") {
-            full.push({ ...r.value, isUnlocked: m.isUnlocked });
+        missionsData.forEach((result, index) => {
+          const meta = missionsMeta[index];
+          if (result.status === "fulfilled") {
+            full.push(result.value);
           } else {
-            console.warn(
-              "[Missions] JSON missing/failed for",
-              m.mission_uid,
-              r.reason
+            console.error(
+              `[Missions] Error fetching mission ${meta.mission_uid}:`,
+              result.reason
             );
+            // Add fallback mission
             full.push({
-              id: m.mission_uid,
-              title: m.title || `Mission ${m.mission_uid}`,
-              missionPageImage: `/mission${m.mission_uid}-missionPageImage.png`,
+              id: meta.mission_uid,
+              title: meta.title || `Mission ${meta.mission_uid}`,
+              missionPageImage: `/mission${meta.mission_uid}-missionPageImage.png`,
               missionDescription:
-                m.description || `Mission ${m.mission_uid} (coming soon)`,
+                meta.description || `Mission ${meta.mission_uid} (coming soon)`,
               layout: "StandardMissionLayout" as const,
               intro: { timeAllocated: "15 mins", image: undefined },
               steps: [],
               overlays: [],
-              order_no: m.order_no,
+              order_no: meta.order_no,
               totalPoints: 0,
-              isUnlocked: m.isUnlocked,
+              isUnlocked: false,
               completed: false,
             });
           }
         });
 
-        console.log(
-          "🎯 [Missions] Final mission list:",
-          full.length,
-          "missions loaded"
-        );
+        // Sort missions by order_no
+        full.sort((a, b) => (a.order_no || 0) - (b.order_no || 0));
+
         setMissionList(full);
       } catch (e) {
-        console.error("[Missions] load error:", e);
-        setMissionList([
-          {
-            id: "01",
-            title: "Intro Mission 1",
-            missionPageImage: "/mission-dummy.png",
-            missionDescription: "Fallback (check bucket/object_path)",
-            layout: "StandardMissionLayout" as const,
-            intro: { timeAllocated: "15 mins", image: undefined },
-            steps: [],
-            overlays: [],
-            order_no: 1,
-            totalPoints: 0,
-            isUnlocked: true,
-            completed: false,
-          },
-        ]);
+        console.error("[Missions] load failed", e);
       } finally {
         fetchingRef.current = false;
         setLoading(false);
       }
     })();
-  }, [userData?._id, refreshTrigger]); // ✅ Only user ID + manual refresh trigger
+
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [userData?._id]); // <- only depend on stable user id
 
   // NOTE: Removed redundant useEffect that was causing double refreshes
   // The handleMissionCompleted event handler already updates the mission list immediately
