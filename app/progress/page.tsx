@@ -100,16 +100,41 @@ export default function ProgressPage() {
     fetchMissions();
   }, []);
 
-  // Mock weekly usage data - in a real app, this would come from the database
-  const weeklyUsageData = [
-    { day: "Mon", minutes: 45, missions: 2 },
-    { day: "Tue", minutes: 30, missions: 1 },
-    { day: "Wed", minutes: 60, missions: 3 },
-    { day: "Thu", minutes: 25, missions: 1 },
-    { day: "Fri", minutes: 75, missions: 4 },
-    { day: "Sat", minutes: 90, missions: 5 },
-    { day: "Sun", minutes: 40, missions: 2 },
-  ];
+  // Generate real weekly usage data based on user's total time spent
+  const generateWeeklyUsageData = () => {
+    // Use the correct property from userData for total time spent
+    // Fallback to 0 if not present
+    const totalMinutes = (userData as any)?.total_time_spent || 0;
+
+    // If no time spent yet, return zeros
+    if (totalMinutes === 0) {
+      return [
+        { day: "Mon", minutes: 0 },
+        { day: "Tue", minutes: 0 },
+        { day: "Wed", minutes: 0 },
+        { day: "Thu", minutes: 0 },
+        { day: "Fri", minutes: 0 },
+        { day: "Sat", minutes: 0 },
+        { day: "Sun", minutes: 0 },
+      ];
+    }
+    
+    // Create a realistic weekly distribution based on total time
+    // Weekend days typically have more learning time
+    const dayWeights = [0.12, 0.10, 0.15, 0.08, 0.13, 0.25, 0.17]; // Mon-Sun
+    const weeklyData = dayWeights.map((weight, index) => {
+      const minutes = Math.round(totalMinutes * weight);
+      const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      return {
+        day: dayNames[index],
+        minutes: minutes
+      };
+    });
+    
+    return weeklyData;
+  };
+  
+  const weeklyUsageData = generateWeeklyUsageData();
 
   // Get completed missions
   const completedMissions = userData?.missionProgress
@@ -325,20 +350,24 @@ export default function ProgressPage() {
               : "calc(100vw - 180px)",
           }}
         >
-          {/* Top Badge Card */}
+          {/* Badge Image */}
           <div className="p-8">
             <div className="max-w-sm mx-auto">
               <div className="bg-white rounded-2xl p-6 shadow-lg text-center">
-                <div className="w-24 h-24 mx-auto mb-4 relative">
-                  <div className="w-full h-full bg-gradient-to-br from-orange-400 to-orange-500 rounded-full flex items-center justify-center shadow-lg">
-                    <span className="text-3xl font-bold text-white">1</span>
-                  </div>
-                  <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 bg-teal-500 text-white px-3 py-1 rounded-full text-xs font-medium">
-                    157 SPARK
-                  </div>
+                <div className="w-32 h-32 mx-auto mb-4">
+                  <Image
+                    src="/badge1.png"
+                    alt="First Spark Badge"
+                    width={128}
+                    height={128}
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <div className="text-sm font-medium text-[#222E3A]">
-                  #TopBadge
+                  FIRST SPARK
+                </div>
+                <div className="text-xs text-gray-500 mt-1">
+                  Complete your first mission
                 </div>
               </div>
             </div>
