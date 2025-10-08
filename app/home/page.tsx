@@ -584,44 +584,43 @@ export default function HomePage() {
             </button>
           </div>
           {/* Project of the week - new layout */}
-          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-3xl w-full">
+          <div className="rounded-2xl bg-white shadow flex flex-col sm:flex-row items-stretch p-0 mt-0 overflow-hidden max-w-2xl w-full h-[200px]">
             {/* Left: Text */}
-            <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8 flex-1 min-w-0 sm:min-w-[220px] h-full">
-              <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4">
-                <span className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-black shadow-lg">
+            <div className="flex flex-col justify-center p-3 sm:p-4 flex-1 min-w-0 sm:min-w-[180px] h-full">
+              <div className="flex items-center gap-2 mb-1 sm:mb-2">
+                <span className="w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-black shadow-lg">
                   <Image
                     src="/project-week-icon.png"
                     alt="project-week-icon"
-                    width={18}
-                    height={18}
-                    className="sm:w-[22px] sm:h-[22px]"
+                    width={14}
+                    height={14}
+                    className="sm:w-4 sm:h-4"
                   />
                 </span>
-                <span className="text-sm sm:text-base md:text-lg font-medium text-[#222E3A]">
+                <span className="text-xs sm:text-sm font-medium text-[#222E3A]">
                   Project of the week
                 </span>
               </div>
-              <div className="text-lg sm:text-xl md:text-2xl font-extrabold text-[#222E3A] mb-1 sm:mb-2">
-                Boxing Champ
+              <div className="text-base sm:text-lg font-extrabold text-[#222E3A] mb-1">
+                Boxing Champion
               </div>
-              <div className="text-sm sm:text-base text-[#555] font-normal">
-                Lorem ipsum dolor sit amet consectetur.
+              <div className="text-xs sm:text-sm text-[#555] font-normal line-clamp-3">
+                Build a robot that throws punches! Program your robot to detect opponents and deliver winning combinations.
               </div>
             </div>
             {/* Right: Image */}
-            <div className="flex-shrink-0 w-full sm:w-[260px] md:w-[320px] lg:w-[340px] h-full relative overflow-hidden m-0 p-0">
-              <Image
+            <div className="flex-shrink-0 w-full sm:w-[180px] md:w-[200px] lg:w-[220px] h-full relative overflow-hidden rounded-r-2xl">
+              <img
                 src="/project-image-4.png"
-                alt="Project of the Week"
-                fill
-                className="object-cover"
+                alt="Boxing Champion Project"
+                className="w-full h-full object-cover"
                 style={{
                   objectPosition: "center",
                   objectFit: "cover",
-                  width: "100%",
-                  height: "100%",
-                  margin: 0,
-                  padding: 0,
+                }}
+                onError={(e) => {
+                  console.log('Image failed to load:', e);
+                  e.currentTarget.src = '/project-image-1.png';
                 }}
               />
             </div>
