@@ -97,11 +97,7 @@ export default function MissionIntro({
             alt={title}
             width={450}
             height={350}
-            className={`mb-3 object-contain ${
-              !learn_before_you_code?.length && !requirements?.length
-                ? "w-[280px] h-[210px] sm:w-[350px] sm:h-[263px] md:w-[420px] md:h-[315px]"
-                : "w-[200px] h-[150px] sm:w-[250px] sm:h-[188px] md:w-[300px] md:h-[225px]"
-            }`}
+            className="mb-3 object-contain w-[280px] h-[210px] sm:w-[350px] sm:h-[263px] md:w-[420px] md:h-[315px]"
           />
           <div className="text-xl sm:text-2xl md:text-3xl font-semibold text-[#222E3A] mb-2">
             {title}
@@ -111,83 +107,7 @@ export default function MissionIntro({
           </div>
         </div>
 
-        {/* Content Sections in 2 columns */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full mb-4 overflow-y-auto max-h-[35vh]">
-          {/* Learn Before You Code Section */}
-          {learn_before_you_code && learn_before_you_code.length > 0 && (
-            <div className="bg-[#F8F9FC] rounded-lg p-4 text-left">
-              <h3 className="text-base font-bold text-[#222E3A] mb-3">
-                Learn Before You Code
-              </h3>
-              <div className="space-y-2.5">
-                {learn_before_you_code.map((item, index) => {
-                  // Handle both string and object formats
-                  if (typeof item === "string") {
-                    return (
-                      <div key={index} className="flex items-start">
-                        <span className="text-[#F28B20] mr-2 flex-shrink-0 text-sm mt-0.5">
-                          •
-                        </span>
-                        <span className="text-sm text-[#555]">{item}</span>
-                      </div>
-                    );
-                  }
-
-                  // Object format with topic and explanation
-                  const topic = item?.topic || "";
-                  const explanation = item?.explanation || "";
-
-                  return (
-                    <div key={index} className="flex items-start">
-                      <span className="text-[#F28B20] mr-2 flex-shrink-0 text-sm mt-0.5">
-                        •
-                      </span>
-                      <div>
-                        {topic && (
-                          <div className="text-sm font-semibold text-[#222E3A] mb-1">
-                            {topic}
-                          </div>
-                        )}
-                        {explanation && (
-                          <div className="text-sm text-[#555] leading-relaxed">
-                            {explanation}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* What You Need (Requirements) Section */}
-          {requirements && requirements.length > 0 && (
-            <div className="bg-[#F8F9FC] rounded-lg p-4 text-left">
-              <h3 className="text-base font-bold text-[#222E3A] mb-3">
-                What You Need
-              </h3>
-              <ul className="space-y-2">
-                {requirements.map((item, index) => {
-                  // Handle both string and object formats
-                  const content =
-                    typeof item === "string"
-                      ? item
-                      : item?.topic || item?.name || item?.item || "";
-
-                  return (
-                    <li key={index} className="flex items-start">
-                      <span className="text-[#F28B20] mr-2 flex-shrink-0 text-sm mt-0.5">
-                        •
-                      </span>
-                      <span className="text-sm text-[#555]">{content}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </div>
+        {/* Content sections removed - now shown as popup in mission steps */}
 
         {/* Start Button */}
         <div

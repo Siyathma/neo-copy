@@ -1,10 +1,36 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
+
+// Custom CSS for bulb animation
+const bulbAnimationStyle = `
+  @keyframes bulb-shine {
+    0% { 
+      filter: brightness(1) drop-shadow(0 0 0px rgba(0, 174, 239, 0));
+    }
+    25% { 
+      filter: brightness(1.3) drop-shadow(0 0 15px rgba(0, 174, 239, 0.8));
+    }
+    50% { 
+      filter: brightness(1.1) drop-shadow(0 0 20px rgba(0, 174, 239, 0.9));
+    }
+    75% { 
+      filter: brightness(1.4) drop-shadow(0 0 18px rgba(0, 174, 239, 0.7));
+    }
+    100% { 
+      filter: brightness(1) drop-shadow(0 0 10px rgba(0, 174, 239, 0.5));
+    }
+  }
+  
+  .bulb-shine-animation {
+    animation: bulb-shine 1.5s ease-in-out 4;
+  }
+`;
 import MissionIntro from "@/components/MissionIntro";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusHeaderBar from "@/components/StatusHeaderBar";
 import CongratsCard from "@/components/CongratsCard";
 import ReportCard from "@/components/ReportCard";
+import LearningMaterialsPopup from "@/components/LearningMaterialsPopup";
 // import StepQuestionCard from "@/components/StepQuestionCard";
 import MCQCard from "@/components/MCQCard";
 import StepSuccessCard from "@/components/StepSuccessCard";
@@ -122,8 +148,41 @@ export default function BlocklySplitLayout({
   const [showDontWorry, setShowDontWorry] = useState(false);
   const [showHelpNeo, setShowHelpNeo] = useState(false);
   const [showHelpAccepted, setShowHelpAccepted] = useState(false);
+  const [showLearningPopup, setShowLearningPopup] = useState(false);
+  const [learningPopupDismissed, setLearningPopupDismissed] = useState(false);
+  const [showBulbAnimation, setShowBulbAnimation] = useState(false);
   const [generatedCode, setGeneratedCode] = useState("");
   const [answeredMCQs, setAnsweredMCQs] = useState<Set<number>>(new Set());
+
+  // Show learning popup for Mission 2+ when starting the mission (step 0)
+  useEffect(() => {
+    if (!showIntro && !showCountdown && currentStep === 0) {
+      const missionNumber = parseInt(mission.id);
+      if (missionNumber >= 2) {
+        // Check if there are learning materials to show
+        const hasLearningContent =
+          (mission.intro?.learn_before_you_code &&
+            mission.intro.learn_before_you_code.length > 0) ||
+          (mission.intro?.requirements &&
+            mission.intro.requirements.length > 0);
+
+        if (hasLearningContent && !learningPopupDismissed) {
+          // Show popup after a short delay to let the UI settle
+          const timer = setTimeout(() => {
+            setShowLearningPopup(true);
+          }, 1000);
+          return () => clearTimeout(timer);
+        }
+      }
+    }
+  }, [
+    showIntro,
+    showCountdown,
+    currentStep,
+    mission.id,
+    mission.intro,
+    learningPopupDismissed,
+  ]);
   const [isFirstCompletion, setIsFirstCompletion] = useState(true);
   const [isFirstCompletionForCard, setIsFirstCompletionForCard] =
     useState(true);
@@ -1081,6 +1140,9 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
 
   return (
     <>
+      {/* Custom CSS for bulb animation */}
+      <style>{bulbAnimationStyle}</style>
+
       {/* Mission Header - Fixed at top */}
       {!showIntro && !showCountdown && (
         <StatusHeaderBar
@@ -1152,6 +1214,41 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
                       <span className="text-xl font-medium text-[#222E3A] break-words">
                         {mission.steps[currentStep].title}
                       </span>
+                      {/* Learning Materials Bulb Icon - Only for Mission 2+ */}
+                      {parseInt(mission.id) >= 2 &&
+                        ((mission.intro?.learn_before_you_code &&
+                          mission.intro.learn_before_you_code.length > 0) ||
+                          (mission.intro?.requirements &&
+                            mission.intro.requirements.length > 0)) && (
+                          <button
+                            onClick={() => setShowLearningPopup(true)}
+                            className={`ml-auto flex-shrink-0 p-2 rounded-full transition-all duration-200 hover:bg-gray-100 ${""}`}
+                            title="Learning Materials"
+                          >
+                            <svg
+                              width="20"
+                              height="20"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              xmlns="http://www.w3.org/2000/svg"
+                              className={`transition-all duration-300 ${
+                                learningPopupDismissed
+                                  ? "text-[#00AEEF]" // Blue when dismissed
+                                  : "text-gray-400" // Grey when not dismissed
+                              } ${
+                                showBulbAnimation ? "bulb-shine-animation" : ""
+                              }`}
+                            >
+                              <path
+                                d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </button>
+                        )}
                     </div>
 
                     {mission.steps[currentStep].text && (
@@ -1848,6 +1945,27 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
         onClearDevice={clearDevice}
         onClearBoth={clearBoth}
       />
+
+      {/* Learning Materials Popup */}
+      {showLearningPopup && (
+        <LearningMaterialsPopup
+          learn_before_you_code={mission.intro?.learn_before_you_code}
+          requirements={mission.intro?.requirements}
+          onClose={() => {
+            setShowLearningPopup(false);
+            setLearningPopupDismissed(true);
+
+            // Trigger bulb animation for first dismissal
+            if (!learningPopupDismissed) {
+              setShowBulbAnimation(true);
+              // Stop animation after 6 seconds (2s * 3 cycles)
+              setTimeout(() => {
+                setShowBulbAnimation(false);
+              }, 6000);
+            }
+          }}
+        />
+      )}
     </>
   );
 }
