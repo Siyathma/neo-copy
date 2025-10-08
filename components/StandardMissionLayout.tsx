@@ -772,7 +772,7 @@ export default function StandardMissionLayout({
                   {currentStep > 0 && (
                     <button
                       onClick={handlePrevious}
-                      className="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 transition-colors font-medium text-sm"
+                      className="w-24 px-4 py-2 bg-gray-200 text-gray-700 rounded-full hover:bg-gray-300 transition-colors font-medium"
                     >
                       Previous
                     </button>
@@ -783,7 +783,7 @@ export default function StandardMissionLayout({
                     currentStep < mission.steps.length - 1 && (
                       <button
                         onClick={handleNext}
-                        className="px-4 py-1.5 bg-black text-white rounded-2xl hover:bg-gray-700 transition-colors font-medium text-sm"
+                        className="w-24 px-4 py-2 bg-black text-white rounded-full hover:bg-gray-700 transition-colors font-medium"
                       >
                         Next
                       </button>
