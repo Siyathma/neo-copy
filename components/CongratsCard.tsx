@@ -19,7 +19,8 @@ const scalePulseStyle = `
 
 interface CongratsCardProps {
   onBack: () => void;
-  onNextMission: () => void;
+  onNextMission?: () => void;
+  onContinue?: () => void; // For transitioning to report card
   headline?: string;
   subtitle?: string;
   points?: number;
@@ -29,13 +30,13 @@ interface CongratsCardProps {
   nextMissionText?: string;
   isPracticeCompletion?: boolean;
   hideNextMissionButton?: boolean;
-  reportCard?: (string | { task?: string; points?: number })[];
   learningOutcomes?: string[];
 }
 
 export default function CongratsCard({
   onBack,
   onNextMission,
+  onContinue,
   headline = "Congratulations!",
   subtitle = "You completed mission 1 successfully.",
   points = 0,
@@ -45,7 +46,6 @@ export default function CongratsCard({
   nextMissionText = "Mission 2",
   isPracticeCompletion = false,
   hideNextMissionButton = false,
-  reportCard,
   learningOutcomes,
 }: CongratsCardProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -291,31 +291,6 @@ export default function CongratsCard({
               </div>
             </div>
 
-            {/* Report Card - Only for first completion */}
-            {!isPracticeCompletion && reportCard && reportCard.length > 0 && (
-              <div className="w-full mb-6 bg-[#F8F9FC] rounded-lg p-4">
-                <h3 className="text-sm font-bold text-[#222E3A] mb-3 text-left">
-                  Report Card
-                </h3>
-                <ul className="space-y-2">
-                  {reportCard.map((item, index) => {
-                    // Handle both string and object formats
-                    const content =
-                      typeof item === "string" ? item : item?.task || "";
-
-                    return (
-                      <li key={index} className="flex items-start text-left">
-                        <span className="text-[#00AEEF] mr-2 flex-shrink-0 mt-0.5">
-                          ✓
-                        </span>
-                        <span className="text-sm text-[#555]">{content}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
             {/* Learning Outcomes - What You Learned */}
             {learningOutcomes && learningOutcomes.length > 0 && (
               <div className="w-full mb-6 bg-[#F8F9FC] rounded-lg p-4">
@@ -335,39 +310,26 @@ export default function CongratsCard({
               </div>
             )}
 
-            {/* Buttons */}
-            <div className="flex gap-4 w-full justify-center">
-              {isPracticeCompletion ? (
+            {/* Buttons - Only for practice completion */}
+            {isPracticeCompletion ? (
+              <div className="flex gap-4 w-full justify-center">
                 <button
                   onClick={onBack}
                   className="w-40 px-4 py-2 rounded-full font-medium bg-[#E6F6FF] text-[#232733] hover:bg-[#D0D6DD] transition-colors focus:outline-none focus:ring-2 focus:ring-[#B3E6FF]"
                 >
                   Back to Missions
                 </button>
-              ) : hideNextMissionButton ? (
+              </div>
+            ) : onContinue ? (
+              <div className="flex gap-4 w-full justify-center">
                 <button
-                  onClick={onBack}
-                  className="w-40 px-4 py-2 rounded-full font-medium bg-[#E6F6FF] text-[#232733] hover:bg-[#D0D6DD] transition-colors focus:outline-none focus:ring-2 focus:ring-[#B3E6FF]"
+                  onClick={onContinue}
+                  className="w-40 px-4 py-2 rounded-full font-medium bg-black text-white hover:bg-[#222E3A] transition-colors focus:outline-none focus:ring-2 focus:ring-black"
                 >
-                  Back to Missions
+                  Continue
                 </button>
-              ) : (
-                <>
-                  <button
-                    onClick={onBack}
-                    className="w-40 px-4 py-2 rounded-full font-medium bg-[#E6F6FF] text-[#232733] hover:bg-[#D0D6DD] transition-colors focus:outline-none focus:ring-2 focus:ring-[#B3E6FF]"
-                  >
-                    {backText}
-                  </button>
-                  <button
-                    onClick={onNextMission}
-                    className="w-40 px-4 py-2 rounded-full font-medium bg-black text-white hover:bg-[#222E3A] transition-colors focus:outline-none focus:ring-2 focus:ring-black"
-                  >
-                    {nextMissionText}
-                  </button>
-                </>
-              )}
-            </div>
+              </div>
+            ) : null}
           </div>
         </motion.div>
       </div>

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import MissionIntro from "@/components/MissionIntro";
 import MissionStep from "@/components/MissionStep";
 import CongratsCard from "@/components/CongratsCard";
+import ReportCard from "@/components/ReportCard";
 import StepQuestionCard from "@/components/StepQuestionCard";
 import HelpNeoOverlay from "@/components/HelpNeoOverlay";
 import HelpAcceptedOverlay from "@/components/HelpAcceptedOverlay";
@@ -53,6 +54,7 @@ export default function StandardMissionLayout({
   const [showCountdown, setShowCountdown] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [showCongrats, setShowCongrats] = useState(false);
+  const [showReportCard, setShowReportCard] = useState(false);
   const [showStepQuestion, setShowStepQuestion] = useState(false);
   const [showNice, setShowNice] = useState(false);
   const [showDontWorry, setShowDontWorry] = useState(false);
@@ -951,11 +953,61 @@ export default function StandardMissionLayout({
             isPracticeCompletion={!isFirstCompletion}
             timeSpent={calculateTimeSpent()}
             robotImageSrc="/confettiBot.png"
-            reportCard={isFirstCompletion ? mission.report_card : undefined}
             learningOutcomes={mission.learning_outcomes}
+            onContinue={() => {
+              // Transition from congrats to report card for first completions
+              if (
+                isFirstCompletion &&
+                mission.report_card &&
+                mission.report_card.length > 0
+              ) {
+                setShowCongrats(false);
+                setShowReportCard(true);
+              }
+            }}
           />
         </div>
       )}
+
+      {/* Report Card - Shows after congrats for first completion with report card data */}
+      {showReportCard &&
+        isFirstCompletion &&
+        mission.report_card &&
+        mission.report_card.length > 0 && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center">
+            <div className="absolute inset-0 bg-black opacity-85" />
+            <ReportCard
+              onBack={handleBack}
+              onNextMission={handleNextMission}
+              backText="Back"
+              nextMissionText={
+                isFirstCompletion
+                  ? (() => {
+                      if (isLastMissionState) {
+                        return "View Progress";
+                      } else {
+                        // Show next mission number
+                        let currentMissionNumber: number;
+                        if (mission.id.startsWith("M")) {
+                          currentMissionNumber = Number(
+                            mission.id.substring(1)
+                          );
+                        } else {
+                          currentMissionNumber = Number(mission.id);
+                        }
+                        const nextMissionNumber = currentMissionNumber + 1;
+                        return `Mission ${String(nextMissionNumber).padStart(
+                          2,
+                          "0"
+                        )}`;
+                      }
+                    })()
+                  : "Back to Missions"
+              }
+              reportCard={mission.report_card}
+            />
+          </div>
+        )}
 
       {/* Overlay for HelpNeoOverlay (after mission 1, on back from congrats) */}
       {showHelpNeo && (

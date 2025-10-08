@@ -4,6 +4,7 @@ import MissionIntro from "@/components/MissionIntro";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusHeaderBar from "@/components/StatusHeaderBar";
 import CongratsCard from "@/components/CongratsCard";
+import ReportCard from "@/components/ReportCard";
 // import StepQuestionCard from "@/components/StepQuestionCard";
 import MCQCard from "@/components/MCQCard";
 import StepSuccessCard from "@/components/StepSuccessCard";
@@ -113,6 +114,7 @@ export default function BlocklySplitLayout({
   const [showCountdown, setShowCountdown] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [showCongrats, setShowCongrats] = useState(false);
+  const [showReportCard, setShowReportCard] = useState(false);
   const [showStepQuestion, setShowStepQuestion] = useState(false);
   const [isLastMissionState, setIsLastMissionState] = useState(false); // Track if this is the last mission
   const [showMCQ, setShowMCQ] = useState(false);
@@ -1641,13 +1643,119 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
                 : "Back to Missions"
             }
             isPracticeCompletion={!isFirstCompletionForCard}
-            hideNextMissionButton={false}
-            reportCard={
-              isFirstCompletionForCard ? mission.report_card : undefined
-            }
             learningOutcomes={mission.learning_outcomes}
+            onContinue={() => {
+              // Transition from congrats to report card for first completions
+              if (
+                isFirstCompletionForCard &&
+                mission.report_card &&
+                mission.report_card.length > 0
+              ) {
+                setShowCongrats(false);
+                setShowReportCard(true);
+              }
+            }}
           />
         )}
+
+        {/* Report Card - Shows after congrats for first completion with report card data */}
+        {showReportCard &&
+          isFirstCompletionForCard &&
+          mission.report_card &&
+          mission.report_card.length > 0 && (
+            <ReportCard
+              onBack={async () => {
+                console.log(
+                  "🎯 BlocklySplitLayout: Back button clicked from Report Card"
+                );
+                window.location.href = "/missions";
+              }}
+              onNextMission={async () => {
+                console.log(
+                  "🎯 BlocklySplitLayout: handleNextMission called from Report Card for mission:",
+                  mission.id
+                );
+
+                // Check if this is the last mission
+                try {
+                  const isLast = await isLastMission(mission.id);
+                  console.log(
+                    "🎯 BlocklySplitLayout: Is last mission:",
+                    isLast
+                  );
+
+                  if (isLast) {
+                    // Last mission completed - go to progress page to celebrate
+                    console.log(
+                      "🎯 BlocklySplitLayout: Last mission completed - navigating to progress page"
+                    );
+                    window.location.href = "/progress";
+                  } else {
+                    // Not the last mission - go to next mission
+                    // Handle different mission ID formats: "03", "3", "M3", etc.
+                    let currentMissionNumber: number;
+                    if (mission.id.startsWith("M")) {
+                      // Handle "M3" format
+                      currentMissionNumber = Number(mission.id.substring(1));
+                    } else {
+                      // Handle "03", "3" format
+                      currentMissionNumber = Number(mission.id);
+                    }
+
+                    // Try to get the next mission ID dynamically
+                    const nextMissionId = await getNextMissionId(
+                      currentMissionNumber
+                    );
+
+                    if (nextMissionId) {
+                      console.log(
+                        "🎯 BlocklySplitLayout: Next mission ID:",
+                        nextMissionId
+                      );
+                      console.log(
+                        "🎯 BlocklySplitLayout: Full URL:",
+                        `/missions/${nextMissionId}`
+                      );
+                      window.location.href = `/missions/${nextMissionId}`;
+                    } else {
+                      // Fallback to progress page if no next mission found
+                      console.log(
+                        "🎯 BlocklySplitLayout: No next mission found - navigating to progress page"
+                      );
+                      window.location.href = "/progress";
+                    }
+                  }
+                } catch (error) {
+                  console.error(
+                    "🎯 BlocklySplitLayout: Error checking if last mission:",
+                    error
+                  );
+                  // Fallback to progress page on error
+                  window.location.href = "/progress";
+                }
+              }}
+              backText="Back"
+              nextMissionText={(() => {
+                if (isLastMissionState) {
+                  return "View Progress";
+                } else {
+                  // Show next mission number
+                  let currentMissionNumber: number;
+                  if (mission.id.startsWith("M")) {
+                    currentMissionNumber = Number(mission.id.substring(1));
+                  } else {
+                    currentMissionNumber = Number(mission.id);
+                  }
+                  const nextMissionNumber = currentMissionNumber + 1;
+                  return `Mission ${String(nextMissionNumber).padStart(
+                    2,
+                    "0"
+                  )}`;
+                }
+              })()}
+              reportCard={mission.report_card}
+            />
+          )}
 
         {/* All overlays are now handled at the page level */}
       </div>
