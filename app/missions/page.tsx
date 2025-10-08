@@ -41,18 +41,11 @@ export default function MissionsPage() {
 
     // If all missions are completed, default to mission 1 (index 0)
     if (currentMission >= totalMissions) {
-      console.log(
-        `🎯 [Missions] All missions completed, selecting mission 1 (index 0)`
-      );
       return 0;
     }
 
     // Otherwise, select the current mission (next mission to be completed)
-    const selectedIdx = Math.min(currentMission, totalMissions - 1);
-    console.log(
-      `🎯 [Missions] Selecting current mission at index ${selectedIdx} (currentMission: ${currentMission}, total: ${totalMissions})`
-    );
-    return selectedIdx;
+    return Math.min(currentMission, totalMissions - 1);
   };
 
   const [selectedMissionIdx, setSelectedMissionIdx] = useState(
@@ -63,9 +56,6 @@ export default function MissionsPage() {
   // Update selected mission index when user progress changes
   useEffect(() => {
     const newIdx = getInitialSelectedMissionIdx();
-    console.log(
-      `🎯 [Missions] User progress changed, updating selected mission index to ${newIdx}`
-    );
     setSelectedMissionIdx(newIdx);
   }, [userData?.missionProgress]);
 
@@ -74,22 +64,21 @@ export default function MissionsPage() {
   const currentMission = userData?.missionProgress || 0;
   const nextLabel = `Mission ${String(currentMission + 1).padStart(2, "0")}`;
 
-  // Debug: Log user data
-  console.log("🎯 [Missions] User data:", {
-    userId: userData?._id,
-    missionProgress: userData?.missionProgress,
-    xp: userData?.xp,
-    currentMission,
-    selectedMissionIdx,
-  });
+  // Minimal logging - only when userData changes
+  useEffect(() => {
+    if (userData?._id) {
+      console.debug("[Missions] User ready:", {
+        progress: userData.missionProgress,
+        xp: userData.xp,
+      });
+    }
+  }, [userData?._id]);
 
   // Function to refresh missions with current user data
   const refreshMissions = useCallback(async () => {
     if (!userData?._id) return;
 
     try {
-      console.log("🎯 [Missions] Manual refresh triggered");
-
       // Re-fetch all missions with updated unlock status
       const missionsMeta = await getAllMissionsMeta();
 
@@ -98,12 +87,8 @@ export default function MissionsPage() {
         return;
       }
 
-      // OPTIMIZATION: Fetch user data once and reuse it
+      // Fetch user data once and reuse it
       const cachedUserData = await getUserProgress(userData._id);
-      console.log(
-        "🎯 [Missions] Cached user data for refresh:",
-        cachedUserData
-      );
 
       // OPTIMIZATION: Use Promise.allSettled for parallel processing
       const missionsData = await Promise.allSettled(
@@ -163,11 +148,8 @@ export default function MissionsPage() {
       // Sort missions by order_no
       full.sort((a, b) => (a.order_no || 0) - (b.order_no || 0));
 
-      console.log(
-        "🎯 [Missions] Refreshed missions with unlock status:",
-        full.length
-      );
       setMissionList(full);
+      console.log(`✅ [Missions] Refresh complete: ${full.length} missions`);
     } catch (error) {
       console.error("🎯 [Missions] Error refreshing missions:", error);
     }
@@ -181,16 +163,17 @@ export default function MissionsPage() {
 
     (async () => {
       try {
-        console.time("[missions] load");
+        console.time("[missions] total load");
         setLoading(true);
 
-        // Parallel fetch with existing optimized queries
+        // Step 1: Fetch metadata and user progress in parallel
+        console.time("[missions] meta + progress");
         const [missionsMeta, progress] = await Promise.all([
           getAllMissionsMeta(),
           getUserProgress(userData._id!),
         ]);
+        console.timeEnd("[missions] meta + progress");
 
-        console.timeEnd("[missions] load");
         console.debug(
           "[missions] userData",
           progress?.current_mission,
@@ -206,7 +189,8 @@ export default function MissionsPage() {
           return;
         }
 
-        // OPTIMIZATION: Use Promise.allSettled for parallel processing
+        // Step 2: Fetch all mission JSONs in parallel (cached after first load)
+        console.time("[missions] fetch all JSONs");
         const missionsData = await Promise.allSettled(
           missionsMeta.map(async (meta) => {
             const jsonData = await getMissionJsonPublic(
@@ -228,6 +212,7 @@ export default function MissionsPage() {
             } as MissionCard;
           })
         );
+        console.timeEnd("[missions] fetch all JSONs");
 
         // Process results
         const full: MissionCard[] = [];
@@ -263,8 +248,13 @@ export default function MissionsPage() {
         full.sort((a, b) => (a.order_no || 0) - (b.order_no || 0));
 
         setMissionList(full);
+        console.timeEnd("[missions] total load");
+        console.log(
+          `✅ [Missions] Loaded ${full.length} missions successfully`
+        );
       } catch (e) {
-        console.error("[Missions] load failed", e);
+        console.error("❌ [Missions] Load failed", e);
+        console.timeEnd("[missions] total load");
       } finally {
         fetchingRef.current = false;
         setLoading(false);
@@ -283,7 +273,6 @@ export default function MissionsPage() {
   useEffect(() => {
     const refreshMissions = async () => {
       if (userData?._id) {
-        console.log("🎯 [Missions] Global refresh triggered");
         try {
           const freshUserData = await getUserProgress(userData._id);
           if (freshUserData) {
@@ -491,7 +480,12 @@ export default function MissionsPage() {
               : "calc(100vw - 180px)",
           }}
         >
-          <div className="text-[#222E3A]">Loading missions…</div>
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-[#00AEEF] mb-4"></div>
+            <p className="text-sm text-[#222E3A] font-medium">
+              Loading missions…
+            </p>
+          </div>
         </main>
       </div>
     );
