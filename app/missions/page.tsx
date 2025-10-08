@@ -187,7 +187,7 @@ export default function MissionsPage() {
         // Parallel fetch with existing optimized queries
         const [missionsMeta, progress] = await Promise.all([
           getAllMissionsMeta(),
-          getUserProgress(userData._id),
+          getUserProgress(userData._id!),
         ]);
 
         console.timeEnd("[missions] load");
