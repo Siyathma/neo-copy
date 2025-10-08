@@ -161,7 +161,6 @@ export default function Playground() {
   const [uploadToastType, setUploadToastType] = useState<
     "uploading" | "success" | "error"
   >("uploading");
-  const [showWelcomePopup, setShowWelcomePopup] = useState(false);
   const [showUsbInstructions, setShowUsbInstructions] = useState(false);
   const [showUsbPortSelection, setShowUsbPortSelection] = useState(false);
   const [showBluetoothInstructions, setShowBluetoothInstructions] =
@@ -309,16 +308,6 @@ export default function Playground() {
     [processBleCommandQueue]
   );
 
-  // Show welcome popup only on first visit (not on refresh)
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const hasSeenWelcome = localStorage.getItem("playground-welcome-seen");
-      if (!hasSeenWelcome) {
-        setShowWelcomePopup(true);
-        localStorage.setItem("playground-welcome-seen", "true");
-      }
-    }
-  }, []);
 
   // Simple cleanup
   useEffect(() => {
@@ -876,8 +865,8 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
       setSelectedUsbPort(port.getInfo().usbProductName || "USB Serial Port");
       
       // Check for MicroPython and prompt installer if needed
-      const needs = await checkIfMicroPythonNeeded(port, undefined);
-      if (needs) setShowFirmwareModal(true);
+      // const needs = await checkIfMicroPythonNeeded(port, undefined);
+      // if (needs) setShowFirmwareModal(true);
       
     } catch (err) {
       console.error('Serial port selection failed:', err);
@@ -1326,64 +1315,6 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
         visible={!dashboardActive}
       />
 
-      {/* 1. WELCOME POPUP */}
-      {showWelcomePopup && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-lg shadow-2xl max-w-md w-full mx-4 overflow-hidden border-2 border-blue-300">
-            <div className="bg-gray-100 px-4 py-3 flex items-center justify-between border-b border-gray-200">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-              </div>
-              <h3 className="text-sm font-medium text-gray-700">
-                Power Up Robot
-              </h3>
-              <button
-                onClick={() => setShowWelcomePopup(false)}
-                className="w-6 h-6 flex items-center justify-center hover:bg-gray-200 rounded transition-colors"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
-
-            <div className="p-6 text-center">
-              <div className="w-20 h-20 mx-auto mb-4 relative">
-                <div className="w-full h-full bg-blue-500 rounded-full flex items-center justify-center">
-                  <span className="text-white text-2xl">🤖</span>
-                </div>
-              </div>
-
-              <h2 className="text-xl font-bold text-gray-800 mb-2">
-                Welcome to Playground!
-              </h2>
-              <p className="text-gray-600 mb-6 text-sm">
-                Welcome to the playground! Use the Connect button to connect your device and start building.
-              </p>
-
-              <button
-                onClick={() => {
-                  setShowWelcomePopup(false);
-                  localStorage.setItem("playground-welcome-seen", "true");
-                }}
-                className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#00AEEF] to-[#0078D4] text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium text-base"
-              >
-                Get Started
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* USB INSTRUCTIONS POPUP */}
       {showUsbInstructions && (
