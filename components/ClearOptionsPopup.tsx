@@ -23,15 +23,15 @@ export default function ClearOptionsPopup({
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-transparent">
       <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden border-2 border-blue-300">
         {/* Header */}
-        <div className="bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white bg-opacity-20 rounded-lg flex items-center justify-center">
+            <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center">
               <svg
-                width="24"
-                height="24"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="white"
+                stroke="#3b82f6"
                 strokeWidth="2"
               >
                 <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -69,7 +69,7 @@ export default function ClearOptionsPopup({
               onClearBlocks();
               onClose();
             }}
-            className="w-full flex items-center gap-4 p-5 bg-gradient-to-r from-purple-50 to-purple-100 border-2 border-purple-200 rounded-2xl hover:from-purple-100 hover:to-purple-200 hover:border-purple-400 hover:shadow-lg transition-all duration-200 group cursor-pointer"
+            className="w-full flex items-center gap-4 p-5 bg-gradient-to-r from-blue-50 to-cyan-50 border-2 border-blue-200 rounded-2xl hover:from-blue-100 hover:to-cyan-100 hover:border-blue-400 hover:shadow-lg transition-all duration-200 group cursor-pointer"
           >
             <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
               <svg
@@ -77,7 +77,7 @@ export default function ClearOptionsPopup({
                 height="32"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#9333ea"
+                stroke="#3b82f6"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -137,7 +137,7 @@ export default function ClearOptionsPopup({
                 height="32"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#dc2626"
+                stroke="#ef4444"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
