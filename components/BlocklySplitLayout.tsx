@@ -216,6 +216,7 @@ export default function BlocklySplitLayout({
   const [connectionStatus, setConnectionStatus] = useState("disconnected");
   const [tryingToConnect, setTryingToConnect] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [batteryLevel, setBatteryLevel] = useState(0);
   const [showFirmwareModal, setShowFirmwareModal] = useState(false);
 
   // Connection popup states
@@ -422,6 +423,39 @@ export default function BlocklySplitLayout({
       window.removeEventListener("clearBlocklyWorkspace", handleClearWorkspace);
     };
   }, [onUploadCode, generatedCode]);
+
+  // Read battery level from hardware pin 34 when connected
+  useEffect(() => {
+    if (isConnected && connectionStatus === "connected") {
+      // Listen for analog sensor data from pin 34
+      const handleBatteryData = (e: Event) => {
+        const customEvent = e as CustomEvent<{
+          sensor: string;
+          value: number;
+          pin?: number;
+        }>;
+        const detail = customEvent?.detail || {};
+        
+        // Check if this is analog data from pin 34 (battery pin)
+        if (detail.sensor === "analog" && detail.pin === 34) {
+          // Convert analog reading (0-4095) to percentage (0-100%)
+          // Assuming 3.3V max, battery voltage range 2.7V-4.2V for Li-ion
+          const analogValue = detail.value;
+          const voltage = (analogValue / 4095) * 3.3; // Convert to voltage
+          const batteryPercentage = Math.max(0, Math.min(100, ((voltage - 2.7) / (4.2 - 2.7)) * 100));
+          setBatteryLevel(Math.round(batteryPercentage));
+        }
+      };
+      
+      window.addEventListener("sensorData", handleBatteryData as EventListener);
+      return () => {
+        window.removeEventListener("sensorData", handleBatteryData as EventListener);
+      };
+    } else {
+      // Set to 0% when disconnected
+      setBatteryLevel(0);
+    }
+  }, [isConnected, connectionStatus]);
 
   // Store the user's preferred width
   const [userPanelWidth, setUserPanelWidth] = useState(380); // Initial size for better readability
@@ -1167,6 +1201,7 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
           leftOffsetPx={25}
+          batteryLevel={batteryLevel}
         />
       )}
 

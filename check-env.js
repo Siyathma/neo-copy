@@ -1,10 +1,11 @@
 // Check environment variables for the application
+require('dotenv').config({ path: '.env.local' });
 console.log('🔍 Checking environment variables...\n');
 
 const requiredVars = [
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'NEXT_PUBLIC_APP_BASE_URL'
+  'NEXT_PUBLIC_SITE_URL'
 ];
 
 const optionalVars = [

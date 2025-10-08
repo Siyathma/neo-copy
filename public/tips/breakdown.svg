@@ -1,8 +1,0 @@
-<svg width="48" height="48" xmlns="http://www.w3.org/2000/svg">
-  <rect width="48" height="48" fill="#f8fafc" rx="8"/>
-  <rect x="8" y="20" width="32" height="8" rx="2" fill="#fecaca" stroke="#ef4444" stroke-width="2"/>
-  <rect x="12" y="16" width="8" height="4" rx="1" fill="#10b981"/>
-  <rect x="22" y="16" width="8" height="4" rx="1" fill="#10b981"/>
-  <rect x="32" y="16" width="4" height="4" rx="1" fill="#10b981"/>
-  <text x="24" y="40" font-family="Arial" font-size="8" fill="#64748b" text-anchor="middle">Break Down</text>
-</svg>
