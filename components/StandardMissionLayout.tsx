@@ -1005,6 +1005,7 @@ export default function StandardMissionLayout({
                   : "Back to Missions"
               }
               reportCard={mission.report_card}
+              learningOutcomes={mission.learning_outcomes}
             />
           </div>
         )}

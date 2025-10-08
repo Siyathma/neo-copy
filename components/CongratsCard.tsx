@@ -291,25 +291,6 @@ export default function CongratsCard({
               </div>
             </div>
 
-            {/* Learning Outcomes - What You Learned */}
-            {learningOutcomes && learningOutcomes.length > 0 && (
-              <div className="w-full mb-6 bg-[#F8F9FC] rounded-lg p-4">
-                <h3 className="text-sm font-bold text-[#222E3A] mb-3 text-left">
-                  What You Learned
-                </h3>
-                <ul className="space-y-2">
-                  {learningOutcomes.map((item, index) => (
-                    <li key={index} className="flex items-start text-left">
-                      <span className="text-green-600 mr-2 flex-shrink-0 mt-0.5">
-                        ✓
-                      </span>
-                      <span className="text-sm text-[#555]">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
             {/* Buttons - Only for practice completion */}
             {isPracticeCompletion ? (
               <div className="flex gap-4 w-full justify-center">

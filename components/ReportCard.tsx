@@ -7,6 +7,7 @@ interface ReportCardProps {
   backText?: string;
   nextMissionText?: string;
   reportCard?: (string | { task?: string; points?: number })[];
+  learningOutcomes?: string[];
 }
 
 export default function ReportCard({
@@ -15,6 +16,7 @@ export default function ReportCard({
   backText = "Back",
   nextMissionText = "Mission 2",
   reportCard,
+  learningOutcomes,
 }: ReportCardProps) {
   return (
     <div
@@ -38,7 +40,7 @@ export default function ReportCard({
       >
         {/* Header */}
         <div className="mb-6 text-center">
-          <h2 className="text-3xl font-extrabold text-black mb-2">
+          <h2 className="text-3xl font-extrabold bg-gradient-to-r from-[#00AEEF] to-[#F28B20] bg-clip-text text-transparent mb-2">
             Report Card
           </h2>
           <p className="text-base text-[#555] font-medium">
@@ -89,6 +91,27 @@ export default function ReportCard({
             </div>
           )}
         </div>
+
+        {/* Learning Outcomes - What You Learned */}
+        {learningOutcomes && learningOutcomes.length > 0 && (
+          <div className="w-full mb-6 bg-gradient-to-br from-[#F8F9FC] to-[#F0F4FF] rounded-lg p-4 border border-[#E8F4FD]">
+            <h3 className="text-lg font-bold bg-gradient-to-r from-[#00AEEF] to-[#F28B20] bg-clip-text text-transparent mb-3 text-left">
+              What You Learned
+            </h3>
+            <ul className="space-y-2">
+              {learningOutcomes.map((item, index) => (
+                <li key={index} className="flex items-start text-left">
+                  <span className="text-green-500 mr-2 flex-shrink-0 mt-0.5 text-lg">
+                    ✓
+                  </span>
+                  <span className="text-sm text-[#555] leading-relaxed">
+                    {item}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Buttons */}
         <div className="flex gap-4 w-full justify-center">

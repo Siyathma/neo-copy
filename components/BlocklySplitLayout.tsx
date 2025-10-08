@@ -1851,6 +1851,7 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
                 }
               })()}
               reportCard={mission.report_card}
+              learningOutcomes={mission.learning_outcomes}
             />
           )}
 
