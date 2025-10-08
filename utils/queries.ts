@@ -47,29 +47,33 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Fast path: Try to fetch user_data directly (most common case for existing users)
     console.log("🔄 [ensureUserDataAndGet] Step 3: Fetching user_data from database...");
     
-    // Add timeout to prevent hanging on slow queries
+    // Use a shorter timeout with Promise.race for faster feedback
     const queryPromise = supabase
       .from('user_data')
       .select('current_mission,xp,total_time_spent')
       .eq('id', uid)
       .maybeSingle();
     
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('user_data query timeout')), 60000)
+    const timeoutPromise = new Promise<never>((_, reject) => 
+      setTimeout(() => reject(new Error('Query timeout after 10s')), 10000)
     );
     
     let data, error, status;
     try {
+      console.time("[ensureUserDataAndGet] Step 3 query");
       const result = await Promise.race([queryPromise, timeoutPromise]) as any;
+      console.timeEnd("[ensureUserDataAndGet] Step 3 query");
+      
       data = result.data;
       error = result.error;
       status = result.status;
       console.log("🔄 [ensureUserDataAndGet] Step 3 RESULT: status=", status, "hasData=", !!data, "error=", error);
-    } catch (timeoutErr) {
-      console.error("❌ [ensureUserDataAndGet] Step 3 TIMEOUT: Database query took > 60s");
-      console.warn("⚠️ Your Supabase database is extremely slow!");
-      console.warn("⚠️ Returning fallback data to keep user logged in");
-      // Return fallback immediately instead of waiting more
+    } catch (queryErr: any) {
+      console.timeEnd("[ensureUserDataAndGet] Step 3 query");
+      console.error("❌ [ensureUserDataAndGet] Step 3 ERROR/TIMEOUT:", queryErr.message);
+      console.warn("⚠️ Database query failed or timed out - returning fallback data");
+      
+      // Return fallback immediately to let user continue
       return { 
         userData: { 
           id: uid, 
@@ -223,12 +227,12 @@ export function publicUrl(bucket: string, path: string) {
 
 export async function getMissionJsonPublic(bucket: string, path: string) {
   try {
-    console.log(`🎯 [getMissionJsonPublic] Attempting to fetch from bucket: "${bucket}", path: "${path}"`);
     const clean = path.replace(/^\/+/, "");
     const url = publicUrl(bucket, clean);
     console.debug("[getMissionJsonPublic] fetching:", url);
     
-    const res = await fetch(url, { cache: "no-store" });
+    // Use force-cache for better performance - mission JSONs rarely change
+    const res = await fetch(url, { cache: "force-cache" });
     if (!res.ok) {
       const msg = await res.text().catch(() => "");
       throw new Error(`JSON fetch failed ${res.status}: ${msg || res.statusText}`);

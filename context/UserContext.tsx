@@ -165,6 +165,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let unsub: (() => void) | undefined;
     let signedInEventFired = false;
+    let isLoadingUserData = false; // Guard to prevent duplicate calls
 
     // Listen for auth state changes
     const { data: sub } = supabase.auth.onAuthStateChange(
@@ -177,7 +178,16 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         );
 
         if (event === "SIGNED_IN" && session?.user) {
+          // Prevent duplicate SIGNED_IN processing
+          if (isLoadingUserData) {
+            console.log(
+              "⚠️ [UserContext] SIGNED_IN event ignored - already loading user data"
+            );
+            return;
+          }
+
           signedInEventFired = true; // Mark that event fired
+          isLoadingUserData = true; // Set guard
 
           // Skip loading on callback route to prevent concurrent calls
           const isCallback = window.location.pathname === "/auth/callback";
@@ -188,6 +198,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             );
             setLoading(false);
             setCheckingAuth(false);
+            isLoadingUserData = false; // Reset guard
             return;
           }
 
@@ -196,6 +207,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           );
           // Use the uid from the event session to avoid calling getSession() again
           await loadUserData(session.user.id);
+          isLoadingUserData = false; // Reset guard after completion
         }
 
         if (event === "SIGNED_OUT") {

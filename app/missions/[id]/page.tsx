@@ -57,65 +57,56 @@ export default function MissionPage({
   // ✅ Single effect to fetch data; no hooks inside try/catch
   useEffect(() => {
     let alive = true;
+    const abortController = new AbortController();
 
     async function load() {
+      console.time(`[Mission ${missionId}] load`);
       console.log("🎯 [MissionPage] Starting to load mission:", missionId);
       try {
         setError(null);
         setLoading(true);
-        console.log("🎯 [MissionPage] Loading state set to true");
 
         // 1) Fetch mission meta
-        console.log("🎯 [MissionPage] Fetching mission meta...");
         const meta = await getMissionMeta(missionId);
-        console.log("🎯 [MissionPage] Mission meta fetched:", meta);
 
         if (!meta) {
           throw new Error(`Mission ${missionId} not found`);
         }
 
-        // 2) Fetch mission JSON from Storage
-        console.log("🎯 [MissionPage] Fetching mission JSON from storage...");
+        // 2) Fetch mission JSON from Storage (sequential because we need meta first)
         const json = await getMissionJsonPublic(
           meta.json_bucket,
           meta.object_path
         );
-        console.log("🎯 [MissionPage] Mission JSON fetched successfully");
 
         // 3) Normalize (resolves steps[].text/image, layout, intro, etc.)
-        console.log("🎯 [MissionPage] Normalizing mission data...");
         const normalized = normalizeMissionFromJson(meta, json);
-        console.log("🎯 [MissionPage] Mission normalized:", normalized);
 
         if (!alive) {
-          console.log(
-            "🎯 [MissionPage] Component unmounted, skipping state update"
-          );
+          console.log("🎯 [MissionPage] Aborted: Component unmounted");
           return;
         }
+
         setMission(normalized);
-        console.log("🎯 [MissionPage] Mission state updated successfully");
+        console.timeEnd(`[Mission ${missionId}] load`);
+        console.log("✅ [MissionPage] Mission loaded successfully");
       } catch (e: any) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        console.error("❌ [MissionDetails] fetch error:", e);
+        console.error("❌ [MissionPage] Load error:", e);
+        console.timeEnd(`[Mission ${missionId}] load`);
         if (!alive) return;
         setError(e?.message || "Failed to load mission");
       } finally {
         if (alive) {
           setLoading(false);
-          console.log("🎯 [MissionPage] Loading state set to false");
         }
       }
     }
 
-    console.log(
-      "🎯 [MissionPage] useEffect triggered for missionId:",
-      missionId
-    );
     load();
     return () => {
-      console.log("🎯 [MissionPage] Cleanup: Component unmounting");
       alive = false;
+      abortController.abort();
     };
   }, [missionId]);
 
@@ -176,8 +167,13 @@ export default function MissionPage({
       >
         {/* Loading / Error */}
         {loading && (
-          <div className="flex-1 flex items-center justify-center text-sm text-[#222E3A]">
-            Loading mission…
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-center">
+              <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-[#00AEEF] mb-4"></div>
+              <p className="text-sm text-[#222E3A] font-medium">
+                Loading mission…
+              </p>
+            </div>
           </div>
         )}
 
