@@ -28,6 +28,11 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
   const [screenshots, setScreenshots] = useState([]);
   // Button selection state
   const [selectedButton, setSelectedButton] = useState(null);
+  // Code mode state - when user wants XML code output
+  const [codeMode, setCodeMode] = useState(false);
+  // Code mode queue - stores all inputs for sequential validation
+  const [codeModeQueue, setCodeModeQueue] = useState([]);
+  const [processingQueue, setProcessingQueue] = useState(false);
   
   // Function to refresh chat - reset to initial state
   const refreshChat = () => {
@@ -42,7 +47,42 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
     setHintLevel(1);
     setInput('');
     setLoading(false);
+    setCodeModeQueue([]);
+    setProcessingQueue(false);
   };
+
+  // Process code mode queue - validates each input sequentially
+  const processCodeModeQueue = async () => {
+    if (processingQueue || codeModeQueue.length === 0) return;
+    
+    setProcessingQueue(true);
+    console.log(`📋 Processing code mode queue: ${codeModeQueue.length} items`);
+    
+    // Process each queued input
+    for (let i = 0; i < codeModeQueue.length; i++) {
+      const queuedInput = codeModeQueue[i];
+      console.log(`📋 Processing queue item ${i + 1}/${codeModeQueue.length}: "${queuedInput}"`);
+      
+      // Send the queued message through normal flow (will validate)
+      await handleSendDirect(queuedInput);
+      
+      // Small delay between processing items
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    
+    // Clear the queue after processing
+    setCodeModeQueue([]);
+    setProcessingQueue(false);
+    console.log(`✅ Queue processing complete`);
+  };
+
+  // Auto-process queue when items are added
+  useEffect(() => {
+    if (codeMode && codeModeQueue.length > 0 && !processingQueue) {
+      processCodeModeQueue();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codeModeQueue, codeMode, processingQueue]);
 
   // Function to handle button clicks with visual feedback
   const handleButtonClick = async (buttonType, message, captureScreenshotForHelp = false) => {
@@ -84,8 +124,14 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
     const localResponse = handleCommand(message);
     console.log(`🔍 Local response: ${localResponse ? 'FOUND' : 'NULL'}`);
     if (localResponse) {
-      console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
-      setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
+      // Check if response has buttons (object) or is just text (string)
+      if (typeof localResponse === 'object' && localResponse.buttons) {
+        console.log(`✅ Using local response with buttons: ${localResponse.text.substring(0, 50)}...`);
+        setMessages((prev) => [...prev, { role: "ai", text: localResponse.text, buttons: localResponse.buttons }]);
+      } else {
+        console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
+        setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
+      }
       // Clear selection and loading immediately after local response
       setSelectedButton(null);
       setLoading(false);
@@ -114,13 +160,72 @@ export default function AIChatbot({ position = "right", workspaceRef, onClose, u
 **CRITICAL: If the user asks about anything OTHER than robot programming (like recipes, weather, news, games, etc.), respond with exactly this message:**
 "OFF_TOPIC_REDIRECT"
 
+**Available Magicbit blocks:**
+${blockList}
+
+**SENSOR-BASED CONDITIONAL LOGIC - CRITICAL EXAMPLES:**
+
+Example: "Read ultrasonic sensor, if distance < 20 play tone for 5 seconds"
+**IMPORTANT: Sensor checks need CONTINUOUS LOOP to keep checking!**
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="controls_whileUntil">
+    <field name="MODE">WHILE</field>
+    <value name="BOOL">
+      <block type="logic_boolean">
+        <field name="BOOL">TRUE</field>
+      </block>
+    </value>
+    <statement name="DO">
+      <block type="controls_if">
+        <value name="IF0">
+          <block type="logic_compare">
+            <field name="OP">LT</field>
+            <value name="A">
+              <block type="magicbit_ultrasonic">
+                <field name="PIN">16</field>
+              </block>
+            </value>
+            <value name="B">
+              <block type="math_number">
+                <field name="NUM">20</field>
+              </block>
+            </value>
+          </block>
+        </value>
+        <statement name="DO0">
+          <block type="magicbit_play_tone">
+            <field name="PIN">25</field>
+            <field name="FREQUENCY">1000</field>
+            <field name="DURATION">5</field>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+</xml>
+
+**LOGIC OPERATORS:**
+- LT = less than (<)
+- GT = greater than (>)
+- LTE = less than or equal (<=)
+- GTE = greater than or equal (>=)
+- EQ = equal (==)
+- NEQ = not equal (!=)
+
+**IMPORTANT RULES:**
+1. For sensor-based conditions, ALWAYS include: controls_if + logic_compare + sensor block + comparison value + action blocks
+2. Use <statement name="DO0"> for actions inside if-block (NOT "DO")
+3. For debug/hint/explain requests: respond with text only, NO XML
+4. For block creation requests: respond with ONLY valid XML, no explanations or markdown
+5. Generate COMPLETE blocks with all necessary nested components
+
 Current workspace XML: ${currentXMLString}
 
 User message: ${message}
 
 Complexity level: ${complexity}
 
-Respond with helpful robot programming guidance.`
+Respond with helpful robot programming guidance. If creating blocks, output ONLY the XML code.`
           }]
         }],
         generationConfig: {
@@ -147,6 +252,7 @@ Respond with helpful robot programming guidance.`
       const aiAnswer = data.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I couldn't generate a response.";
       
       console.log("🤖 AI Answer:", aiAnswer);
+      console.log("🔍 DEBUG: Full AI response length:", aiAnswer.length, "characters");
 
       // Check if AI detected off-topic request
       if (aiAnswer.trim() === "OFF_TOPIC_REDIRECT") {
@@ -157,34 +263,99 @@ Respond with helpful robot programming guidance.`
         return;
       }
 
-      // Process XML blocks if found
+      // Check if this was a debug/hint request (should not have XML)
+      const isDebugOrHint = message.toLowerCase().includes('debug') || 
+                           message.toLowerCase().includes('hint') || 
+                           message.toLowerCase().includes('explain');
+      
+      // Process XML blocks if found (but not for debug/hint requests)
+      console.log("🔍 DEBUG: Checking for XML in AI response...");
+      console.log("🔍 DEBUG: isDebugOrHint =", isDebugOrHint);
       const xmlMatch = aiAnswer.match(/<xml[^>]*>[\s\S]*?<\/xml>/i);
-      if (xmlMatch) {
+      console.log("🔍 DEBUG: XML match found =", !!xmlMatch);
+      if (xmlMatch && !isDebugOrHint) {
         const xmlString = xmlMatch[0];
+        console.log("🔍 DEBUG: Extracted XML string (first 500 chars):", xmlString.substring(0, 500));
         console.log("🔍 XML detected in response:", xmlString);
         
         try {
-          const xml = Blockly.Xml.textToDom(xmlString);
-          const success = updateWorkspaceFromXML(xml);
+          // Determine if user wants to modify existing blocks or add new ones
+          const modificationKeywords = ['change', 'set', 'update', 'modify', 'edit', 'adjust', 'fix', 'speed', 'angle', 'direction'];
+          const additionKeywords = ['add', 'create', 'make', 'new'];
+          const isModification = modificationKeywords.some(keyword => message.toLowerCase().includes(keyword));
+          const isAddition = additionKeywords.some(keyword => message.toLowerCase().includes(keyword));
+          const shouldClear = message.toLowerCase().includes('clear') || 
+                             message.toLowerCase().includes('remove') || 
+                             message.toLowerCase().includes('replace');
+          
+          // Append only if: in code mode AND explicitly adding AND not modifying AND not clearing
+          const shouldAppend = codeMode && isAddition && !isModification && !shouldClear;
+          
+          console.log("🔍 DEBUG: Attempting to add/replace workspace XML...");
+          console.log("🔍 DEBUG: shouldAppend =", shouldAppend, "| codeMode =", codeMode, "| isAddition =", isAddition);
+          const success = addOrReplaceWorkspaceXML(xmlString, shouldAppend);
+          console.log("🔍 DEBUG: Workspace update result =", success ? "SUCCESS ✅" : "FAILED ❌");
           
           if (success) {
-            setMessages((prev) => [...prev, { role: "ai", text: "✅ Workspace updated with new blocks!" }]);
+            // Validate the workspace after successful update
+            const validation = await validateWorkspace(xmlString, message, messages);
+            console.log("🔍 VALIDATION:", validation);
+            
+            if (validation.hasIssues) {
+              // Show validation issues and suggestions
+              const issuesList = validation.issues.map(issue => `• ${issue}`).join('\n');
+              const suggestionsList = validation.suggestions.map(sug => `• ${sug}`).join('\n');
+              
+              const validationMessage = `⚠️ **Blocks added, but I found some issues:**
+
+${issuesList}
+
+**Suggestions:**
+${suggestionsList}
+
+Would you like me to fix this? Try:
+${validation.fixes.map(fix => `• "${fix}"`).join('\n')}`;
+              
+              setMessages((prev) => [...prev, { role: "ai", text: validationMessage }]);
+            } else {
+              const actionText = shouldAppend ? "added" : "updated";
+              setMessages((prev) => [...prev, { role: "ai", text: `✅ Workspace ${actionText} with new blocks! ${validation.successNote || ''}` }]);
+            }
           } else {
-            setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
+            setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Hmm, I had trouble adding those blocks. Let me help you a different way! Try asking me to add specific blocks like 'add keyboard event for space key' or 'add motor block'." }]);
           }
           // Clear selection and loading immediately after XML response
           setSelectedButton(null);
           setLoading(false);
         } catch (err) {
           console.error("XML Parse Error:", err);
-          setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
+          setMessages((prev) => [...prev, { role: "ai", text: "⚠️ I had trouble creating those blocks. No worries! Try asking me to add blocks one at a time, like 'add keyboard event for space key' or 'set servo on pin 15 angle 90'." }]);
           // Clear selection and loading immediately after XML error
           setSelectedButton(null);
           setLoading(false);
         }
       } else {
-        // Show text response
-        setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
+        // Show text response (or handle XML in debug/hint as text)
+        if (xmlMatch && isDebugOrHint) {
+          // Gemini returned XML when it shouldn't for debug/hint - strip it and show text only
+          const textWithoutXml = aiAnswer.replace(/<xml[^>]*>[\s\S]*?<\/xml>/gi, '').trim();
+          if (textWithoutXml) {
+            setMessages((prev) => [...prev, { role: "ai", text: textWithoutXml }]);
+          } else {
+            // Fallback to local debug/hint/explain response
+            let fallbackResponse = "";
+            if (message.toLowerCase().includes('debug')) {
+              fallbackResponse = generateDebugResponse(message);
+            } else if (message.toLowerCase().includes('hint')) {
+              fallbackResponse = generateHintResponse();
+            } else if (message.toLowerCase().includes('explain')) {
+              fallbackResponse = generateExplainResponse();
+            }
+            setMessages((prev) => [...prev, { role: "ai", text: fallbackResponse || "Let me help you! What would you like to know about your blocks?" }]);
+          }
+        } else {
+          setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
+        }
         // Clear selection and loading immediately after text response
         setSelectedButton(null);
         setLoading(false);
@@ -353,8 +524,34 @@ Respond with helpful robot programming guidance.`
         );
       }
       
-      // Handle code blocks (lines starting with backticks or containing code)
-      if (trimmedLine.startsWith('`') && trimmedLine.endsWith('`')) {
+      // Handle multi-line code blocks (```xml or ```)
+      if (trimmedLine.startsWith('```xml') || trimmedLine.startsWith('```')) {
+        // Collect all lines until closing ```
+        let codeContent = [];
+        let codeStartIndex = index;
+        let isXml = trimmedLine.startsWith('```xml');
+        
+        // Skip the opening ```
+        for (let i = index + 1; i < lines.length; i++) {
+          if (lines[i].trim() === '```') {
+            // Found closing backticks
+            return (
+              <div key={index} className="ai-code-block" style={{ 
+                maxHeight: '300px', 
+                overflowY: 'auto',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-all'
+              }}>
+                {codeContent.join('\n')}
+              </div>
+            );
+          }
+          codeContent.push(lines[i]);
+        }
+      }
+      
+      // Handle inline code blocks (single line with backticks)
+      if (trimmedLine.startsWith('`') && trimmedLine.endsWith('`') && !trimmedLine.includes('\n')) {
         return (
           <div key={index} className="ai-code">
             {trimmedLine.slice(1, -1)}
@@ -393,6 +590,16 @@ Respond with helpful robot programming guidance.`
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // Auto-scroll to bottom when chatbot is opened/expanded
+  useEffect(() => {
+    if (isExpanded) {
+      // Small delay to ensure DOM is updated
+      setTimeout(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, 100);
+    }
+  }, [isExpanded]);
 
   // One-time tooltip for first-time users
   useEffect(() => {
@@ -514,55 +721,73 @@ const getCurrentWorkspaceXML = () => {
   }
 };
 
-// Replace entire workspace with new XML
-const replaceWorkspaceWithXML = (xmlString) => {
-  console.log("🔧 replaceWorkspaceWithXML called");
+// Add blocks to workspace (append or replace based on shouldAppend parameter)
+const addOrReplaceWorkspaceXML = (xmlString, shouldAppend = false) => {
+  console.log("🔧 addOrReplaceWorkspaceXML called");
   console.log("🔧 XML String length:", xmlString.length);
   console.log("🔧 XML String preview:", xmlString.substring(0, 100));
+  console.log("🔧 Append mode:", shouldAppend);
   
   const workspace = (workspaceRef && workspaceRef.current) ? workspaceRef.current : Blockly.getMainWorkspace();
   console.log("🔧 Workspace found:", !!workspace);
-  console.log("🔧 Workspace type:", workspace?.constructor?.name);
-  console.log("🔧 workspaceRef:", workspaceRef);
-  console.log("🔧 workspaceRef.current:", workspaceRef?.current);
-  console.log("🔧 Blockly.getMainWorkspace():", Blockly.getMainWorkspace());
   
   if (!workspace) {
     console.error("❌ No Blockly workspace found");
-    console.error("❌ workspaceRef:", workspaceRef);
-    console.error("❌ workspaceRef.current:", workspaceRef?.current);
-    console.error("❌ Blockly.getMainWorkspace():", Blockly.getMainWorkspace());
     return false;
   }
   
   try {
-    console.log("🔧 Clearing current workspace...");
-    // Clear current workspace
-    workspace.clear();
+    if (!shouldAppend) {
+      console.log("🔧 Clearing current workspace...");
+      // Clear current workspace
+      workspace.clear();
+    } else {
+      console.log("🔧 Appending to existing workspace...");
+    }
     
     console.log("🔧 Parsing XML string...");
-    console.log("🔧 XML string to parse:", xmlString);
+    console.log("🔧 Full XML to parse:", xmlString);
     
-    // Parse and add new XML
-    const xmlDom = Blockly.utils.xml.textToDom(xmlString);
-    console.log("🔧 XML DOM created:", !!xmlDom);
-    console.log("🔧 XML DOM node name:", xmlDom.nodeName);
-    console.log("🔧 XML DOM children count:", xmlDom.children.length);
-    
-    console.log("🔧 Adding XML to workspace...");
-    console.log("🔧 Available block types:", Object.keys(Blockly.Blocks || {}));
-    console.log("🔧 Workspace block types:", workspace.getBlockTypes ? workspace.getBlockTypes() : 'getBlockTypes not available');
-    
+    // Parse XML first to validate it
+    let xmlDom;
     try {
-      Blockly.Xml.domToWorkspace(xmlDom, workspace);
-      console.log("🔧 XML added to workspace");
+      xmlDom = Blockly.utils.xml.textToDom(xmlString);
+      console.log("🔧 XML DOM created:", !!xmlDom);
+      console.log("🔧 XML DOM node name:", xmlDom.nodeName);
+      console.log("🔧 XML DOM children count:", xmlDom.children.length);
+    } catch (parseError) {
+      console.error("❌ XML parsing failed:", parseError);
+      console.error("❌ Invalid XML:", xmlString);
+      return false;
+    }
+    
+    // Add blocks to workspace with comprehensive error handling
+    try {
+      if (shouldAppend) {
+        console.log("🔧 Appending new blocks to existing workspace...");
+        // Add new blocks to workspace (Blockly will automatically position them)
+        Blockly.Xml.domToWorkspace(xmlDom, workspace);
+        console.log("🔧 New blocks appended to existing workspace");
+      } else {
+        // Replace mode: add new XML (workspace was already cleared above)
+        console.log("🔧 Adding XML to workspace (replace mode)...");
+        Blockly.Xml.domToWorkspace(xmlDom, workspace);
+        console.log("🔧 XML added to workspace");
+      }
     } catch (blockError) {
-      console.error("❌ Block creation error:", blockError);
-      console.error("❌ Error details:", {
-        message: blockError.message,
-        stack: blockError.stack
-      });
-      throw blockError;
+      console.error("❌ Block creation/connection error:", blockError);
+      console.error("❌ Error message:", blockError.message);
+      console.error("❌ Error type:", blockError.name);
+      console.error("❌ Full error:", blockError);
+      console.error("❌ Problem XML:", xmlString);
+      
+      // Check for specific error types
+      if (blockError.message && blockError.message.includes("Next statement")) {
+        console.error("❌ Invalid block connection - blocks trying to connect in unsupported way");
+      }
+      
+      // Don't throw - return false to show friendly error to user
+      return false;
     }
     
     console.log("🔧 Rendering workspace...");
@@ -577,9 +802,11 @@ const replaceWorkspaceWithXML = (xmlString) => {
     
     if (blocks.length === 0) {
       console.error("❌ No blocks were added to workspace despite successful parsing");
+      console.error("❌ This usually means the XML contains block types that aren't registered");
       return false;
     }
     
+    console.log("✅ Successfully added blocks to workspace");
     return true;
   } catch (err) {
     console.error("❌ Error replacing workspace:", err);
@@ -1319,11 +1546,209 @@ const generateExplainResponse = () => {
   return response;
 };
 
+// AI-powered validation: Compare generated code with user request
+const validateWorkspaceWithAI = async (xmlString, userMessage, allUserMessages = []) => {
+  console.log("🔍 AI VALIDATION: Starting intelligent validation...");
+  console.log("🔍 AI VALIDATION: Context includes", allUserMessages.length, "user messages");
+  
+  try {
+    const apiKey = "AIzaSyD2o7sXV8577lISSvLVG4YbQkXdNM5zh-Q";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+    
+    // Extract human-readable block summary from XML
+    const blockSummary = extractBlockSummary(xmlString);
+    
+    // Build conversation context from all user messages
+    const conversationContext = allUserMessages.length > 0 
+      ? `**FULL CONVERSATION CONTEXT:**
+${allUserMessages.map((msg, idx) => `${idx + 1}. User: "${msg}"`).join('\n')}
+
+**LATEST REQUEST:** "${userMessage}"`
+      : `**USER REQUEST:** "${userMessage}"`;
+    
+    const payload = {
+      contents: [{
+        role: "user",
+        parts: [{
+          text: `You are a code validator. Compare what the user REQUESTED (considering FULL conversation context) vs what was GENERATED.
+
+${conversationContext}
+
+**GENERATED BLOCKS:**
+${blockSummary}
+
+**YOUR TASK:**
+Check if generated blocks match ALL user requests in the conversation. Consider the full context, not just the latest message. Respond ONLY with JSON:
+
+{
+  "hasIssues": true/false,
+  "issues": ["issue1", "issue2"],
+  "suggestions": ["how to fix"],
+  "fixes": ["user command to fix"]
+}
+
+**CRITICAL CHECKS:**
+- Execution trigger present (keyboard/loop)?
+- Pin states match request (e.g., ON→OFF not ON→ON)?
+- Values correct (delays, speeds, frequencies)?
+- Sensor conditions wrapped in loops?
+
+Example: User "turn LED on then off" → Generated "HIGH, HIGH" → Issue: "Second should be LOW"`
+        }]
+      }],
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 400
+      }
+    };
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    
+    if (!response.ok) {
+      console.log("⚠️ AI VALIDATION: API error, using basic validation");
+      return validateWorkspaceBasic(xmlString, userMessage);
+    }
+    
+    const data = await response.json();
+    const aiResponse = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    
+    console.log("🤖 AI VALIDATION Response:", aiResponse);
+    
+    // Parse JSON response
+    try {
+      let jsonText = aiResponse.trim();
+      if (jsonText.includes('```')) {
+        jsonText = jsonText.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1] || jsonText;
+      }
+      
+      const validation = JSON.parse(jsonText);
+      
+      // Add success note
+      const hasKeyboardEvent = xmlString.includes('keyboard_when_key_pressed') || xmlString.includes('keyboard_when_custom_key_pressed');
+      const hasLoop = xmlString.includes('controls_whileUntil');
+      
+      validation.successNote = hasKeyboardEvent ? "Press the keyboard key to trigger." : (hasLoop ? "Runs continuously in loop." : '');
+      
+      console.log(`✅ AI VALIDATION: Found ${validation.issues?.length || 0} issues`);
+      return validation;
+      
+    } catch (parseErr) {
+      console.error("❌ AI VALIDATION: Parse error", parseErr);
+      return validateWorkspaceBasic(xmlString, userMessage);
+    }
+    
+  } catch (err) {
+    console.error("❌ AI VALIDATION: Error", err);
+    return validateWorkspaceBasic(xmlString, userMessage);
+  }
+};
+
+// Extract human-readable summary from XML
+const extractBlockSummary = (xmlString) => {
+  const blocks = [];
+  
+  if (xmlString.includes('keyboard_when_key_pressed')) {
+    const keyMatch = xmlString.match(/<field name="KEY">(\w+)<\/field>/);
+    if (keyMatch) blocks.push(`• Keyboard: when ${keyMatch[1]} pressed`);
+  }
+  if (xmlString.includes('keyboard_when_custom_key_pressed')) {
+    const keyMatch = xmlString.match(/<field name="CUSTOM_KEY">(\w+)<\/field>/);
+    if (keyMatch) blocks.push(`• Keyboard: when ${keyMatch[1]} pressed`);
+  }
+  
+  if (xmlString.includes('controls_whileUntil')) blocks.push(`• While loop (continuous)`);
+  if (xmlString.includes('controls_if')) blocks.push(`• If condition`);
+  
+  const digitalMatches = xmlString.matchAll(/<block type="magicbit_set_digital"[\s\S]*?<field name="PIN">(\d+)<\/field>[\s\S]*?<field name="STATE">(\w+)<\/field>/g);
+  for (const match of digitalMatches) {
+    blocks.push(`• Pin ${match[1]} → ${match[2]}`);
+  }
+  
+  const motorMatches = xmlString.matchAll(/<block type="magicbit_motor"[\s\S]*?<field name="SIDE">(\w+)<\/field>[\s\S]*?<field name="DIR">(\w+)<\/field>[\s\S]*?<field name="SPEED">(\d+)<\/field>/g);
+  for (const match of motorMatches) {
+    blocks.push(`• Motor ${match[1]} ${match[2]} ${match[3]}%`);
+  }
+  
+  const delayMatches = xmlString.matchAll(/<field name="DELAY">([\d.]+)<\/field>/g);
+  for (const match of delayMatches) {
+    blocks.push(`• Delay ${match[1]}s`);
+  }
+  
+  if (xmlString.includes('magicbit_ultrasonic')) {
+    const pinMatch = xmlString.match(/<block type="magicbit_ultrasonic"[\s\S]*?<field name="PIN">(\d+)<\/field>/);
+    if (pinMatch) blocks.push(`• Ultrasonic pin ${pinMatch[1]}`);
+  }
+  
+  const toneMatches = xmlString.matchAll(/<block type="magicbit_play_tone"[\s\S]*?<field name="FREQUENCY">(\d+)<\/field>[\s\S]*?<field name="DURATION">([\d.]+)<\/field>/g);
+  for (const match of toneMatches) {
+    blocks.push(`• Tone ${match[1]}Hz for ${match[2]}s`);
+  }
+  
+  return blocks.length > 0 ? blocks.join('\n') : "No blocks";
+};
+
+// Fallback basic validation
+const validateWorkspaceBasic = (xmlString, userMessage) => {
+  const issues = [];
+  const suggestions = [];
+  const fixes = [];
+  
+  const hasKeyboardEvent = xmlString.includes('keyboard_when_key_pressed') || xmlString.includes('keyboard_when_custom_key_pressed');
+  const hasLoop = xmlString.includes('controls_whileUntil') || xmlString.includes('controls_repeat_ext');
+  const hasControlBlocks = xmlString.includes('controls_if') || xmlString.includes('magicbit_');
+  
+  if (hasControlBlocks && !hasKeyboardEvent && !hasLoop) {
+    issues.push("⚠️ No trigger - blocks won't run");
+    suggestions.push("Add keyboard event or loop");
+    fixes.push("wrap in while loop");
+  }
+  
+  const successNote = hasKeyboardEvent ? "Press key to trigger." : (hasLoop ? "Runs in loop." : '');
+  
+  return { hasIssues: issues.length > 0, issues, suggestions, fixes, successNote };
+};
+
+// Validate workspace XML for common issues
+const validateWorkspace = async (xmlString, userMessage, messagesArray = []) => {
+  // Extract all user messages from conversation history for context
+  const allUserMessages = messagesArray
+    .filter(msg => msg.role === 'user')
+    .map(msg => msg.text);
+  
+  console.log("🔍 VALIDATION: Using", allUserMessages.length, "user messages as context");
+  
+  // Use AI-powered validation that compares user request with generated code
+  return await validateWorkspaceWithAI(xmlString, userMessage, allUserMessages);
+};
+
 // Check if user input is off-topic and redirect to robot programming
 const isOffTopic = (text) => {
   const lower = text.toLowerCase().trim();
   
-  // Off-topic keywords that should be redirected
+  // Robot-related context keywords that indicate on-topic usage
+  const robotContextKeywords = [
+    'sensor', 'ultrasonic', 'distance', 'servo', 'motor', 'led', 'display', 
+    'robot', 'magicbit', 'pin', 'digital', 'analog', 'buzzer', 'tone', 'sound',
+    'button', 'press', 'key', 'arrow', 'blocks', 'blockly', 'code', 'program',
+    'move', 'forward', 'backward', 'turn', 'rotate', 'blink', 'delay'
+  ];
+  
+  // If text contains robot context, it's on-topic regardless of other keywords
+  const hasRobotContext = robotContextKeywords.some(keyword => lower.includes(keyword));
+  
+  // DEBUG: Log robot context detection
+  if (hasRobotContext) {
+    const matchedKeywords = robotContextKeywords.filter(keyword => lower.includes(keyword));
+    console.log(`🤖 DEBUG: Robot context detected! Matched keywords: ${matchedKeywords.join(', ')}`);
+    console.log(`🤖 DEBUG: Message is ON-TOPIC (has robot context)`);
+    return false; // On-topic
+  }
+  
+  // Off-topic keywords that should be redirected (only checked if no robot context)
   const offTopicKeywords = [
     'recipe', 'cooking', 'food', 'tea', 'coffee', 'meal', 'ingredients',
     'weather', 'temperature', 'rain', 'sunny', 'cloudy',
@@ -1334,7 +1759,7 @@ const isOffTopic = (text) => {
     'health', 'medicine', 'doctor', 'hospital', 'sick',
     'relationship', 'dating', 'marriage', 'family',
     'homework', 'school', 'exam', 'test', 'grade',
-    'game', 'play', 'fun', 'entertainment',
+    'video game', 'gaming', 'entertainment',  // Removed standalone 'play' and 'fun'
     'joke', 'funny', 'laugh', 'humor',
     'story', 'book', 'novel', 'reading',
     'art', 'drawing', 'painting', 'design',
@@ -1342,7 +1767,18 @@ const isOffTopic = (text) => {
   ];
   
   // Check if input contains off-topic keywords
-  return offTopicKeywords.some(keyword => lower.includes(keyword));
+  const matchedOffTopicKeywords = offTopicKeywords.filter(keyword => lower.includes(keyword));
+  const isOffTopicResult = matchedOffTopicKeywords.length > 0;
+  
+  // DEBUG: Log off-topic detection
+  if (isOffTopicResult) {
+    console.log(`❌ DEBUG: OFF-TOPIC detected! Matched keywords: ${matchedOffTopicKeywords.join(', ')}`);
+    console.log(`❌ DEBUG: Message is OFF-TOPIC`);
+  } else {
+    console.log(`✅ DEBUG: No off-topic keywords found - message is ON-TOPIC`);
+  }
+  
+  return isOffTopicResult;
 };
 
 // Generate redirect response for off-topic queries
@@ -1851,43 +2287,78 @@ Created LED blink program:
   }
   */
 
-  // help command
+  // help command - return object with buttons
   if (lower.includes("help") || lower.includes("what can you do")) {
-    return `🤖 **I'm your Magicbit robot programming assistant!** 
+    return {
+      text: `🎭 **How can I help you?**
 
-🔍 **Smart Features**
-• **Debug** - Analyze your blocks for common issues
-• **Hint** - Get step-by-step guidance (Level 1 → 2 → Reveal)
-• **Explain** - Learn what your blocks do and how they work
-• **Help** - Show this command reference
+Choose an option below:`,
+      buttons: [
+        { label: "📚 Explain Code", action: "explain" },
+        { label: "💡 Give a Hint", action: "hint" },
+        { label: "💭 Ideas", action: "ideas" }
+      ]
+    };
+  }
 
-📋 **Commands**
-• "show blocks" - See current blocks in workspace
-• "clear" - Clear all blocks
-• "magicbit blocks" - List available block types with parameters
-• "debug" or "why doesn't it work" - Check for issues
-• "hint" or "help me" - Get progressive hints
-• "explain" or "what does this do" - Understand your blocks
+  // Ideas command - programming project ideas
+  if (lower.includes("ideas") || lower === "💭 ideas") {
+    const analysis = analyzeWorkspace();
+    const blocks = analysis.blocks;
+    
+    if (blocks.length === 0) {
+      return `💭 **Robot Programming Ideas**
 
-💬 **Robot Programming Examples**
-• "LED blink" or "LED blink 5 times" - Create LED blinking with keyboard control
-• "Add keyboard event for space key" - Add keyboard trigger
-• "Add a servo block that turns to 90 degrees on pin 15"
-• "Make the robot move forward when up arrow is pressed"
-• "Add a delay of 2 seconds"
-• "Show text 'Hello' at position x=10, y=20"
-• "Set pin 13 to HIGH"
-• "Add a NeoPixel on pin 18 with red color (255,0,0)"
-• "Read analog value from pin 32"
-• "When 'a' key is pressed, turn the robot left"
+Since your workspace is empty, here are some beginner projects:
 
-⚠️ **Important**
-I only help with Magicbit robot programming. I can't help with recipes, weather, games, or other topics.
+**1. 🚦 Traffic Light System**
+• Use 3 LEDs (red, yellow, green) on different pins
+• Make them blink in sequence like a real traffic light
+• Add keyboard controls to start/stop
 
-🔧 **Capabilities**
-• I can modify existing blocks or create new ones based on your requests!
-• I have full parameter details for all blocks, so I can create more accurate code.
-• For button events: blocks work as event handlers, so no loops needed!`;
+**2. 🎮 Keyboard Controlled Robot**
+• Use arrow keys to control robot movement
+• Up = move forward, Down = move backward
+• Left/Right = turn in that direction
+
+**3. 💡 LED Blinker**
+• Start with simple LED on/off
+• Add delays between blinks
+• Try making it blink multiple times
+
+**4. 🔊 Musical Buzzer**
+• Play different tones with a buzzer
+• Create a simple melody
+• Use keyboard keys to play different notes
+
+**5. 📏 Distance Sensor Alert**
+• Read ultrasonic sensor distance
+• Display distance on OLED screen
+• Make LED blink when object is too close
+
+Try saying: "Make a traffic light" or "Create keyboard controlled robot"`;
+    } else {
+      return `💭 **Ideas Based on Your Current Code**
+
+I see you have ${blocks.length} blocks. Here are some ways to improve:
+
+**Add More Features:**
+• Add sound effects with buzzer blocks
+• Display status messages on OLED
+• Use sensors to make it more interactive
+
+**Make it Smarter:**
+• Add repeat loops to automate actions
+• Use if/else blocks for decisions
+• Create functions for reusable code
+
+**Enhance Control:**
+• Add more keyboard controls
+• Use different keys for different actions
+• Combine multiple actions in one key
+
+What would you like to add?`;
+    }
   }
 
   return null;
@@ -1897,6 +2368,25 @@ const handleSend = async (e) => {
   if (e && e.preventDefault) e.preventDefault();
   if (!input.trim()) return;
 
+  // In code mode, add to queue for sequential validation
+  if (codeMode) {
+    console.log(`📋 CODE MODE: Adding "${input}" to queue`);
+    setCodeModeQueue((prev) => [...prev, input]);
+    
+    // Show queued message in chat
+    const userMessage = { role: "user", text: input };
+    setMessages((prev) => [...prev, userMessage]);
+    setInput("");
+    
+    // Show queue status
+    const queueLength = codeModeQueue.length + 1;
+    setMessages((prev) => [...prev, { 
+      role: "ai", 
+      text: `📋 Added to queue (${queueLength} ${queueLength === 1 ? 'request' : 'requests'} pending). Processing...` 
+    }]);
+    return;
+  }
+
   const userMessage = { role: "user", text: input };
   setMessages((prev) => [...prev, userMessage]);
   setInput("");
@@ -1905,8 +2395,14 @@ const handleSend = async (e) => {
   const localResponse = handleCommand(input);
   console.log(`🔍 Local response: ${localResponse ? 'FOUND' : 'NULL'}`);
   if (localResponse) {
-    console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
-    setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
+    // Check if response has buttons (object) or is just text (string)
+    if (typeof localResponse === 'object' && localResponse.buttons) {
+      console.log(`✅ Using local response with buttons: ${localResponse.text.substring(0, 50)}...`);
+      setMessages((prev) => [...prev, { role: "ai", text: localResponse.text, buttons: localResponse.buttons }]);
+    } else {
+      console.log(`✅ Using local response: ${localResponse.substring(0, 50)}...`);
+      setMessages((prev) => [...prev, { role: "ai", text: localResponse }]);
+    }
     setLoading(false);
     return;
   }
@@ -1932,6 +2428,35 @@ contents: [{
 
 **CRITICAL: If the user asks about anything OTHER than robot programming (like recipes, weather, news, games, etc.), respond with exactly this message:**
 "OFF_TOPIC_REDIRECT"
+
+**CODE MODE: ${codeMode ? 'ENABLED' : 'DISABLED'}**
+${codeMode ? `
+**WHEN CODE MODE IS ENABLED:**
+- ALWAYS respond with ONLY valid Blockly XML code
+- Generate complete, ready-to-use XML with proper structure
+
+**MODIFICATION vs ADDITION:**
+- If user says "change", "set", "update", "modify", "edit", "adjust", "fix": Generate COMPLETE workspace XML with modifications applied to existing blocks
+- If user says "add", "create", "make": Generate ONLY the NEW blocks to be added
+- If user says "clear", "remove", "replace": Generate fresh complete workspace XML
+
+**Current workspace has:** ${currentXMLString === "No existing blocks" ? "No blocks" : "Existing blocks (see Current workspace XML above)"}
+
+**CRITICAL RULES:**
+- For modifications: Include ALL existing blocks with the requested changes applied
+- For additions: Generate ONLY the new blocks (they will be added to existing workspace)
+- **BLOCK CONNECTION RULES:**
+  - Event blocks (keyboard_when_key_pressed, keyboard_when_custom_key_pressed) use <statement name="DO"> for nested blocks
+  - Control blocks (controls_repeat_ext, controls_if) use <statement> tags for nested actions
+  - Action blocks (motor, servo, LED) connect sequentially with <next> tags
+  - Do NOT try to add <next> connections to blocks that don't support them
+  - Ensure XML structure is valid with proper nesting
+- Do NOT include ANY text before or after the XML
+- Do NOT provide explanations or summaries
+- Start directly with <xml xmlns="https://developers.google.com/blockly/xml">
+- End with </xml>
+- Do NOT wrap in markdown code blocks (no backticks)
+` : ''}
 
 **USER AGE COMPLEXITY LEVEL: ${complexity}**
 
@@ -1964,17 +2489,21 @@ ${currentXMLString}
 
 **DEBUG FUNCTIONALITY:**
 - For debug requests (like "debug", "why doesn't it work", "what's wrong", "not working", "problem"):
+  - **CRITICAL: NEVER generate XML for debug requests**
   - Analyze the current workspace XML for common issues
   - Check for missing keyboard events, disconnected blocks, invalid parameters
   - Provide specific, actionable solutions based on the user's complexity level
-  - Respond with helpful text explanations, NOT XML blocks
+  - Respond with ONLY helpful text explanations, NO XML blocks, NO code
+  - Even if code mode is enabled, debug responses are ALWAYS text only
 
 **HINT FUNCTIONALITY:**
 - For hint requests (like "hint", "help me", "stuck"):
+  - **CRITICAL: NEVER generate XML for hint requests**
   - Provide progressive hints based on current workspace state
   - Start with basic guidance and escalate to more detailed help
   - Adapt hints to user's complexity level
-  - Respond with helpful text explanations, NOT XML blocks
+  - Respond with ONLY helpful text explanations, NO XML blocks, NO code
+  - Even if code mode is enabled, hint responses are ALWAYS text only
 
 **IMPORTANT RULES:**
 1. ONLY help with Magicbit robot programming
@@ -1996,6 +2525,106 @@ ${currentXMLString}
 - Examples:
   - User-triggered: <keyboard_when_custom_key_pressed><statement name="DO"><controls_repeat_ext><statement name="DO"><magicbit_set_digital>...</magicbit_set_digital></statement></controls_repeat_ext></statement></keyboard_when_custom_key_pressed>
   - Continuous: <controls_whileUntil><value name="WHILE"><block type="logic_boolean"><field name="BOOL">TRUE</field></block></value><statement name="DO"><controls_repeat_ext><statement name="DO"><magicbit_set_digital>...</magicbit_set_digital></statement></controls_repeat_ext></statement></controls_whileUntil>
+
+**SENSOR-BASED CONDITIONAL LOGIC:**
+- For sensor-based if/else conditions, ALWAYS use this pattern:
+  1. controls_if block with logic_compare for the condition
+  2. Sensor reading block (like magicbit_ultrasonic) in the condition
+  3. Actions inside the <statement name="DO"> or <statement name="DO1">
+  
+**CRITICAL EXAMPLES:**
+
+Example 1: "Read ultrasonic sensor, if distance < 20 play tone for 5 seconds"
+**CRITICAL: Wrap in continuous loop so it keeps checking the sensor!**
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="controls_whileUntil">
+    <field name="MODE">WHILE</field>
+    <value name="BOOL">
+      <block type="logic_boolean">
+        <field name="BOOL">TRUE</field>
+      </block>
+    </value>
+    <statement name="DO">
+      <block type="controls_if">
+        <value name="IF0">
+          <block type="logic_compare">
+            <field name="OP">LT</field>
+            <value name="A">
+              <block type="magicbit_ultrasonic">
+                <field name="PIN">16</field>
+              </block>
+            </value>
+            <value name="B">
+              <block type="math_number">
+                <field name="NUM">20</field>
+              </block>
+            </value>
+          </block>
+        </value>
+        <statement name="DO0">
+          <block type="magicbit_play_tone">
+            <field name="PIN">25</field>
+            <field name="FREQUENCY">1000</field>
+            <field name="DURATION">5</field>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+</xml>
+
+Example 2: "If ultrasonic distance > 50, turn LED on pin 13 HIGH, else turn it LOW"
+**CRITICAL: Wrap in continuous loop so it keeps monitoring!**
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="controls_whileUntil">
+    <field name="MODE">WHILE</field>
+    <value name="BOOL">
+      <block type="logic_boolean">
+        <field name="BOOL">TRUE</field>
+      </block>
+    </value>
+    <statement name="DO">
+      <block type="controls_if">
+        <mutation else="1"></mutation>
+        <value name="IF0">
+          <block type="logic_compare">
+            <field name="OP">GT</field>
+            <value name="A">
+              <block type="magicbit_ultrasonic">
+                <field name="PIN">16</field>
+              </block>
+            </value>
+            <value name="B">
+              <block type="math_number">
+                <field name="NUM">50</field>
+              </block>
+            </value>
+          </block>
+        </value>
+        <statement name="DO0">
+          <block type="magicbit_set_digital">
+            <field name="PIN">13</field>
+            <field name="STATE">HIGH</field>
+          </block>
+        </statement>
+        <statement name="ELSE">
+          <block type="magicbit_set_digital">
+            <field name="PIN">13</field>
+            <field name="STATE">LOW</field>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+</xml>
+
+**LOGIC OPERATORS FOR CONDITIONS:**
+- LT = less than (<)
+- GT = greater than (>)
+- LTE = less than or equal (<=)
+- GTE = greater than or equal (>=)
+- EQ = equal (==)
+- NEQ = not equal (!=)
 
 6. For debug/analysis requests: Respond with helpful text explanations, NOT XML blocks
 7. For block creation requests: Reply ONLY with valid Blockly XML using only the available Magicbit blocks. Do not explain or use markdown.
@@ -2105,22 +2734,35 @@ generationConfig: {
     console.log("🔍 Checking if extractedXml exists:", !!extractedXml);
     if (extractedXml) {
       console.log("🔍 Valid XML detected, processing...");
+      
+      // Always parse and add blocks to workspace
   try {
     // Get current workspace state before update
     const currentXML = getCurrentWorkspaceXML();
     const currentXMLString = currentXML ? Blockly.Xml.domToText(currentXML) : "";
     
-    // Replace the entire workspace with the new XML
-    console.log("🔍 Calling replaceWorkspaceWithXML with extracted XML");
-    console.log("🔍 Extracted XML length:", extractedXml.length);
-    console.log("🔍 About to call replaceWorkspaceWithXML function");
-    console.log("🔍 Current workspaceRef in scope:", workspaceRef);
-    console.log("🔍 Current workspaceRef.current:", workspaceRef?.current);
+    // Determine if user wants to modify existing blocks or add new ones
+    const modificationKeywords = ['change', 'set', 'update', 'modify', 'edit', 'adjust', 'fix', 'speed', 'angle', 'direction'];
+    const additionKeywords = ['add', 'create', 'make', 'new'];
+    const isModification = modificationKeywords.some(keyword => input.toLowerCase().includes(keyword));
+    const isAddition = additionKeywords.some(keyword => input.toLowerCase().includes(keyword));
+    const shouldClear = input.toLowerCase().includes('clear') || 
+                       input.toLowerCase().includes('remove') || 
+                       input.toLowerCase().includes('replace');
     
-    console.log("🔍 About to call replaceWorkspaceWithXML...");
-    const updateResult = replaceWorkspaceWithXML(extractedXml);
-    console.log("🔍 replaceWorkspaceWithXML returned:", updateResult);
-    console.log("🔍 Function call completed");
+    // Append only if: in code mode AND explicitly adding AND not modifying AND not clearing
+    const shouldAppend = codeMode && isAddition && !isModification && !shouldClear;
+    
+    console.log("🔍 Calling addOrReplaceWorkspaceXML with extracted XML");
+    console.log("🔍 Extracted XML length:", extractedXml.length);
+    console.log("🔍 User input:", input);
+    console.log("🔍 Is modification:", isModification);
+    console.log("🔍 Is addition:", isAddition);
+    console.log("🔍 Should clear:", shouldClear);
+    console.log("🔍 Append mode:", shouldAppend, "(only append if addition AND not modification)");
+    
+    const updateResult = addOrReplaceWorkspaceXML(extractedXml, shouldAppend);
+    console.log("🔍 addOrReplaceWorkspaceXML returned:", updateResult);
     
     if (updateResult) {
       // Check if workspace actually changed
@@ -2128,23 +2770,105 @@ generationConfig: {
       const newXMLString = newXML ? Blockly.Xml.domToText(newXML) : "";
       
       if (newXMLString !== currentXMLString) {
-      setMessages((prev) => [...prev, { role: "ai", text: "✅ Workspace updated with new blocks!" }]);
+        // Validate the workspace after successful update
+        const validation = await validateWorkspace(extractedXml, input, messages);
+        console.log("🔍 VALIDATION (Code Mode):", validation);
+        
+        // If code mode is enabled, generate summary via separate API call
+        if (codeMode) {
+          console.log("🔍 Code mode: Generating summary via separate API call");
+          
+          try {
+            const summaryPayload = {
+              contents: [{
+                role: "user",
+                parts: [{
+                  text: `You just generated Blockly XML blocks for this request: "${input}"
+
+The XML has been added to the workspace successfully.
+
+${validation.hasIssues ? `
+**VALIDATION ISSUES FOUND:**
+${validation.issues.join('\n')}
+
+**SUGGESTIONS:**
+${validation.suggestions.join('\n')}
+
+Please mention these issues in your summary and suggest how to fix them.
+` : ''}
+
+Provide a brief, friendly summary (2-3 sentences) of what blocks were created and what they do. ${validation.hasIssues ? 'IMPORTANT: Mention the validation issues and suggest fixes.' : ''} Do NOT include XML code. Be encouraging and age-appropriate for ${complexity} level users.`
+                }]
+              }],
+              generationConfig: {
+                temperature: 0.7,
+                maxOutputTokens: 300
+              }
+            };
+            
+            const summaryResponse = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(summaryPayload)
+            });
+            
+            if (summaryResponse.ok) {
+              const summaryData = await summaryResponse.json();
+              const summaryText = summaryData.candidates?.[0]?.content?.parts?.[0]?.text || "Blocks added successfully!";
+              
+              if (validation.hasIssues) {
+                const fixesList = validation.fixes.map(fix => `• "${fix}"`).join('\n');
+                setMessages((prev) => [...prev, { role: "ai", text: `${summaryText}\n\n⚠️ **Quick fixes:**\n${fixesList}` }]);
+              } else {
+                setMessages((prev) => [...prev, { role: "ai", text: `${summaryText}\n\n✅ ${validation.successNote || 'Blocks added to workspace!'}` }]);
+              }
+            } else {
+              if (validation.hasIssues) {
+                const issuesList = validation.issues.map(issue => `• ${issue}`).join('\n');
+                const fixesList = validation.fixes.map(fix => `• "${fix}"`).join('\n');
+                setMessages((prev) => [...prev, { role: "ai", text: `⚠️ **Blocks added, but found issues:**\n${issuesList}\n\n**Try:**\n${fixesList}` }]);
+              } else {
+                setMessages((prev) => [...prev, { role: "ai", text: `✅ Workspace updated with new blocks! ${validation.successNote || ''}` }]);
+              }
+            }
+          } catch (summaryErr) {
+            console.error("Summary generation error:", summaryErr);
+            if (validation.hasIssues) {
+              const fixesList = validation.fixes.map(fix => `• "${fix}"`).join('\n');
+              setMessages((prev) => [...prev, { role: "ai", text: `⚠️ **Blocks added, but found issues. Try:**\n${fixesList}` }]);
+            } else {
+              setMessages((prev) => [...prev, { role: "ai", text: `✅ Workspace updated with new blocks! ${validation.successNote || ''}` }]);
+            }
+          }
+        } else {
+          // Normal mode: show success message with validation
+          if (validation.hasIssues) {
+            const issuesList = validation.issues.map(issue => `• ${issue}`).join('\n');
+            const fixesList = validation.fixes.map(fix => `• "${fix}"`).join('\n');
+            setMessages((prev) => [...prev, { role: "ai", text: `⚠️ **Blocks added, but found issues:**\n${issuesList}\n\n**Try:**\n${fixesList}` }]);
+          } else {
+            setMessages((prev) => [...prev, { role: "ai", text: `✅ Workspace updated with new blocks! ${validation.successNote || ''}` }]);
+          }
+        }
       } else {
         setMessages((prev) => [...prev, { role: "ai", text: "⚠️ No changes made to workspace. The blocks may already exist or there was an issue with the update." }]);
       }
     } else {
-      setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to update workspace." }]);
+      setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Hmm, I had trouble adding those blocks. Let me help you a different way! Try asking me to add specific blocks like 'add keyboard event for space key' or 'add motor block'." }]);
     }
+    setLoading(false);
     return;
   } catch (err) {
     console.error("XML Parse Error:", err);
-    setMessages((prev) => [...prev, { role: "ai", text: "⚠️ Failed to parse XML blocks." }]);
+    setMessages((prev) => [...prev, { role: "ai", text: "⚠️ I had trouble creating those blocks. No worries! Try asking me to add blocks one at a time, like 'add keyboard event for space key' or 'set servo on pin 15 angle 90'." }]);
+    setLoading(false);
     return;
     }
 } else {
   // If no XML was extracted, show the text response
   console.log("🔍 No XML detected in response - showing text response");
   setMessages((prev) => [...prev, { role: "ai", text: aiAnswer }]);
+  setLoading(false);
 }
   } catch (err) {
     console.error("❌ AI API Error:", err);
@@ -2247,8 +2971,42 @@ generationConfig: {
               </div>
             </div>
 
-            {/* Right side - close button */}
+            {/* Right side - help, refresh and close buttons */}
             <div className="header-controls">
+              <button
+                className="close-btn"
+                onClick={async () => {
+                  await handleSendDirect("help");
+                }}
+                title="Show help menu with options"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3m.08 4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                className="close-btn"
+                onClick={() => {
+                  refreshChat();
+                }}
+                title="Clear chat and start new conversation"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
               <button
                 className="close-btn"
                 onClick={toggleExpanded}
@@ -2293,6 +3051,27 @@ generationConfig: {
                   <div className="message-content">
                     {msg.role === 'ai' ? formatAIMessage(msg.text) : msg.text}
                   </div>
+                  {msg.buttons && msg.buttons.length > 0 && (
+                    <div className="message-buttons">
+                      {msg.buttons.map((btn, btnIndex) => (
+                        <button
+                          key={btnIndex}
+                          className="message-action-button"
+                          onClick={async () => {
+                            if (btn.action === 'explain') {
+                              await handleSendDirect("explain these blocks");
+                            } else if (btn.action === 'hint') {
+                              await handleSendDirect("give me a hint");
+                            } else if (btn.action === 'ideas') {
+                              await handleSendDirect("ideas");
+                            }
+                          }}
+                        >
+                          {btn.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="message-time">
                     {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </div>
@@ -2333,10 +3112,18 @@ generationConfig: {
           <div className="smart-chips-container">
             <div className="smart-chips">
               <button
-                className="smart-chip"
+                className={`smart-chip ${codeMode ? 'selected' : ''}`}
                 onClick={() => {
-                  setInput("debug my blocks");
-                  handleSend({ preventDefault: () => {} });
+                  setCodeMode(!codeMode);
+                }}
+                title={codeMode ? "Exit code mode - AI will generate blocks" : "Enter code mode - request XML code blocks"}
+              >
+                💻 Code
+              </button>
+              <button
+                className="smart-chip"
+                onClick={async () => {
+                  await handleSendDirect("debug my blocks");
                 }}
                 title="Analyze blocks for issues"
               >
@@ -2344,58 +3131,32 @@ generationConfig: {
               </button>
               <button
                 className="smart-chip"
-                onClick={() => {
-                  setInput("give me a hint");
-                  handleSend({ preventDefault: () => {} });
+                onClick={async () => {
+                  await handleSendDirect("help");
                 }}
-                title={`Get hint (Level ${hintLevel})`}
-              >
-                💡 Hint {hintLevel}
-              </button>
-              <button
-                className="smart-chip"
-                onClick={() => {
-                  setInput("explain these blocks");
-                  handleSend({ preventDefault: () => {} });
-                }}
-                title="Explain what blocks do"
-              >
-                📚 Explain
-              </button>
-              <button
-                className="smart-chip"
-                onClick={() => {
-                  setInput("help");
-                  handleSend({ preventDefault: () => {} });
-                }}
-                title="Show available commands"
+                title="Show help menu with options"
               >
                 ❓ Help
               </button>
-              <button
-                className={`smart-chip ${selectedButton === 'refresh' ? 'selected' : ''}`}
-                onClick={() => {
-                  setSelectedButton('refresh');
-                  refreshChat();
-                  setTimeout(() => setSelectedButton(null), 500);
-                }}
-                title="Start a new conversation"
-                style={{
-                  backgroundColor: selectedButton === 'refresh' ? '#4285f4' : '',
-                  color: selectedButton === 'refresh' ? 'white' : '',
-                  transform: selectedButton === 'refresh' ? 'scale(1.05)' : '',
-                  transition: 'all 0.3s ease'
-                }}
-              >
-                🔄 Refresh
-              </button>
-             
             </div>
           </div>
 
           {/* Input area */}
           <div className="input-container">
             <div className="input-wrapper">
+              {codeMode && (
+                <div className="code-mode-tag">
+                  <span className="tag-icon">💻</span>
+                  <span className="tag-text">Code</span>
+                  <button
+                    className="tag-remove"
+                    onClick={() => setCodeMode(false)}
+                    title="Exit code mode"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
               <input
                 type="text"
                 value={input}
@@ -2406,8 +3167,9 @@ generationConfig: {
                     handleSend(e);
                   }
                 }}
-                placeholder="Hey! Can you help me with...."
+                placeholder={codeMode ? "Ask for blocks (I'll generate XML code)..." : "Hey! Can you help me with...."}
                 className="chatbot-input"
+                style={{ paddingLeft: codeMode ? '8px' : '12px' }}
               />
               <button
                 onClick={handleSend}
