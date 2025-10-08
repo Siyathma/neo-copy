@@ -1,0 +1,8 @@
+<svg width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+  <rect width="48" height="48" fill="#f8fafc" rx="8"/>
+  <circle cx="24" cy="20" r="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+  <circle cx="24" cy="18" r="2" fill="#f59e0b"/>
+  <path d="M 24 22 L 24 26 M 24 28 L 24 30" stroke="#f59e0b" stroke-width="2"/>
+  <path d="M 18 32 L 30 32 M 20 34 L 28 34 M 22 36 L 26 36" stroke="#10b981" stroke-width="2"/>
+  <text x="24" y="40" font-family="Arial" font-size="8" fill="#64748b" text-anchor="middle">Ask Help</text>
+</svg>

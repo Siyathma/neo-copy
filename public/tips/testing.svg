@@ -1,0 +1,8 @@
+<svg width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+  <rect width="48" height="48" fill="#f8fafc" rx="8"/>
+  <rect x="8" y="16" width="32" height="20" rx="2" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+  <circle cx="16" cy="26" r="2" fill="#10b981"/>
+  <circle cx="24" cy="26" r="2" fill="#10b981"/>
+  <circle cx="32" cy="26" r="2" fill="#ef4444"/>
+  <text x="24" y="40" font-family="Arial" font-size="8" fill="#64748b" text-anchor="middle">Test Code</text>
+</svg>
