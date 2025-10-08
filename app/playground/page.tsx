@@ -139,6 +139,7 @@ export default function Playground() {
   >(null);
   const [selectedUsbPort, setSelectedUsbPort] = useState<string | null>(null);
   const [showConnectionTypePopup, setShowConnectionTypePopup] = useState(false);
+  const [showBluetoothReminderPopup, setShowBluetoothReminderPopup] = useState(false);
   const [showBluetoothSetupPopup, setShowBluetoothSetupPopup] = useState(false);
   const [showDebugStepsPopup, setShowDebugStepsPopup] = useState(false);
   const [showFirmwareInstallPopup, setShowFirmwareInstallPopup] = useState(false);
@@ -744,9 +745,58 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
 
   // Bluetooth setup popup handlers
   const handleScanForDevices = async () => {
-    setShowBluetoothSetupPopup(false);
+    // Keep the popup open and trigger browser's Bluetooth device selection
     setTryingToConnect(true);
-    // This will trigger the existing Bluetooth connection flow
+
+    try {
+      // Check if Bluetooth API is available
+      if (!('bluetooth' in navigator)) {
+        throw new Error('Bluetooth API not supported in this browser');
+      }
+
+      // Trigger the browser's native Bluetooth device selection
+      const device = await (navigator as any).bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: ['battery_service', 'device_information']
+      });
+
+      // If device is selected, connect to it
+      if (device) {
+        setShowBluetoothSetupPopup(false);
+        // Continue with connection logic
+        console.log('Bluetooth device selected:', device);
+        
+        // Connect to the device
+        try {
+          const server = await device.gatt.connect();
+          console.log('Connected to Bluetooth device:', server.connected);
+          
+          if (server.connected) {
+            setIsConnected(true);
+            setConnectionStatus("connected");
+            setSelectedBluetoothDevice(device.name || "Bluetooth Device");
+            onConnectionTypeChange("bluetooth");
+          }
+        } catch (connectError) {
+          console.error('Failed to connect to Bluetooth device:', connectError);
+          alert('Failed to connect to Bluetooth device. Please try again.');
+        }
+      }
+    } catch (error) {
+      console.log('Bluetooth device selection cancelled or failed:', error);
+      setTryingToConnect(false);
+      
+      // If user cancelled, don't show error
+      if (error instanceof Error && 
+          (error.name === "NotFoundError" || error.name === "NotAllowedError")) {
+        // User cancelled - just reset connection state
+        setIsConnected(false);
+        setConnectionStatus("disconnected");
+      } else {
+        // Other error - show error message
+        alert('Bluetooth connection failed. Please make sure Bluetooth is enabled and try again.');
+      }
+    }
   };
 
   const handleDebugSteps = () => {

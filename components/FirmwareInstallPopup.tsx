@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useRef } from "react";
+import Image from "next/image";
 import { firmwareInstaller } from "@/utils/firmwareInstaller";
 
 interface FirmwareInstallPopupProps {
@@ -127,6 +128,20 @@ export default function FirmwareInstallPopup({
                 </p>
               </div>
 
+              {/* Device Image */}
+              <div className="flex justify-center">
+                <div className="text-center">
+                  <Image 
+                    src="/port.png" 
+                    alt="Port" 
+                    width={200}
+                    height={133}
+                    className="rounded-lg shadow-sm"
+                  />
+                  <p className="text-xs text-gray-600 mt-1">Port</p>
+                </div>
+              </div>
+
               {/* Warning Message */}
               <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
                 <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center flex-shrink-0">
@@ -245,16 +260,9 @@ export default function FirmwareInstallPopup({
                 Select your device's COM port from the list and click "Connect" to proceed.
               </p>
 
-              {/* Installation Instructions */}
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-gray-700 text-sm">
-                  Click the button below to start the firmware installation process. Make sure your device is connected via USB.
-                </p>
-              </div>
-
               {/* Installation Status */}
               {status && (
-                <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+                <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-blue-800">Status</span>
                     {progress > 0 && (
@@ -269,64 +277,17 @@ export default function FirmwareInstallPopup({
                       style={{ width: `${progress}%` }}
                     />
                   </div>
-                  <p className="text-sm text-blue-700">{status}</p>
+                  <p className="text-xs text-blue-700">{status}</p>
                 </div>
               )}
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 pt-4">
-                <button
-                  onClick={handleInstallFirmware}
-                  disabled={isInstalling}
-                  className="flex-1 px-4 sm:px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed transition-colors font-medium flex items-center justify-center gap-2 text-sm sm:text-base"
-                >
-                  {isInstalling ? (
-                    <>
-                      <svg className="animate-spin h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" strokeDasharray="31.416" strokeDashoffset="31.416">
-                          <animate attributeName="stroke-dasharray" dur="2s" values="0 31.416;15.708 15.708;0 31.416" repeatCount="indefinite"/>
-                          <animate attributeName="stroke-dashoffset" dur="2s" values="0;-15.708;-31.416" repeatCount="indefinite"/>
-                        </circle>
-                      </svg>
-                      Installing...
-                    </>
-                  ) : (
-                    <>
-                      <svg
-                        width="16"
-                        height="16"
-                        className="sm:w-5 sm:h-5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                        <polyline points="14,2 14,8 20,8" />
-                        <line x1="16" y1="13" x2="8" y2="13" />
-                        <line x1="16" y1="17" x2="8" y2="17" />
-                        <polyline points="10,9 9,9 8,9" />
-                      </svg>
-                      Install Firmware
-                    </>
-                  )}
-                </button>
-                <button
-                  onClick={onClose}
-                  disabled={isInstalling}
-                  className="px-4 sm:px-6 py-3 bg-gray-500 text-white rounded-lg hover:bg-gray-600 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-medium text-sm sm:text-base"
-                >
-                  Cancel
-                </button>
-              </div>
             </div>
           ) : (
             /* Success State */
-            <div className="text-center py-8">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="text-center py-4">
+              <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
                 <svg
-                  width="32"
-                  height="32"
+                  width="24"
+                  height="24"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="#16a34a"
@@ -335,15 +296,64 @@ export default function FirmwareInstallPopup({
                   <polyline points="20,6 9,17 4,12" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">
+              <h3 className="text-lg font-semibold text-gray-800 mb-2">
                 Firmware Installed Successfully!
               </h3>
-              <p className="text-gray-600 mb-6">
+              <p className="text-gray-600 text-sm mb-4">
                 Your device is now ready for programming.
               </p>
-              
-              {/* Go Button */}
-              <div className="flex justify-center">
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="mt-4 pt-3 border-t-2 border-gray-200">
+            <div className="flex gap-3">
+              {!installationComplete ? (
+                <>
+                  <button
+                    onClick={handleInstallFirmware}
+                    disabled={isInstalling}
+                    className="flex-1 px-4 py-3 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-lg hover:from-blue-600 hover:to-cyan-600 disabled:from-blue-300 disabled:to-cyan-300 disabled:cursor-not-allowed transition-all duration-200 font-bold shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
+                  >
+                    {isInstalling ? (
+                      <>
+                        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" strokeDasharray="31.416" strokeDashoffset="31.416">
+                            <animate attributeName="stroke-dasharray" dur="2s" values="0 31.416;15.708 15.708;0 31.416" repeatCount="indefinite"/>
+                            <animate attributeName="stroke-dashoffset" dur="2s" values="0;-15.708;-31.416" repeatCount="indefinite"/>
+                          </circle>
+                        </svg>
+                        Installing...
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                          <polyline points="14,2 14,8 20,8" />
+                          <line x1="16" y1="13" x2="8" y2="13" />
+                          <line x1="16" y1="17" x2="8" y2="17" />
+                          <polyline points="10,9 9,9 8,9" />
+                        </svg>
+                        Install Firmware
+                      </>
+                    )}
+                  </button>
+                  <button
+                    onClick={onClose}
+                    disabled={isInstalling}
+                    className="px-4 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 disabled:bg-gray-100 disabled:cursor-not-allowed transition-colors font-medium"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
                 <button
                   onClick={() => {
                     onFirmwareInstalled();
@@ -352,7 +362,7 @@ export default function FirmwareInstallPopup({
                     setProgress(0);
                     setStatus('');
                   }}
-                  className="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center gap-2"
+                  className="w-full px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 transition-all duration-200 font-bold shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
                 >
                   <svg
                     width="16"
@@ -364,11 +374,11 @@ export default function FirmwareInstallPopup({
                   >
                     <path d="M5 12l5 5L20 7" />
                   </svg>
-                  Go
+                  Connect
                 </button>
-              </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>
