@@ -3,6 +3,7 @@ import { useState } from "react";
 import Image from "next/image";
 import MissionTimer, { formatTime } from "./MissionTimer";
 import ToggleConnectButton from "@/components/ToggleConnectButton";
+import BatteryIndicator from "@/components/BatteryIndicator";
 import { useSidebar } from "@/context/SidebarContext";
 
 interface HeaderProps {
@@ -29,6 +30,7 @@ interface HeaderProps {
   isUploading?: boolean;
   isRunning?: boolean;
   leftOffsetPx?: number; // optional extra left offset
+  batteryLevel?: number; // battery level percentage
 }
 
 export default function Header({
@@ -54,6 +56,7 @@ export default function Header({
   isUploading = false,
   isRunning = false,
   leftOffsetPx = 0,
+  batteryLevel = 0,
 }: HeaderProps) {
   const [timerValue, setTimerValue] = useState(0);
   const { sidebarCollapsed: contextSidebarCollapsed } = useSidebar();
@@ -139,8 +142,17 @@ export default function Header({
           </div>
         )}
 
-        {/* Right: Live users, Control buttons (for mission 3+), and ToggleConnectButton (for mission 2+) */}
+        {/* Right: Battery, Live users, Control buttons (for mission 3+), and ToggleConnectButton (for mission 2+) */}
         <div className="flex items-center gap-3 md:gap-8 ml-auto h-full">
+          {/* Battery Indicator - Show for mission 2+ and playground */}
+          {(missionNumber >= 2 || isPlayground) && (
+            <BatteryIndicator
+              batteryLevel={batteryLevel}
+              isConnected={isConnected || false}
+              className="hidden md:flex"
+            />
+          )}
+
           {/* Live users count - Hidden on all small screen sizes */}
           <div className="hidden xl:flex items-center gap-2">
             <div className="relative w-3 h-3">

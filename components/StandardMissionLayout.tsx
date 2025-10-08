@@ -641,6 +641,7 @@ export default function StandardMissionLayout({
           onUndo={undoFunction || undefined}
           canUndo={canUndo}
           sidebarCollapsed={sidebarCollapsed}
+          batteryLevel={0}
         />
       )}
 
