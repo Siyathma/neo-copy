@@ -782,9 +782,21 @@ export default function SideNavbar({
                 padding: sidebarCollapsed ? "0.8vh 0" : "0.8vh 1vw",
                 justifyContent: sidebarCollapsed ? "center" : "flex-start",
               }}
-              onClick={() => setHelpMenuOpen(!helpMenuOpen)}
+              onClick={() => {
+                // If sidebar is collapsed, expand it first
+                if (sidebarCollapsed) {
+                  setSidebarCollapsed(false);
+                  // Small delay to allow sidebar to expand before opening help menu
+                  setTimeout(() => {
+                    setHelpMenuOpen(true);
+                  }, 150);
+                } else {
+                  // If sidebar is already expanded, toggle help menu
+                  setHelpMenuOpen(!helpMenuOpen);
+                }
+              }}
             >
-              {/* Help Icon - Exclamation mark in circle */}
+              {/* Help Icon - Question mark in circle */}
               <svg
                 width="24"
                 height="24"
@@ -809,18 +821,16 @@ export default function SideNavbar({
                   strokeWidth="2"
                   fill="none"
                 />
-                {/* Exclamation mark - line */}
-                <line
-                  x1="12"
-                  y1="7"
-                  x2="12"
-                  y2="13"
+                {/* Question mark - curved line */}
+                <path
+                  d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"
                   stroke="#222E3A"
                   strokeWidth="2"
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-                {/* Exclamation mark - dot */}
-                <circle cx="12" cy="16" r="1" fill="#222E3A" />
+                {/* Question mark - dot */}
+                <circle cx="12" cy="17" r="1" fill="#222E3A" />
               </svg>
 
               {!sidebarCollapsed && (
@@ -898,25 +908,15 @@ export default function SideNavbar({
                       maxHeight: "24px",
                     }}
                   >
-                    {/* Circle */}
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="#222E3A"
-                      strokeWidth="2"
-                      fill="none"
-                    />
-                    {/* Question mark - curved line */}
+                    {/* Dialog bubble */}
                     <path
-                      d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"
+                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
                       stroke="#222E3A"
                       strokeWidth="2"
                       strokeLinecap="round"
                       strokeLinejoin="round"
+                      fill="none"
                     />
-                    {/* Question mark - dot */}
-                    <circle cx="12" cy="17" r="1" fill="#222E3A" />
                   </svg>
                   <span
                     className="text-[#222E3A]"
