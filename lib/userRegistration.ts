@@ -88,7 +88,7 @@ export async function saveUserToSupabase(userData: UserRegistrationData) {
     const { data: existingProfile, error: profileCheckError } = await supabase
       .from('user_profiles')
       .select('*')
-      .eq('id', userId)
+      .eq('user_id', userId) // Fixed: Changed back to user_id
       .single();
 
     if (existingProfile) {
@@ -105,7 +105,7 @@ export async function saveUserToSupabase(userData: UserRegistrationData) {
           avatar: userData.avatar,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', userId)
+        .eq('user_id', userId) // Fixed: Changed back to user_id
         .select()
         .single();
 
@@ -167,7 +167,7 @@ export async function getUserProfile(userId: string) {
     const { data, error } = await supabase
       .from('user_profiles')
       .select('*')
-      .eq('id', userId)
+      .eq('user_id', userId) // Fixed: Changed back to user_id
       .single();
 
     if (error) {
@@ -193,7 +193,7 @@ export async function updateUserProfile(userId: string, updates: Partial<UserReg
         ...updates,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', userId)
+      .eq('user_id', userId) // Fixed: Changed back to user_id
       .select()
       .single();
 
