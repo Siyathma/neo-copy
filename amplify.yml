@@ -7,13 +7,12 @@ frontend:
         - node --version
         - echo "NPM version:"
         - npm --version
-        - echo "Removing old lock file and dependencies..."
-        - rm -f package-lock.json
-        - rm -rf node_modules
-        - echo "Installing dependencies (will regenerate lock file)..."
-        - npm install
-        - echo "Installing optional dependencies..."
-        - npm install --no-save sharp || true
+        - echo "Installing dependencies..."
+        - npm install --legacy-peer-deps
+        - echo "Verifying Tailwind CSS installation..."
+        - npm list tailwindcss || true
+        - npm list postcss || true
+        - npm list autoprefixer || true
     build:
       commands:
         - echo "Building Next.js application..."

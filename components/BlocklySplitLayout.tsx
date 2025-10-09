@@ -731,14 +731,23 @@ export default function BlocklySplitLayout({
           navigator as unknown as {
             bluetooth: {
               requestDevice: (options: {
-                filters: Array<{ name: string }>;
+                filters?: Array<{ name?: string; namePrefix?: string; services?: string[] }>;
+                acceptAllDevices?: boolean;
                 optionalServices: string[];
               }) => Promise<BluetoothDevice>;
             };
           }
         ).bluetooth;
+        
+        console.log("🔍 [Bluetooth] Requesting device with UART service filter...");
+        
+        // Use service UUID filter instead of name filter to show all devices with UART service
         bluetoothDeviceRef.current = await navBle.requestDevice({
-          filters: [{ name: "Neo" }],
+          filters: [
+            { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] }, // Nordic UART Service
+            { namePrefix: "Neo" }, // Also show devices starting with "Neo"
+            { namePrefix: "Magicbit" }, // Also show devices starting with "Magicbit"
+          ],
           optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
         });
 

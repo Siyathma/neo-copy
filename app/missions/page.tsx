@@ -156,7 +156,11 @@ export default function MissionsPage() {
   }, [userData?._id]);
 
   useEffect(() => {
-    if (!userData?._id) return;
+    if (!userData?._id) {
+      console.warn("[Missions] No user ID available yet");
+      setLoading(false);
+      return;
+    }
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     const abortRef = { current: null as AbortController | null };
@@ -484,6 +488,70 @@ export default function MissionsPage() {
             <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-[#00AEEF] mb-4"></div>
             <p className="text-sm text-[#222E3A] font-medium">
               Loading missions…
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!userData?._id) {
+    return (
+      <div className="flex min-h-screen bg-white">
+        <SideNavbar />
+        <main
+          className="flex-1 flex items-center justify-center"
+          style={{
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
+          }}
+        >
+          <div className="text-center">
+            <p className="text-lg text-[#222E3A] font-bold mb-2">
+              Please sign in to view missions
+            </p>
+            <p className="text-sm text-gray-500">
+              You need to be authenticated to access the missions page.
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (missionList.length === 0) {
+    return (
+      <div className="flex min-h-screen bg-white">
+        <SideNavbar />
+        <main
+          className="flex-1 flex items-center justify-center"
+          style={{
+            marginLeft: sidebarCollapsed ? "5vw" : "15vw",
+            width: sidebarCollapsed
+              ? "calc(100vw - 5vw)"
+              : "calc(100vw - 15vw)",
+            minWidth: sidebarCollapsed
+              ? "calc(100vw - 80px)"
+              : "calc(100vw - 280px)",
+            maxWidth: sidebarCollapsed
+              ? "calc(100vw - 50px)"
+              : "calc(100vw - 180px)",
+          }}
+        >
+          <div className="text-center">
+            <p className="text-lg text-[#222E3A] font-bold mb-2">
+              No missions available
+            </p>
+            <p className="text-sm text-gray-500">
+              Missions are being set up. Please check back later!
             </p>
           </div>
         </main>
