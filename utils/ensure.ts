@@ -43,11 +43,11 @@ export async function waitForReadyUser(timeoutMs = 10000): Promise<EnsureResult>
   for (const ms of backoff()) {
     const { data, error, status } = await supabase
       .from('user_profiles')
-      .select('user_id')
-      .eq('user_id', uid)
+      .select('id')
+      .eq('id', uid)
       .maybeSingle();
     
-    if (status === 200 && data?.user_id) { 
+    if (status === 200 && data?.id) { 
       profileExists = true; 
       console.log("✅ [waitForReadyUser] User profile found:", uid);
       break; 
