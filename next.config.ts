@@ -2,7 +2,6 @@
 const nextConfig = {
   images: {
     unoptimized: true, // Disable Next.js image optimization completely
-    disableStaticImages: true, // Disable static image imports optimization
   },
   eslint: {
     ignoreDuringBuilds: true, // Ignore ESLint errors during build
@@ -10,12 +9,14 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true, // Ignore TypeScript errors during build
   },
-  // Disable experimental features that might use sharp
-  experimental: {
-    optimizePackageImports: [],
-  },
   // Webpack configuration for deployment
   webpack: (config, { isServer, webpack }) => {
+    // SVG handling - import as React components
+    config.module.rules.push({
+      test: /\.svg$/,
+      use: ['@svgr/webpack'],
+    });
+    
     // Externalize sharp completely to prevent it from being bundled
     config.externals.push('sharp');
     
