@@ -3,14 +3,14 @@ frontend:
   phases:
     preBuild:
       commands:
-        - echo "Installing dependencies with optional packages..."
-        - npm ci --include=optional
-        - echo "Rebuilding native modules for Linux..."
-        - npm rebuild sharp --platform=linux --arch=x64 || true
         - echo "Node version:"
         - node --version
         - echo "NPM version:"
         - npm --version
+        - echo "Installing dependencies..."
+        - npm ci
+        - echo "Installing optional dependencies..."
+        - npm install --no-save sharp || true
     build:
       commands:
         - echo "Building Next.js application..."
