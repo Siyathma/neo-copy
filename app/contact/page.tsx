@@ -449,7 +449,28 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <p className="font-medium text-[#222E3A]">Phone Support</p>
-                    <p className="text-sm text-[#4A5568]">+1 (555) 123-4567</p>
+                    <p className="text-sm text-[#4A5568]">+94 76 464 1100</p>
+                    <p className="text-sm text-[#4A5568]">+94 71 843 1962</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#F0F4F8] rounded-full flex items-center justify-center">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-[#4A90E2]">
+                      <path
+                        d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <circle cx="12" cy="10" r="3" stroke="currentColor" strokeWidth="2" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="font-medium text-[#222E3A]">Office Address</p>
+                    <p className="text-sm text-[#4A5568]">166/6, Dehiwala Road</p>
+                    <p className="text-sm text-[#4A5568]">Boralesgamuwa, Sri Lanka</p>
                   </div>
                 </div>
 
