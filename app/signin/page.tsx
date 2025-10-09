@@ -42,7 +42,7 @@ export default function SignIn() {
       
       // Add timeout to prevent infinite loading
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Session check timeout')), 5000)
+        setTimeout(() => reject(new Error('Session check timeout')), 3000)  // Reduced to 3s
       );
       
       const userPromise = supabase.auth.getUser();
@@ -56,16 +56,12 @@ export default function SignIn() {
         error: error?.message,
       });
       
-      if (user && !error) {
-        console.log("✅ [Sign In] User already authenticated, redirecting to /home");
-        // Direct redirect - skip profile check for faster navigation
-        window.location.href = "/home";
-      } else {
-        console.log("🔍 [Sign In] No active session, showing sign-in form");
-      }
+      // REMOVED AUTO-REDIRECT - User requested this
+      // Just show sign-in form whether logged in or not
+      console.log("🔍 [Sign In] Showing sign-in form (auto-redirect disabled)");
     } catch (err) {
       if (err instanceof Error && err.message.includes('timeout')) {
-        console.error("❌ [Sign In] Session check timeout after 5 seconds");
+        console.error("❌ [Sign In] Session check timeout after 3 seconds");
       } else {
         console.error("❌ [Sign In] Session check error:", err);
       }

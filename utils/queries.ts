@@ -35,8 +35,31 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       console.log("✅ [ensureUserDataAndGet] Got user ID:", uid);
     }
 
-    // Simple query with longer timeout (30 seconds for Supabase free plan)
+    // Query with 10-second timeout (faster failure for better UX)
     console.log("🔍 [ensureUserDataAndGet] Querying user_data table for uid:", uid);
+    
+    // First, verify Supabase is configured
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      console.error("❌ [ensureUserDataAndGet] CRITICAL: Supabase environment variables not configured!");
+      console.error("❌ Missing:", {
+        url: !process.env.NEXT_PUBLIC_SUPABASE_URL ? 'NEXT_PUBLIC_SUPABASE_URL' : null,
+        key: !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? 'NEXT_PUBLIC_SUPABASE_ANON_KEY' : null,
+      });
+      
+      // Return fallback immediately - don't even try to query
+      return { 
+        userData: {
+          id: uid,
+          current_mission: 0,
+          xp: 0,
+          total_time_spent: 0,
+          k_level: 0
+        }, 
+        ensured: false, 
+        reason: 'no-config' as const 
+      };
+    }
+    
     const queryPromise = supabase
       .from('user_data')
       .select('*')
@@ -44,7 +67,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       .single();
     
     const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Query timeout')), 30000)
+      setTimeout(() => reject(new Error('Query timeout')), 10000)  // Reduced from 30s to 10s
     );
     
     let data, error;
@@ -61,8 +84,13 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
-      console.error("❌ [ensureUserDataAndGet] Query timeout after 30s:", timeoutError);
-      console.warn("⚠️ Database is slow. Creating fallback data...");
+      console.error("❌ [ensureUserDataAndGet] Query timeout after 10s");
+      console.error("❌ [ensureUserDataAndGet] This usually means:");
+      console.error("   1. Environment variables not set in AWS Amplify");
+      console.error("   2. Supabase project is paused or unavailable");
+      console.error("   3. Network connectivity issues");
+      console.error("   4. CORS blocking the requests");
+      console.warn("⚠️ [ensureUserDataAndGet] Creating fallback data to prevent infinite loading");
       
       // Return fallback data instead of null to keep user logged in
       return { 
@@ -80,26 +108,62 @@ export async function ensureUserDataAndGet(existingUid?: string) {
 
     if (error && error.code === 'PGRST116') {
       // No data exists, create it
-      console.log("🔄 [ensureUserDataAndGet] Creating user_data...");
-      const { data: newData, error: createError } = await supabase
-        .from('user_data')
-        .insert({ 
-          id: uid, 
-          current_mission: 0, 
-          xp: 0, 
-          total_time_spent: 0, 
-          k_level: 0 
-        })
-        .select()
-        .single();
-
-      if (createError) {
-        console.error("❌ [ensureUserDataAndGet] Create error:", createError);
-        return { userData: null, ensured: false, reason: 'create-failed' as const };
-      }
+      console.log("🔄 [ensureUserDataAndGet] No user_data row found, creating...");
       
-      console.log("✅ [ensureUserDataAndGet] Created user_data:", newData);
-      return { userData: newData, ensured: true, reason: 'created' as const };
+      try {
+        const { data: newData, error: createError } = await supabase
+          .from('user_data')
+          .insert({ 
+            id: uid, 
+            current_mission: 0, 
+            xp: 0, 
+            total_time_spent: 0, 
+            k_level: 0 
+          })
+          .select()
+          .single();
+
+        if (createError) {
+          console.error("❌ [ensureUserDataAndGet] Create error:", {
+            message: createError.message,
+            code: createError.code,
+            details: createError.details,
+            hint: createError.hint,
+          });
+          
+          // Return fallback data even if create fails
+          console.warn("⚠️ [ensureUserDataAndGet] Returning fallback data");
+          return { 
+            userData: {
+              id: uid,
+              current_mission: 0,
+              xp: 0,
+              total_time_spent: 0,
+              k_level: 0
+            }, 
+            ensured: false, 
+            reason: 'create-failed' as const 
+          };
+        }
+        
+        console.log("✅ [ensureUserDataAndGet] Successfully created user_data:", newData);
+        return { userData: newData, ensured: true, reason: 'created' as const };
+      } catch (createException) {
+        console.error("❌ [ensureUserDataAndGet] Exception during create:", createException);
+        
+        // Return fallback data
+        return { 
+          userData: {
+            id: uid,
+            current_mission: 0,
+            xp: 0,
+            total_time_spent: 0,
+            k_level: 0
+          }, 
+          ensured: false, 
+          reason: 'create-failed' as const 
+        };
+      }
     }
 
     if (error) {

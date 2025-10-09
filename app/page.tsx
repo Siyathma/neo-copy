@@ -45,7 +45,7 @@ export default function Home() {
       
       // Add timeout to prevent infinite loading
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Session check timeout')), 5000)
+        setTimeout(() => reject(new Error('Session check timeout')), 3000)  // Reduced to 3s
       );
       
       const sessionPromise = supabase.auth.getSession();
@@ -60,16 +60,13 @@ export default function Home() {
         error: sessionError?.message,
       });
       
-      if (session?.user && !sessionError) {
-        console.log("✅ [Home] User already authenticated, redirecting to /home");
-        router.push("/home");
-      } else {
-        console.log("🔍 [Home] No active session, showing login page");
-        setCheckingAuth(false);
-      }
+      // REMOVED AUTO-REDIRECT - User requested this
+      // Just show login page whether logged in or not
+      console.log("🔍 [Home] Showing login page (auto-redirect disabled)");
+      setCheckingAuth(false);
     } catch (err) {
       if (err instanceof Error && err.message.includes('timeout')) {
-        console.error("❌ [Home] Session check timeout after 5 seconds");
+        console.error("❌ [Home] Session check timeout after 3 seconds");
       } else {
         console.error("❌ [Home] Session check error:", err);
       }
