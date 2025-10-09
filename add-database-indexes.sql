@@ -74,3 +74,4 @@ ANALYZE public.user_profiles;
 SELECT 'Indexes created and tables analyzed successfully!' as status;
 
 
+
