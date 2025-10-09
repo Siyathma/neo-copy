@@ -20,8 +20,9 @@ export default function BasicAuthGuard({
       console.log("🔄 [BasicAuthGuard] Checking authentication...");
 
       // Add timeout to prevent hanging (Supabase can be slow in production)
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Auth check timeout")), 60000)
+      const timeoutPromise = new Promise(
+        (_, reject) =>
+          setTimeout(() => reject(new Error("Auth check timeout")), 10000) // Reduced from 60s to 10s
       );
 
       const authPromise = supabase.auth.getUser();
@@ -47,6 +48,30 @@ export default function BasicAuthGuard({
       setIsChecking(false);
     } catch (err) {
       console.error("❌ [BasicAuthGuard] Auth check failed or timeout:", err);
+
+      // If it's a timeout, try one more quick check before redirecting
+      if (err instanceof Error && err.message.includes("timeout")) {
+        console.log(
+          "🔄 [BasicAuthGuard] Timeout occurred, trying quick fallback check..."
+        );
+        try {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (user) {
+            console.log("✅ [BasicAuthGuard] Fallback check found user");
+            setIsAuthenticated(true);
+            setIsChecking(false);
+            return;
+          }
+        } catch (fallbackError) {
+          console.error(
+            "❌ [BasicAuthGuard] Fallback check also failed:",
+            fallbackError
+          );
+        }
+      }
+
       window.location.replace(redirectTo);
     }
   };
@@ -57,12 +82,12 @@ export default function BasicAuthGuard({
     const runAuthCheck = async () => {
       await checkAuth();
 
-      // Failsafe: If still checking after 6 seconds, force resolution
+      // Failsafe: If still checking after 4 seconds, force resolution
       setTimeout(async () => {
         if (!mounted) return;
 
         console.warn(
-          "⚠️ [BasicAuthGuard] Auth check timeout after 6s, forcing state resolution"
+          "⚠️ [BasicAuthGuard] Auth check timeout after 4s, forcing state resolution"
         );
         try {
           const {
@@ -86,7 +111,7 @@ export default function BasicAuthGuard({
             window.location.replace(redirectTo);
           }
         }
-      }, 6000);
+      }, 4000); // Reduced from 6000ms to 4000ms
     };
 
     runAuthCheck();
