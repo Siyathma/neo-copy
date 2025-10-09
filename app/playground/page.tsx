@@ -104,6 +104,7 @@ export default function Playground() {
   const [tryingToConnect, setTryingToConnect] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [batteryLevel, setBatteryLevel] = useState(0);
+  const batteryValuesRef = useRef<number[]>([]); // Store last 20 values
   const [selectedSensor, setSelectedSensor] = useState<"ldr" | "ultrasound">(
     "ldr"
   );
@@ -125,6 +126,8 @@ export default function Playground() {
   // Read battery level from hardware pin 34 when connected
   useEffect(() => {
     if (isConnected && connectionStatus === "connected") {
+      console.log("🔋 [Battery] Setting up battery monitoring on pin 34");
+      
       // Listen for analog sensor data from pin 34
       const handleBatteryData = (e: Event) => {
         const customEvent = e as CustomEvent<{
@@ -136,22 +139,37 @@ export default function Playground() {
         
         // Check if this is analog data from pin 34 (battery pin)
         if (detail.sensor === "analog" && detail.pin === 34) {
-          // Convert analog reading (0-4095) to percentage (0-100%)
-          // Assuming 3.3V max, battery voltage range 2.7V-4.2V for Li-ion
+          // Simple linear conversion: 0-4095 → 0-100%
           const analogValue = detail.value;
-          const voltage = (analogValue / 4095) * 3.3; // Convert to voltage
-          const batteryPercentage = Math.max(0, Math.min(100, ((voltage - 2.7) / (4.2 - 2.7)) * 100));
-          setBatteryLevel(Math.round(batteryPercentage));
+          const batteryPercentage = Math.round((analogValue / 4095) * 100);
+          
+          // Add to array of last 20 values
+          batteryValuesRef.current.push(batteryPercentage);
+          
+          // Keep only last 20 values
+          if (batteryValuesRef.current.length > 20) {
+            batteryValuesRef.current.shift(); // Remove oldest value
+          }
+          
+          // Calculate average of last 20 values
+          const sum = batteryValuesRef.current.reduce((acc, val) => acc + val, 0);
+          const average = Math.round(sum / batteryValuesRef.current.length);
+          
+          console.log(`🔋 [Battery] Pin 34: ${analogValue}, Current: ${batteryPercentage}%, Average (${batteryValuesRef.current.length} values): ${average}%`);
+          setBatteryLevel(average);
         }
       };
       
       window.addEventListener("sensorData", handleBatteryData as EventListener);
       return () => {
+        console.log("🔋 [Battery] Removing battery monitoring");
         window.removeEventListener("sensorData", handleBatteryData as EventListener);
       };
     } else {
-      // Set to 0% when disconnected
+      // Set to 0% when disconnected and clear history
+      console.log("🔋 [Battery] Disconnected - setting to 0%");
       setBatteryLevel(0);
+      batteryValuesRef.current = []; // Clear battery history
     }
   }, [isConnected, connectionStatus]);
 

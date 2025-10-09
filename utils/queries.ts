@@ -7,6 +7,11 @@ import { supabase } from "@/lib/supabaseClient";
 export async function ensureUserDataAndGet(existingUid?: string) {
   try {
     console.log("🔄 [ensureUserDataAndGet] Starting...", existingUid ? `with provided uid: ${existingUid}` : "");
+    console.log("🔍 [ensureUserDataAndGet] Supabase config check:", {
+      hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+      url: process.env.NEXT_PUBLIC_SUPABASE_URL?.substring(0, 30),
+      hasKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    });
     
     let uid: string;
     
@@ -16,6 +21,12 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       console.log("✅ [ensureUserDataAndGet] Using provided uid:", uid);
     } else {
       const { data: { user }, error } = await supabase.auth.getUser();
+      console.log("🔍 [ensureUserDataAndGet] getUser result:", {
+        hasUser: !!user,
+        userId: user?.id,
+        error: error?.message,
+      });
+      
       if (error || !user) {
         console.log("❌ [ensureUserDataAndGet] No user found");
         return { userData: null, ensured: false, reason: 'no-session' as const };
@@ -25,6 +36,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     }
 
     // Simple query with longer timeout (30 seconds for Supabase free plan)
+    console.log("🔍 [ensureUserDataAndGet] Querying user_data table for uid:", uid);
     const queryPromise = supabase
       .from('user_data')
       .select('*')
@@ -40,6 +52,14 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       const result = await Promise.race([queryPromise, timeoutPromise]) as any;
       data = result.data;
       error = result.error;
+      
+      console.log("🔍 [ensureUserDataAndGet] Query result:", {
+        hasData: !!data,
+        error: error?.message,
+        errorCode: error?.code,
+        errorDetails: error?.details,
+        errorHint: error?.hint,
+      });
     } catch (timeoutError) {
       console.error("❌ [ensureUserDataAndGet] Query timeout after 30s:", timeoutError);
       console.warn("⚠️ Database is slow. Creating fallback data...");

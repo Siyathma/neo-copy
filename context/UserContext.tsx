@@ -65,6 +65,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       setCheckingAuth(true);
       console.log("🔄 [UserContext] Starting user data load...");
+      console.log("🔍 [UserContext] Environment check:", {
+        hasSupabaseUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+        supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL?.substring(0, 30) + '...',
+        hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
+      });
 
       // Add timeout wrapper to prevent infinite loading (45 seconds total)
       const timeoutPromise = new Promise((_, reject) =>
@@ -75,10 +81,21 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       const result = (await Promise.race([dataPromise, timeoutPromise])) as any;
 
       const { userData: userProgress, ensured, reason } = result;
+      console.log("🔍 [UserContext] ensureUserDataAndGet result:", { 
+        hasUserData: !!userProgress, 
+        ensured, 
+        reason 
+      });
 
       const {
         data: { user },
       } = await supabase.auth.getUser();
+      console.log("🔍 [UserContext] Auth user:", {
+        hasUser: !!user,
+        userId: user?.id,
+        email: user?.email,
+      });
+      
       if (!user) {
         console.log("❌ [UserContext] No user found during data load");
         setLoading(false);
