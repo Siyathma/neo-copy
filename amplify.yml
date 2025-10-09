@@ -7,8 +7,11 @@ frontend:
         - node --version
         - echo "NPM version:"
         - npm --version
-        - echo "Installing dependencies..."
-        - npm ci
+        - echo "Removing old lock file and dependencies..."
+        - rm -f package-lock.json
+        - rm -rf node_modules
+        - echo "Installing dependencies (will regenerate lock file)..."
+        - npm install
         - echo "Installing optional dependencies..."
         - npm install --no-save sharp || true
     build:
