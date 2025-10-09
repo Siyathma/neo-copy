@@ -101,7 +101,7 @@ export default function OAuthCallback() {
         
         setStatus("Redirecting...");
 
-<<<<<<< HEAD
+
         // Check if user has a profile
         if (user) {
           const { data: profile, error: profileError } = await supabase
@@ -130,10 +130,6 @@ export default function OAuthCallback() {
             router.push("/home");
           }
         }
-=======
-        // Redirect to home for consistent user experience across all auth methods
-        router.push("/home");
->>>>>>> ef6c729ae25428febf02d81ad523af22cad66f62
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : String(err);
         addDebug("❌ [OAuth Callback] Unexpected error: " + errorMsg);
