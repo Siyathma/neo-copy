@@ -77,10 +77,17 @@ export default function SignIn() {
     setError(null);
 
     try {
+      const redirectUrl = `${window.location.origin}/auth/callback`;
+      console.log("🔍 [Google Sign In] Starting OAuth flow...");
+      console.log("🔍 [Google Sign In] Current origin:", window.location.origin);
+      console.log("🔍 [Google Sign In] Redirect URL:", redirectUrl);
+      console.log("🔍 [Google Sign In] Supabase URL:", process.env.NEXT_PUBLIC_SUPABASE_URL);
+      console.log("🔍 [Google Sign In] Has Anon Key:", !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: redirectUrl,
           queryParams: {
             access_type: "offline",
             prompt: "consent",
@@ -90,15 +97,34 @@ export default function SignIn() {
       });
 
       if (error) {
-        console.error("❌ Google sign in error:", error);
-        setError(error.message);
+        console.error("❌ [Google Sign In] OAuth initiation error:", error);
+        console.error("❌ [Google Sign In] Error details:", {
+          message: error.message,
+          status: error.status,
+          name: error.name,
+        });
+        setError(`Google sign-in failed: ${error.message}`);
       } else {
-        console.log("✅ Google sign in initiated:", data);
+        console.log("✅ [Google Sign In] OAuth initiated successfully");
+        console.log("✅ [Google Sign In] Response data:", {
+          provider: data?.provider,
+          url: data?.url ? "URL generated" : "No URL",
+        });
+        
+        // The browser should redirect automatically
+        // If we're still here after 5 seconds, something went wrong
+        setTimeout(() => {
+          if (!error) {
+            console.log("⚠️ [Google Sign In] Still on page after 5 seconds - redirect may have failed");
+            setError("Redirect to Google failed. Please check if popups are blocked.");
+            setGoogleLoading(false);
+          }
+        }, 5000);
       }
     } catch (err) {
-      console.error("❌ Unexpected error during Google sign in:", err);
-      setError("An unexpected error occurred. Please try again.");
-    } finally {
+      console.error("❌ [Google Sign In] Unexpected error:", err);
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      setError(`An unexpected error occurred: ${errorMsg}`);
       setGoogleLoading(false);
     }
   };
