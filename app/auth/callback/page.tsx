@@ -122,12 +122,38 @@ export default function OAuthCallback() {
 
         setStatus("Redirecting...");
 
-
         // Redirect all users to home page after successful Google login
         if (user) {
-          addDebug("✅ [OAuth Callback] Authentication successful, redirecting to home");
-          setStatus("Welcome! Redirecting to home...");
-          setTimeout(() => router.push("/home"), 1000);
+          addDebug(
+            "✅ [OAuth Callback] Authentication successful, waiting for session to stabilize..."
+          );
+          setStatus("Welcome! Setting up your account...");
+
+          // Wait a bit longer for the session to be fully established
+          // This prevents race conditions with BasicAuthGuard
+          setTimeout(async () => {
+            try {
+              // Double-check that session is still valid
+              const { data: sessionCheck } = await supabase.auth.getSession();
+              if (sessionCheck?.session?.user) {
+                addDebug(
+                  "✅ [OAuth Callback] Session confirmed, redirecting to home"
+                );
+                setStatus("Welcome! Redirecting to home...");
+                router.push("/home");
+              } else {
+                addDebug(
+                  "❌ [OAuth Callback] Session lost during wait, redirecting to signin"
+                );
+                router.push("/signin?error=Session expired during setup");
+              }
+            } catch (error) {
+              addDebug(
+                "❌ [OAuth Callback] Error during session check: " + error
+              );
+              router.push("/signin?error=Authentication setup failed");
+            }
+          }, 3000); // Increased from 1000ms to 3000ms
         }
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : String(err);
