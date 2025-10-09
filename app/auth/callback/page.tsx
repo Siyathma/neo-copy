@@ -33,8 +33,8 @@ export default function OAuthCallback() {
         console.log("✅ [OAuth Callback] Authentication successful");
         setStatus("Redirecting...");
 
-        // Simple redirect - let the target page handle profile checks
-        router.push("/missions");
+        // Redirect to home for consistent user experience across all auth methods
+        router.push("/home");
       } catch (err) {
         console.error("❌ [OAuth Callback] Unexpected error:", err);
         router.push("/?error=An unexpected error occurred");
