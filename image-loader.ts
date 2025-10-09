@@ -1,5 +1,4 @@
+// Custom image loader that serves images as-is without optimization
 export default function imageLoader({ src }: { src: string }) {
-  // Return the image URL as-is without optimization
   return src;
 }
-

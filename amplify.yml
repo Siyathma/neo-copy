@@ -3,14 +3,22 @@ frontend:
   phases:
     preBuild:
       commands:
-        - npm install --include=optional --legacy-peer-deps
+        - echo "Installing dependencies with optional packages..."
+        - npm ci --include=optional
+        - echo "Rebuilding native modules for Linux..."
+        - npm rebuild sharp --platform=linux --arch=x64 || true
+        - echo "Node version:"
+        - node --version
+        - echo "NPM version:"
+        - npm --version
     build:
       commands:
+        - echo "Building Next.js application..."
         - npm run build
   artifacts:
     baseDirectory: .next
     files:
-      - "**/*"
+      - '**/*'
   cache:
     paths:
       - node_modules/**/*

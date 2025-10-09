@@ -6,7 +6,8 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start -p 3001",
-    "lint": "next lint"
+    "lint": "next lint",
+    "postinstall": "npm rebuild sharp --platform=linux --arch=x64 || true"
   },
   "dependencies": {
     "@blockly/continuous-toolbox": "^5.0.19",
@@ -49,5 +50,8 @@
     "eslint-config-next": "15.3.4",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.33.5"
   }
 }
