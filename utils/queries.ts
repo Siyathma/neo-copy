@@ -24,7 +24,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       console.log("✅ [ensureUserDataAndGet] Got user ID:", uid);
     }
 
-    // Simple query with timeout
+    // Simple query with longer timeout (30 seconds for Supabase free plan)
     const queryPromise = supabase
       .from('user_data')
       .select('*')
@@ -32,7 +32,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       .single();
     
     const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Query timeout')), 5000)
+      setTimeout(() => reject(new Error('Query timeout')), 30000)
     );
     
     let data, error;
@@ -41,8 +41,21 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       data = result.data;
       error = result.error;
     } catch (timeoutError) {
-      console.error("❌ [ensureUserDataAndGet] Query timeout:", timeoutError);
-      return { userData: null, ensured: false, reason: 'timeout' as const };
+      console.error("❌ [ensureUserDataAndGet] Query timeout after 30s:", timeoutError);
+      console.warn("⚠️ Database is slow. Creating fallback data...");
+      
+      // Return fallback data instead of null to keep user logged in
+      return { 
+        userData: {
+          id: uid,
+          current_mission: 0,
+          xp: 0,
+          total_time_spent: 0,
+          k_level: 0
+        }, 
+        ensured: false, 
+        reason: 'timeout' as const 
+      };
     }
 
     if (error && error.code === 'PGRST116') {
