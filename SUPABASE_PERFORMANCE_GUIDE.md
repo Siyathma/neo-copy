@@ -239,3 +239,4 @@ WHERE id = 'YOUR_USER_ID_HERE';
 
 **Use these in your Supabase SQL Editor!**
 
+

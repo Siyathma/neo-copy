@@ -99,3 +99,4 @@ ORDER BY tablename, policyname;
 SELECT 'RLS policies optimized successfully!' as status;
 
 
+
