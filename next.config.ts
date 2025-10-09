@@ -11,17 +11,7 @@ const nextConfig = {
     ignoreBuildErrors: true, // Ignore TypeScript errors during build
   },
   // Webpack configuration for deployment
-<<<<<<< HEAD
-  webpack: (config, { isServer, webpack }) => {
-    // SVG handling - import as React components
-    config.module.rules.push({
-      test: /\.svg$/,
-      use: ['@svgr/webpack'],
-    });
-    
-=======
   webpack: (config: any, { isServer, webpack }: { isServer: boolean; webpack: any }) => {
->>>>>>> 383ba5c2c5e7532279600b8801426ec9d4962073
     // Externalize sharp completely to prevent it from being bundled
     config.externals.push('sharp');
     
