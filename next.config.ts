@@ -29,19 +29,10 @@ const nextConfig = {
       )
     );
     
-    // Handle PNG/JPG/JPEG/GIF/WEBP as static assets (URLs) 
+    // Handle all image files (PNG/JPG/GIF/WEBP/SVG) as static assets
     config.module.rules.push({
-      test: /\.(png|jpe?g|gif|webp)$/i,
+      test: /\.(png|jpe?g|gif|webp|svg)$/i,
       type: 'asset/resource',
-      generator: {
-        filename: 'static/media/[name].[hash][ext]'
-      }
-    });
-    
-    // Handle SVG imports as inline data URLs
-    config.module.rules.push({
-      test: /\.svg$/,
-      type: 'asset/inline',
     });
     
     // Ignore optional native dependencies that may cause issues in deployment
