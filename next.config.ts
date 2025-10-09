@@ -2,7 +2,7 @@
 const nextConfig = {
   images: {
     unoptimized: true, // Disable Next.js image optimization completely
-    disableStaticImages: false, // Enable static image imports
+    disableStaticImages: true, // Disable static image imports to prevent blur placeholder generation
   },
   eslint: {
     ignoreDuringBuilds: true, // Ignore ESLint errors during build
@@ -29,13 +29,19 @@ const nextConfig = {
       )
     );
     
-    // Handle SVG imports as static assets (URLs) for use with Image component
+    // Handle PNG/JPG/JPEG/GIF/WEBP as static assets (URLs) 
     config.module.rules.push({
-      test: /\.svg$/,
-      type: 'asset',
+      test: /\.(png|jpe?g|gif|webp)$/i,
+      type: 'asset/resource',
       generator: {
         filename: 'static/media/[name].[hash][ext]'
       }
+    });
+    
+    // Handle SVG imports as inline data URLs
+    config.module.rules.push({
+      test: /\.svg$/,
+      type: 'asset/inline',
     });
     
     // Ignore optional native dependencies that may cause issues in deployment
