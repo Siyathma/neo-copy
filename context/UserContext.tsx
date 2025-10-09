@@ -170,28 +170,30 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         );
       }
 
+      console.log("✅ [UserContext] Setting user data:", basicUserData);
       setUserData(basicUserData);
       setLoading(false);
       setCheckingAuth(false);
+      console.log("✅ [UserContext] User data load complete");
     } catch (error) {
       console.error("❌ [UserContext] User data load failed:", error);
+      console.log("⚠️ [UserContext] Attempting to create fallback user data");
 
-      // Handle timeout specifically
-      if (error instanceof Error && error.message.includes("timeout")) {
-        console.log("⚠️ [UserContext] Timeout detected, setting fallback data");
-
+      try {
         // Get user info for fallback
         const {
           data: { user },
         } = await supabase.auth.getUser();
+        
         if (user) {
+          console.log("✅ [UserContext] Got auth user, creating fallback data");
           const fallbackData: UserData = {
             _id: user.id,
             email: user.email || "",
-            name: user.user_metadata?.full_name || "",
+            name: user.user_metadata?.full_name || "User",
             phone: user.user_metadata?.phone || "",
             age: user.user_metadata?.age || 0,
-            avatar: user.user_metadata?.avatar || "",
+            avatar: user.user_metadata?.avatar || "/Avatar01.png",
             isNewUser: true,
             missionProgress: 0,
             xp: 0,
@@ -201,10 +203,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           };
 
           setUserData(fallbackData);
-          console.log(
-            "✅ [UserContext] Set fallback data to prevent infinite loading"
-          );
+          console.log("✅ [UserContext] Set fallback data to prevent infinite loading:", fallbackData);
+        } else {
+          console.error("❌ [UserContext] No auth user found for fallback");
         }
+      } catch (fallbackError) {
+        console.error("❌ [UserContext] Failed to create fallback data:", fallbackError);
       }
 
       setLoading(false);

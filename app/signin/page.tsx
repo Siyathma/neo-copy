@@ -38,16 +38,38 @@ export default function SignIn() {
 
   const checkExistingAuth = async () => {
     try {
-      const {
-        data: { user },
-        error,
-      } = await supabase.auth.getUser();
+      console.log("🔍 [Sign In] Checking for existing session...");
+      
+      // Add timeout to prevent infinite loading
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Session check timeout')), 5000)
+      );
+      
+      const userPromise = supabase.auth.getUser();
+      
+      const result = await Promise.race([userPromise, timeoutPromise]) as any;
+      const { data: { user }, error } = result;
+      
+      console.log("🔍 [Sign In] Auth check:", {
+        hasUser: !!user,
+        userId: user?.id,
+        error: error?.message,
+      });
+      
       if (user && !error) {
-        // User is already authenticated, check if they have a profile
-        await checkUserProfileAndRedirect(user);
+        console.log("✅ [Sign In] User already authenticated, redirecting to /home");
+        // Direct redirect - skip profile check for faster navigation
+        window.location.href = "/home";
+      } else {
+        console.log("🔍 [Sign In] No active session, showing sign-in form");
       }
     } catch (err) {
-      console.log("No existing auth session");
+      if (err instanceof Error && err.message.includes('timeout')) {
+        console.error("❌ [Sign In] Session check timeout after 5 seconds");
+      } else {
+        console.error("❌ [Sign In] Session check error:", err);
+      }
+      // Show sign-in form anyway
     }
   };
 

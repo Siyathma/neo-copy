@@ -20,19 +20,39 @@ export default function Home() {
   useEffect(() => {
     checkExistingSession();
     
+    // Failsafe: If still checking after 10 seconds, show login page
+    const failsafeTimeout = setTimeout(() => {
+      if (checkingAuth) {
+        console.error("❌ [Home] Failsafe triggered: Session check took too long (10s)");
+        console.log("⚠️ [Home] Showing login page");
+        setCheckingAuth(false);
+      }
+    }, 10000);
+    
     // Handle OAuth errors from URL parameters
     const errorParam = searchParams.get('error');
     if (errorParam) {
       console.error("❌ [Home] OAuth error:", decodeURIComponent(errorParam));
       setError(decodeURIComponent(errorParam));
     }
-  }, [searchParams]);
+    
+    return () => clearTimeout(failsafeTimeout);
+  }, [searchParams, checkingAuth]);
 
   const checkExistingSession = async () => {
     try {
       console.log("🔍 [Home] Checking for existing session...");
       
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      // Add timeout to prevent infinite loading
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Session check timeout')), 5000)
+      );
+      
+      const sessionPromise = supabase.auth.getSession();
+      
+      const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
+      const { data: { session }, error: sessionError } = result;
+      
       console.log("🔍 [Home] Session check:", {
         hasSession: !!session,
         userId: session?.user?.id,
@@ -48,7 +68,12 @@ export default function Home() {
         setCheckingAuth(false);
       }
     } catch (err) {
-      console.error("❌ [Home] Session check error:", err);
+      if (err instanceof Error && err.message.includes('timeout')) {
+        console.error("❌ [Home] Session check timeout after 5 seconds");
+      } else {
+        console.error("❌ [Home] Session check error:", err);
+      }
+      // Show login page anyway
       setCheckingAuth(false);
     }
   };
@@ -76,26 +101,42 @@ export default function Home() {
 
 
 
-// Removed Google OAuth button from this page per requirements
 // Email/password login using Supabase Auth 
 async function handleLogin(e: React.FormEvent) {
   e.preventDefault();
   setError(null);
   setLoading(true);
 
-  const {  error } = await supabase.auth.signInWithPassword({
+  console.log("🔐 [Home] Attempting login with email:", email);
+
+  const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
+  });
+
+  console.log("🔍 [Home] Login response:", {
+    hasData: !!data,
+    hasUser: !!data?.user,
+    hasSession: !!data?.session,
+    error: error?.message,
   });
 
   setLoading(false);
 
   if (error) {
-    // e.g. "Invalid login credentials"
+    console.error("❌ [Home] Login error:", error);
     setError(error.message);
     return;
   }
-  router.push("/home");
+
+  if (data?.user) {
+    console.log("✅ [Home] Login successful, redirecting to /home");
+    // Use window.location for more reliable redirect
+    window.location.href = "/home";
+  } else {
+    console.error("❌ [Home] No user data in response");
+    setError("Login failed - no user data");
+  }
 }
 
 
