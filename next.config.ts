@@ -2,6 +2,8 @@
 const nextConfig = {
   images: {
     unoptimized: true, // Disable Next.js image optimization completely
+    loader: 'custom',
+    loaderFile: './image-loader.ts',
   },
   eslint: {
     ignoreDuringBuilds: true, // Ignore ESLint errors during build
@@ -11,10 +13,14 @@ const nextConfig = {
   },
   // Webpack configuration for deployment
   webpack: (config, { isServer }) => {
-    // Handle sharp and lightningcss native modules
-    if (isServer) {
-      config.externals.push('sharp');
-    }
+    // Externalize sharp completely to prevent it from being bundled
+    config.externals.push('sharp');
+    
+    // Add fallbacks for sharp
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      sharp: false,
+    };
     
     // Ignore optional native dependencies that may cause issues in deployment
     config.resolve.alias = {

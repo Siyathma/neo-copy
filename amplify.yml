@@ -8,11 +8,12 @@ frontend:
         - echo "NPM version:"
         - npm --version
         - echo "Installing dependencies..."
-        - npm install --legacy-peer-deps
+        - npm install --legacy-peer-deps --omit=optional
         - echo "Verifying Tailwind CSS installation..."
         - npm list tailwindcss || true
         - npm list postcss || true
         - npm list autoprefixer || true
+        - echo "Sharp module will be skipped (images are unoptimized)"
     build:
       commands:
         - echo "Building Next.js application..."
