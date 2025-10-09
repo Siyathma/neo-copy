@@ -8,40 +8,57 @@ interface UltraFastAuthGuardProps {
   redirectTo?: string;
 }
 
-export default function UltraFastAuthGuard({ children, redirectTo = "/" }: UltraFastAuthGuardProps) {
+export default function UltraFastAuthGuard({
+  children,
+  redirectTo = "/",
+}: UltraFastAuthGuardProps) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
     // Check auth immediately on mount
     checkAuthImmediately();
-    
-    // Set up ultra-fast interval (every 100ms)
-    const interval = setInterval(checkAuthImmediately, 100);
-    
-    return () => clearInterval(interval);
-  }, []);
+
+    // Set up reasonable interval (every 2 seconds, not 100ms!)
+    const interval = setInterval(checkAuthImmediately, 2000);
+
+    // Stop checking after 10 seconds to prevent infinite loops
+    const timeout = setTimeout(() => {
+      clearInterval(interval);
+      if (!isAuthenticated) {
+        console.log("🚫 UltraFastAuthGuard timeout, redirecting");
+        window.location.replace(redirectTo);
+      }
+    }, 10000);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [redirectTo, isAuthenticated]);
 
   const checkAuthImmediately = async () => {
     try {
       setIsChecking(true);
-      
+
       // Check authentication status
-      const { data: { user }, error } = await supabase.auth.getUser();
-      
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+
       if (!user || error) {
         console.log("🚫 ULTRA-FAST BLOCK: User not authenticated");
         console.log("🔄 Redirecting to:", redirectTo);
-        
+
         // Use replace to prevent back navigation
         window.location.replace(redirectTo);
         return;
       }
-      
+
       // User is authenticated
       setIsAuthenticated(true);
       setIsChecking(false);
-      
     } catch (err) {
       console.error("❌ Auth check failed:", err);
       window.location.replace(redirectTo);

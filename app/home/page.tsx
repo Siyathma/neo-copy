@@ -106,7 +106,7 @@ export default function HomePage() {
             const { data: profile, error: profileError } = await supabase
               .from("user_profiles")
               .select("full_name")
-              .eq("user_id", user.id)
+              .eq("user_id", user.id) // Fixed: Changed back to user_id (this is correct!)
               .single();
 
             if (!profileError && profile?.full_name) {
@@ -190,7 +190,7 @@ export default function HomePage() {
             const { data: profile, error: profileError } = await supabase
               .from("user_profiles")
               .select("full_name")
-              .eq("user_id", user.id)
+              .eq("user_id", user.id) // Fixed: Changed back to user_id (this is correct!)
               .single();
 
             if (!profileError && profile?.full_name) {
@@ -605,7 +605,8 @@ export default function HomePage() {
                 Boxing Champion
               </div>
               <div className="text-xs sm:text-sm text-[#555] font-normal line-clamp-3">
-                Build a robot that throws punches! Program your robot to detect opponents and deliver winning combinations.
+                Build a robot that throws punches! Program your robot to detect
+                opponents and deliver winning combinations.
               </div>
             </div>
             {/* Right: Image */}
@@ -619,8 +620,8 @@ export default function HomePage() {
                   objectFit: "cover",
                 }}
                 onError={(e) => {
-                  console.log('Image failed to load:', e);
-                  e.currentTarget.src = '/project-image-1.png';
+                  console.log("Image failed to load:", e);
+                  e.currentTarget.src = "/project-image-1.png";
                 }}
               />
             </div>

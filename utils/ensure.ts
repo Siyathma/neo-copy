@@ -44,7 +44,7 @@ export async function waitForReadyUser(timeoutMs = 10000): Promise<EnsureResult>
     const { data, error, status } = await supabase
       .from('user_profiles')
       .select('id')
-      .eq('id', uid)
+      .eq('user_id', uid) // Fixed: Changed to user_id
       .maybeSingle();
     
     if (status === 200 && data?.id) { 

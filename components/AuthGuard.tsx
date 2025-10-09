@@ -9,34 +9,42 @@ interface AuthGuardProps {
   redirectTo?: string;
 }
 
-export default function AuthGuard({ children, redirectTo = "/" }: AuthGuardProps) {
+export default function AuthGuard({
+  children,
+  redirectTo = "/",
+}: AuthGuardProps) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     checkAuth();
-  },);
+  }, [checkAuth]); // Fixed: Added missing dependency
 
   const checkAuth = useCallback(async () => {
     try {
       setLoading(true);
-      
+
       // Check if user is authenticated
-      const { data: { user }, error } = await supabase.auth.getUser();
-      
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+
       if (!user || error) {
         console.log("❌ User not authenticated, redirecting to:", redirectTo);
-        console.log("🚫 Attempted to access protected route:", window.location.pathname);
-        
+        console.log(
+          "🚫 Attempted to access protected route:",
+          window.location.pathname
+        );
+
         // Use hard redirect to prevent back navigation
         window.location.href = redirectTo;
         return;
       }
-      
+
       // User is authenticated
       console.log("✅ User authenticated, allowing access");
       setIsAuthenticated(true);
-      
     } catch (err) {
       console.error("❌ Auth check failed:", err);
       window.location.href = redirectTo;
@@ -48,7 +56,10 @@ export default function AuthGuard({ children, redirectTo = "/" }: AuthGuardProps
   // Additional protection: check on every render
   useEffect(() => {
     if (!loading && !isAuthenticated) {
-      console.log("🚫 Unauthorized access detected, redirecting to:", redirectTo);
+      console.log(
+        "🚫 Unauthorized access detected, redirecting to:",
+        redirectTo
+      );
       window.location.href = redirectTo;
     }
   }, [loading, isAuthenticated, redirectTo]);
