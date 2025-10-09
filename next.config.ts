@@ -2,8 +2,7 @@
 const nextConfig = {
   images: {
     unoptimized: true, // Disable Next.js image optimization completely
-    loader: 'custom',
-    loaderFile: './image-loader.ts',
+    disableStaticImages: true, // Disable static image imports optimization
   },
   eslint: {
     ignoreDuringBuilds: true, // Ignore ESLint errors during build
@@ -11,8 +10,12 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true, // Ignore TypeScript errors during build
   },
+  // Disable experimental features that might use sharp
+  experimental: {
+    optimizePackageImports: [],
+  },
   // Webpack configuration for deployment
-  webpack: (config, { isServer }) => {
+  webpack: (config, { isServer, webpack }) => {
     // Externalize sharp completely to prevent it from being bundled
     config.externals.push('sharp');
     
@@ -22,6 +25,14 @@ const nextConfig = {
       sharp: false,
     };
     
+    // Replace sharp module with a mock
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(
+        /^sharp$/,
+        require.resolve('./sharp-mock.js')
+      )
+    );
+    
     // Ignore optional native dependencies that may cause issues in deployment
     config.resolve.alias = {
       ...config.resolve.alias,
@@ -30,6 +41,7 @@ const nextConfig = {
       'lightningcss-darwin-x64': false,
       'lightningcss-darwin-arm64': false,
       'lightningcss-win32-x64-msvc': false,
+      sharp: false,
     };
     
     return config;
