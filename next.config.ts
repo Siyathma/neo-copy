@@ -2,17 +2,13 @@
 const nextConfig = {
   images: {
     unoptimized: true, // Disable Next.js image optimization completely
-    disableStaticImages: false, // Enable static image imports
+    disableStaticImages: true, // Disable static image imports to prevent blur placeholder generation
   },
   eslint: {
     ignoreDuringBuilds: true, // Ignore ESLint errors during build
   },
   typescript: {
     ignoreBuildErrors: true, // Ignore TypeScript errors during build
-  },
-  // Disable experimental features that might use sharp
-  experimental: {
-    optimizePackageImports: [],
   },
   // Webpack configuration for deployment
   webpack: (config: any, { isServer, webpack }: { isServer: boolean; webpack: any }) => {
@@ -33,13 +29,10 @@ const nextConfig = {
       )
     );
     
-    // Handle SVG imports as static assets (URLs) for use with Image component
+    // Handle all image files (PNG/JPG/GIF/WEBP/SVG) as static assets
     config.module.rules.push({
-      test: /\.svg$/,
-      type: 'asset',
-      generator: {
-        filename: 'static/media/[name].[hash][ext]'
-      }
+      test: /\.(png|jpe?g|gif|webp|svg)$/i,
+      type: 'asset/resource',
     });
     
     // Ignore optional native dependencies that may cause issues in deployment

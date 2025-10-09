@@ -191,7 +191,7 @@ Blockly.Blocks['delay_block'] = {
     this.appendDummyInput()
       .appendField("delay")
       .appendField(new Blockly.FieldNumber(1000, 0), "DELAY")
-      .appendField("s");
+      .appendField("ms");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setColour("#9B51E0");
