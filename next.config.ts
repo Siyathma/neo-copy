@@ -2,6 +2,7 @@
 const nextConfig = {
   images: {
     unoptimized: true, // Disable Next.js image optimization completely
+    disableStaticImages: false, // Enable static image imports
   },
   eslint: {
     ignoreDuringBuilds: true, // Ignore ESLint errors during build
@@ -33,6 +34,12 @@ const nextConfig = {
         require.resolve('./sharp-mock.js')
       )
     );
+    
+    // Handle SVG imports
+    config.module.rules.push({
+      test: /\.svg$/,
+      use: ['@svgr/webpack'],
+    });
     
     // Ignore optional native dependencies that may cause issues in deployment
     config.resolve.alias = {
