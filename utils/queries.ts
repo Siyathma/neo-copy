@@ -141,17 +141,27 @@ function explainError(where: string, err: any) {
 
 export async function getAllMissionsMeta(): Promise<MissionMeta[]> {
   try {
+    console.log("🔄 [getAllMissionsMeta] Fetching all missions from database...");
     const { data, error } = await supabase
       .from("missions")
       .select("mission_uid, order_no, title, description, json_bucket, object_path, assets_bucket, assets_prefix")
       .order("order_no", { ascending: true });
     
-    if (error) throw error;
+    if (error) {
+      console.error("❌ [getAllMissionsMeta] Query error:", {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+      });
+      throw error;
+    }
     
     const rows = (data ?? []) as MissionMeta[];
-    console.debug("[getAllMissionsMeta] rows:", rows.length);
+    console.log("✅ [getAllMissionsMeta] Successfully fetched", rows.length, "missions");
+    console.debug("[getAllMissionsMeta] Mission data:", rows);
     return rows;
   } catch (e) {
+    console.error("❌ [getAllMissionsMeta] Failed to fetch missions");
     explainError("getAllMissionsMeta", e);
     return [];
   }
@@ -159,15 +169,30 @@ export async function getAllMissionsMeta(): Promise<MissionMeta[]> {
 
 export async function getMissionMeta(uid: string): Promise<MissionMeta | null> {
   try {
+    console.log(`🔄 [getMissionMeta] Fetching mission metadata for: ${uid}`);
     const { data, error } = await supabase
       .from("missions")
       .select("mission_uid, order_no, title, description, json_bucket, object_path, assets_bucket, assets_prefix")
       .eq("mission_uid", uid)
       .maybeSingle();
     
-    if (error) throw error;
+    if (error) {
+      console.error(`❌ [getMissionMeta] Query error for mission ${uid}:`, {
+        message: error.message,
+        code: error.code,
+      });
+      throw error;
+    }
+    
+    if (data) {
+      console.log(`✅ [getMissionMeta] Found mission ${uid}:`, data.title);
+    } else {
+      console.warn(`⚠️ [getMissionMeta] No mission found with uid: ${uid}`);
+    }
+    
     return (data as MissionMeta) ?? null;
   } catch (e) {
+    console.error(`❌ [getMissionMeta] Failed to fetch mission ${uid}`);
     explainError("getMissionMeta", e);
     return null;
   }
@@ -183,31 +208,54 @@ export async function getMissionJsonPublic(bucket: string, path: string) {
   try {
     const clean = path.replace(/^\/+/, "");
     const url = publicUrl(bucket, clean);
-    console.debug("[getMissionJsonPublic] fetching:", url);
+    console.log(`🔄 [getMissionJsonPublic] Fetching mission JSON from: ${bucket}/${clean}`);
+    console.debug("[getMissionJsonPublic] Full URL:", url);
     
     // Use force-cache for better performance - mission JSONs rarely change
     const res = await fetch(url, { cache: "force-cache" });
+    
+    console.log(`🔍 [getMissionJsonPublic] Fetch response:`, {
+      status: res.status,
+      statusText: res.statusText,
+      ok: res.ok,
+    });
+    
     if (!res.ok) {
       const msg = await res.text().catch(() => "");
+      console.error(`❌ [getMissionJsonPublic] Fetch failed (${res.status}):`, msg || res.statusText);
       throw new Error(`JSON fetch failed ${res.status}: ${msg || res.statusText}`);
     }
     
-    return await res.json();
+    const jsonData = await res.json();
+    console.log(`✅ [getMissionJsonPublic] Successfully loaded mission JSON from ${bucket}/${clean}`);
+    return jsonData;
   } catch (e) {
+    console.error(`❌ [getMissionJsonPublic] Failed to load mission JSON from ${bucket}/${path}`);
     explainError("getMissionJsonPublic", e);
     throw e;
   }
 }
 
-/** ---------- USER DASHBOARD QUERIES (unchanged) ---------- **/
+/** ---------- USER DASHBOARD QUERIES ---------- **/
 export async function getUserData(userId: string) {
+  console.log(`🔄 [getUserData] Fetching user data for: ${userId}`);
+  
   const { data, error } = await supabase
     .from('user_data')
     .select('current_mission, xp, k_level, total_time_spent')
     .eq('id', userId)
     .single();
   
-  if (error) throw error;
+  if (error) {
+    console.error(`❌ [getUserData] Query error for user ${userId}:`, {
+      message: error.message,
+      code: error.code,
+      details: error.details,
+    });
+    throw error;
+  }
+  
+  console.log(`✅ [getUserData] Successfully fetched data for user ${userId}:`, data);
   return data;
 }
 
@@ -340,6 +388,8 @@ export async function updateUserXP(userId: string, missionId: string, xpToAdd: n
 
 export async function getUserProgress(userId: string) {
   try {
+    console.log(`🔄 [getUserProgress] Fetching progress for user: ${userId}`);
+    
     const { data, error } = await supabase
       .from('user_data')
       .select('current_mission, xp, k_level, total_time_spent')
@@ -347,36 +397,49 @@ export async function getUserProgress(userId: string) {
       .single();
     
     if (error) {
+      console.error(`❌ [getUserProgress] Query error:`, {
+        userId,
+        message: error.message,
+        code: error.code,
+      });
+      
       if (error.code === 'PGRST116') {
         // User not found - try to ensure it exists
         console.log(`🔄 [getUserProgress] User data not found for ${userId}, attempting to ensure it exists...`);
         const { userData } = await ensureUserDataAndGet();
+        console.log(`✅ [getUserProgress] Ensured user data:`, userData);
         return userData;
       }
       throw error;
     }
     
+    console.log(`✅ [getUserProgress] Successfully fetched progress:`, data);
     return data;
   } catch (e) {
-    console.error("Error in getUserProgress:", e);
+    console.error("❌ [getUserProgress] Unexpected error:", e);
     return null;
   }
 }
 
 export async function isMissionUnlocked(userId: string, missionId: string): Promise<boolean> {
   try {
+    console.log(`🔄 [isMissionUnlocked] Checking if mission ${missionId} is unlocked for user ${userId}`);
+    
     const userData = await getUserProgress(userId);
     const missionNumber = parseInt(missionId);
     
     // If user has no data, they're a new user - only mission 1 is unlocked
     if (!userData) {
+      console.log(`🔍 [isMissionUnlocked] No user data, mission 1 unlocked: ${missionNumber === 1}`);
       return missionNumber === 1;
     }
     
     const currentMission = userData?.current_mission || 0;
+    console.log(`🔍 [isMissionUnlocked] User progress - Current mission: ${currentMission}, Checking: ${missionNumber}`);
     
     // Mission 1 is always unlocked
     if (missionNumber === 1) {
+      console.log(`✅ [isMissionUnlocked] Mission 1 always unlocked`);
       return true;
     }
     
@@ -384,39 +447,64 @@ export async function isMissionUnlocked(userId: string, missionId: string): Prom
     // 1. It's the next mission after the current one (currentMission + 1)
     // 2. OR it's a mission that has already been completed (missionNumber <= currentMission)
     // This allows users to replay completed missions for practice
-    return missionNumber <= (currentMission + 1);
+    const isUnlocked = missionNumber <= (currentMission + 1);
+    console.log(`${isUnlocked ? '✅' : '❌'} [isMissionUnlocked] Mission ${missionId} unlocked: ${isUnlocked} (${missionNumber} <= ${currentMission + 1})`);
+    
+    return isUnlocked;
   } catch (e) {
-    console.error("Error checking mission unlock status:", e);
+    console.error("❌ [isMissionUnlocked] Error checking mission unlock status:", e);
     // Default to only mission 1 unlocked if there's an error
     return parseInt(missionId) === 1;
   }
 }
 
 export async function getUserBadges(userId: string) {
+  console.log(`🔄 [getUserBadges] Fetching badges for user: ${userId}`);
+  
   const { data, error } = await supabase
     .from('v_user_badges')
     .select('badge_id,badge_name,earned_at,resource_name')
     .eq('user_id', userId)
     .order('earned_at', { ascending: false });
   
-  if (error) throw error;
-  return (data ?? []).map(row => ({
+  if (error) {
+    console.error(`❌ [getUserBadges] Query error:`, {
+      userId,
+      message: error.message,
+      code: error.code,
+    });
+    throw error;
+  }
+  
+  const badges = (data ?? []).map(row => ({
     src: row.resource_name ?? '/badge-placeholder.png',
     alt: row.badge_name,
     earned: true
   }));
+  
+  console.log(`✅ [getUserBadges] Fetched ${badges.length} badges for user ${userId}`);
+  return badges;
 }
 
 export async function getNextMissionLabel(currentMission: number) {
   const next = (currentMission ?? 0) + 1;
+  console.log(`🔄 [getNextMissionLabel] Getting label for next mission after ${currentMission}`);
+  
   const { data, error } = await supabase
     .from('missions')
     .select('mission_uid, title')
     .eq('mission_uid', next.toString().padStart(2, '0'))
     .maybeSingle();
   
-  if (error) throw error;
-  return data ? `Mission ${data.mission_uid}` : `Mission ${next.toString().padStart(2, '0')}`;
+  if (error) {
+    console.error(`❌ [getNextMissionLabel] Query error:`, error.message);
+    throw error;
+  }
+  
+  const label = data ? `Mission ${data.mission_uid}` : `Mission ${next.toString().padStart(2, '0')}`;
+  console.log(`✅ [getNextMissionLabel] Next mission label: ${label}`);
+  
+  return label;
 }
 
 export async function isMissionAlreadyCompleted(userId: string, missionId: string): Promise<boolean> {
@@ -468,15 +556,21 @@ export async function markMissionAsCompleted(userId: string, missionId: string):
 
 export async function getCompletedMissionsCount(userId: string): Promise<number> {
   try {
+    console.log(`🔄 [getCompletedMissionsCount] Counting completed missions for user: ${userId}`);
+    
     const userData = await getUserProgress(userId);
     if (!userData) {
+      console.log(`🔍 [getCompletedMissionsCount] No user data, returning 0`);
       return 0; // New user, no missions completed
     }
     
+    const count = userData.current_mission || 0;
+    console.log(`✅ [getCompletedMissionsCount] User has completed ${count} missions`);
+    
     // Return the current_mission number as the count of completed missions
-    return userData.current_mission || 0;
+    return count;
   } catch (e) {
-    console.error("Error getting completed missions count:", e);
+    console.error("❌ [getCompletedMissionsCount] Error:", e);
     return 0;
   }
 }
@@ -488,11 +582,13 @@ export async function getCompletedMissionsCount(userId: string): Promise<number>
  */
 export async function isLastMission(missionId: string): Promise<boolean> {
   try {
+    console.log(`🔄 [isLastMission] Checking if mission ${missionId} is the last mission`);
+    
     // Get all available missions from the database
     const allMissions = await getAllMissionsMeta();
     
     if (allMissions.length === 0) {
-      console.warn("No missions found in database");
+      console.warn("⚠️ [isLastMission] No missions found in database");
       return false;
     }
     
@@ -512,11 +608,11 @@ export async function isLastMission(missionId: string): Promise<boolean> {
     const isLast = lastMission.order_no === missionNumber;
     
     console.log(`🎯 [isLastMission] Mission ${missionId} (order: ${missionNumber}) is last mission: ${isLast}`);
-    console.log(`🎯 [isLastMission] Last mission in DB: order_no ${lastMission.order_no}`);
+    console.log(`🎯 [isLastMission] Last mission in DB: ${lastMission.mission_uid} (order_no: ${lastMission.order_no})`);
     
     return isLast;
   } catch (e) {
-    console.error("Error checking if mission is last:", e);
+    console.error("❌ [isLastMission] Error checking if mission is last:", e);
     return false; // Default to not last if there's an error
   }
 }
@@ -528,9 +624,12 @@ export async function isLastMission(missionId: string): Promise<boolean> {
  */
 export async function getNextMissionId(currentMissionNumber: number): Promise<string | null> {
   try {
+    console.log(`🔄 [getNextMissionId] Finding next mission after mission ${currentMissionNumber}`);
+    
     const allMissions = await getAllMissionsMeta();
     
     if (allMissions.length === 0) {
+      console.warn(`⚠️ [getNextMissionId] No missions found in database`);
       return null;
     }
     
@@ -541,12 +640,14 @@ export async function getNextMissionId(currentMissionNumber: number): Promise<st
     const nextMission = sortedMissions.find(mission => (mission.order_no || 0) === currentMissionNumber + 1);
     
     if (nextMission) {
+      console.log(`✅ [getNextMissionId] Next mission: ${nextMission.mission_uid} (${nextMission.title})`);
       return nextMission.mission_uid;
     }
     
+    console.log(`🔍 [getNextMissionId] No next mission found after ${currentMissionNumber}`);
     return null; // No next mission found
   } catch (e) {
-    console.error("Error getting next mission ID:", e);
+    console.error("❌ [getNextMissionId] Error getting next mission ID:", e);
     return null;
   }
 }

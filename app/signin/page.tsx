@@ -54,35 +54,56 @@ export default function SignIn() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const checkUserProfileAndRedirect = async (user: any) => {
     try {
-      // Check if user profile exists
+      console.log("🔄 [Sign In] Checking profile for user:", user.id);
+      
+      // Check if user profile exists - FIX: use user_id not id
       const { data: profile, error: profileError } = await supabase
         .from("user_profiles")
         .select("*")
-        .eq("id", user.id)
+        .eq("user_id", user.id)  // Changed from "id" to "user_id"
         .single();
+
+      console.log("🔍 [Sign In] Profile query result:", {
+        hasProfile: !!profile,
+        errorMessage: profileError?.message,
+        errorCode: profileError?.code,
+        errorDetails: profileError?.details,
+      });
 
       if (profileError && profileError.code === "PGRST116") {
         // No profile exists - this is a first-time user
-        console.log("🆕 First-time user detected");
+        console.log("🆕 [Sign In] First-time user detected (no profile)");
 
         // Check if this is a Google user (has provider metadata)
         if (user.app_metadata?.provider === "google") {
-          console.log(
-            "🆕 Google user - profile will be created automatically, redirecting to home"
-          );
+          console.log("🆕 [Sign In] Google user - redirecting to home");
           router.push("/home");
         } else {
-          console.log("🆕 Email user - redirecting to signup flow");
+          console.log("🆕 [Sign In] Email user - redirecting to signup flow");
           router.push("/signup/avatar");
         }
+      } else if (profileError) {
+        // Some other error
+        console.error("❌ [Sign In] Profile query error:", profileError);
+        console.log("⚠️ [Sign In] Redirecting to home despite error");
+        router.push("/home");
       } else if (profile) {
         // Profile exists, redirect to home
-        console.log("✅ Existing user with profile, redirecting to home");
+        console.log("✅ [Sign In] Existing user with profile");
+        console.log("🔍 [Sign In] Profile:", {
+          name: profile.full_name,
+          email: profile.email,
+        });
+        console.log("✅ [Sign In] Redirecting to /home");
+        router.push("/home");
+      } else {
+        console.warn("⚠️ [Sign In] No profile and no error - redirecting to home");
         router.push("/home");
       }
     } catch (err) {
-      console.error("Error checking user profile:", err);
+      console.error("❌ [Sign In] Exception while checking profile:", err);
       // On error, redirect to home as fallback
+      console.log("⚠️ [Sign In] Redirecting to home after exception");
       router.push("/home");
     }
   };

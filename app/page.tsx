@@ -14,14 +14,44 @@ export default function Home() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Handle OAuth errors from URL parameters
+  // Check if user is already logged in and redirect to /home
   useEffect(() => {
+    checkExistingSession();
+    
+    // Handle OAuth errors from URL parameters
     const errorParam = searchParams.get('error');
     if (errorParam) {
+      console.error("❌ [Home] OAuth error:", decodeURIComponent(errorParam));
       setError(decodeURIComponent(errorParam));
     }
   }, [searchParams]);
+
+  const checkExistingSession = async () => {
+    try {
+      console.log("🔍 [Home] Checking for existing session...");
+      
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      console.log("🔍 [Home] Session check:", {
+        hasSession: !!session,
+        userId: session?.user?.id,
+        email: session?.user?.email,
+        error: sessionError?.message,
+      });
+      
+      if (session?.user && !sessionError) {
+        console.log("✅ [Home] User already authenticated, redirecting to /home");
+        router.push("/home");
+      } else {
+        console.log("🔍 [Home] No active session, showing login page");
+        setCheckingAuth(false);
+      }
+    } catch (err) {
+      console.error("❌ [Home] Session check error:", err);
+      setCheckingAuth(false);
+    }
+  };
 
 
   const handleGoogleLogin = async () => {
@@ -68,6 +98,18 @@ async function handleLogin(e: React.FormEvent) {
   router.push("/home");
 }
 
+
+  // Show loading while checking auth
+  if (checkingAuth) {
+    return (
+      <div className="flex w-screen h-screen items-center justify-center bg-[#F8F9FC]">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#00AEEF] mx-auto mb-4"></div>
+          <p className="text-lg text-[#222E3A]">Checking session...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-screen h-screen overflow-hidden">
