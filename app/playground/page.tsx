@@ -107,7 +107,7 @@ export default function Playground() {
   const [selectedSensor, setSelectedSensor] = useState<"ldr" | "ultrasound">(
     "ldr"
   );
-
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [showFirmwareModal, setShowFirmwareModal] = useState(false);
   const [hasKeyboardBlocksPresent, setHasKeyboardBlocksPresent] =
     useState(false);
