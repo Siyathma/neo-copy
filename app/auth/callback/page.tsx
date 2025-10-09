@@ -21,12 +21,15 @@ export default function OAuthCallback() {
 
         // Debug: Log URL parameters
         const urlParams = {
-          code: searchParams.get('code'),
-          error: searchParams.get('error'),
-          error_description: searchParams.get('error_description'),
-          state: searchParams.get('state'),
+          code: searchParams.get("code"),
+          error: searchParams.get("error"),
+          error_description: searchParams.get("error_description"),
+          state: searchParams.get("state"),
         };
-        addDebug("🔍 [OAuth Callback] URL Parameters: " + JSON.stringify(urlParams, null, 2));
+        addDebug(
+          "🔍 [OAuth Callback] URL Parameters: " +
+            JSON.stringify(urlParams, null, 2)
+        );
 
         // Check for OAuth errors in URL
         if (urlParams.error) {
@@ -49,22 +52,29 @@ export default function OAuthCallback() {
           return;
         }
 
-        addDebug("🔄 [OAuth Callback] Authorization code found, exchanging for session...");
+        addDebug(
+          "🔄 [OAuth Callback] Authorization code found, exchanging for session..."
+        );
         addDebug("🔄 [OAuth Callback] Current URL: " + window.location.href);
         addDebug("🔄 [OAuth Callback] Origin: " + window.location.origin);
 
         // Exchange code for session
         const { data, error } = await supabase.auth.getSession();
 
-        addDebug("🔄 [OAuth Callback] getSession response: " + JSON.stringify({ 
-          hasData: !!data, 
-          hasSession: !!data?.session,
-          hasUser: !!data?.session?.user,
-          error: error?.message 
-        }));
+        addDebug(
+          "🔄 [OAuth Callback] getSession response: " +
+            JSON.stringify({
+              hasData: !!data,
+              hasSession: !!data?.session,
+              hasUser: !!data?.session?.user,
+              error: error?.message,
+            })
+        );
 
         if (error) {
-          addDebug("❌ [OAuth Callback] Session error: " + JSON.stringify(error));
+          addDebug(
+            "❌ [OAuth Callback] Session error: " + JSON.stringify(error)
+          );
           setStatus("Session error: " + error.message);
           setTimeout(() => {
             router.push(`/signin?error=${encodeURIComponent(error.message)}`);
@@ -74,16 +84,22 @@ export default function OAuthCallback() {
 
         if (!data?.session?.user) {
           addDebug("❌ [OAuth Callback] No session found after OAuth");
-          
+
           // Try to get user directly
-          const { data: userData, error: userError } = await supabase.auth.getUser();
-          addDebug("🔄 [OAuth Callback] getUser response: " + JSON.stringify({ 
-            hasUser: !!userData?.user,
-            error: userError?.message 
-          }));
+          const { data: userData, error: userError } =
+            await supabase.auth.getUser();
+          addDebug(
+            "🔄 [OAuth Callback] getUser response: " +
+              JSON.stringify({
+                hasUser: !!userData?.user,
+                error: userError?.message,
+              })
+          );
 
           if (userData?.user) {
-            addDebug("✅ [OAuth Callback] User found via getUser, proceeding...");
+            addDebug(
+              "✅ [OAuth Callback] User found via getUser, proceeding..."
+            );
             // User exists, proceed with redirect
           } else {
             setStatus("No session found");
@@ -94,10 +110,16 @@ export default function OAuthCallback() {
           }
         }
 
-        const user = data?.session?.user || (await supabase.auth.getUser()).data.user;
-        addDebug("✅ [OAuth Callback] Authentication successful for user: " + user?.email);
-        addDebug("🔄 [OAuth Callback] User provider: " + user?.app_metadata?.provider);
-        
+        const user =
+          data?.session?.user || (await supabase.auth.getUser()).data.user;
+        addDebug(
+          "✅ [OAuth Callback] Authentication successful for user: " +
+            user?.email
+        );
+        addDebug(
+          "🔄 [OAuth Callback] User provider: " + user?.app_metadata?.provider
+        );
+
         setStatus("Redirecting...");
 
 
@@ -117,7 +139,6 @@ export default function OAuthCallback() {
         }, 2000);
       }
     };
-    
 
     handleOAuthCallback();
   }, [router, searchParams]);

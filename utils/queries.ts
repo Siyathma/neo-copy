@@ -1,163 +1,97 @@
 import { supabase } from "@/lib/supabaseClient";
-import { waitForReadyUser } from "./ensure";
 
 /**
- * Ensure user_data row exists and fetch it
- * Fast path: Try direct fetch first, only use robust chain waiting if needed
+ * Simple user data fetching - no complex waiting logic
+ * This prevents infinite loading in production
  */
 export async function ensureUserDataAndGet(existingUid?: string) {
   try {
-    console.log("🔄 [ensureUserDataAndGet] Step 1: Starting...", existingUid ? `with provided uid: ${existingUid}` : "");
+    console.log("🔄 [ensureUserDataAndGet] Starting...", existingUid ? `with provided uid: ${existingUid}` : "");
     
     let uid: string;
     
-    // If uid is provided (from SIGNED_IN event), skip getSession call
+    // Get user ID
     if (existingUid) {
       uid = existingUid;
-      console.log("✅ [ensureUserDataAndGet] Step 2: Using provided uid:", uid);
+      console.log("✅ [ensureUserDataAndGet] Using provided uid:", uid);
     } else {
-      // Fast path: Try to get session and data directly (no waiting)
-      console.log("🔄 [ensureUserDataAndGet] Step 2: Getting session...");
-      
-      // Add timeout to getSession call (Supabase can hang in production)
-      const sessionPromise = supabase.auth.getSession();
-      const sessionTimeout = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('getSession timeout')), 60000)
-      );
-      
-      let session;
-      try {
-        const result = await Promise.race([sessionPromise, sessionTimeout]) as any;
-        session = result.data?.session;
-      } catch (sessionErr) {
-        console.error("❌ [ensureUserDataAndGet] Step 2 TIMEOUT: getSession took > 60s - Production Supabase issue!");
-        console.error("This indicates a network/Supabase connectivity problem");
-        return { userData: null, ensured: false, reason: 'session-timeout' as const };
-      }
-      
-      if (!session?.user?.id) {
-        console.log("❌ [ensureUserDataAndGet] Step 2 FAILED: No session found");
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user) {
+        console.log("❌ [ensureUserDataAndGet] No user found");
         return { userData: null, ensured: false, reason: 'no-session' as const };
       }
-
-      uid = session.user.id;
-      console.log("✅ [ensureUserDataAndGet] Step 2 SUCCESS: Session found for user:", uid);
+      uid = user.id;
+      console.log("✅ [ensureUserDataAndGet] Got user ID:", uid);
     }
 
-    // Fast path: Try to fetch user_data directly (most common case for existing users)
-    console.log("🔄 [ensureUserDataAndGet] Step 3: Fetching user_data from database...");
-    
-    // Use a shorter timeout with Promise.race for faster feedback
+    // Simple query with longer timeout (30 seconds for Supabase free plan)
     const queryPromise = supabase
       .from('user_data')
-      .select('current_mission,xp,total_time_spent')
+      .select('*')
       .eq('id', uid)
-      .maybeSingle();
+      .single();
     
-    const timeoutPromise = new Promise<never>((_, reject) => 
-      setTimeout(() => reject(new Error('Query timeout after 10s')), 10000)
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Query timeout')), 30000)
     );
     
-    let data, error, status;
+    let data, error;
     try {
-      console.time("[ensureUserDataAndGet] Step 3 query");
       const result = await Promise.race([queryPromise, timeoutPromise]) as any;
-      console.timeEnd("[ensureUserDataAndGet] Step 3 query");
-      
       data = result.data;
       error = result.error;
-      status = result.status;
-      console.log("🔄 [ensureUserDataAndGet] Step 3 RESULT: status=", status, "hasData=", !!data, "error=", error);
-    } catch (queryErr: any) {
-      console.timeEnd("[ensureUserDataAndGet] Step 3 query");
-      console.error("❌ [ensureUserDataAndGet] Step 3 ERROR/TIMEOUT:", queryErr.message);
-      console.warn("⚠️ Database query failed or timed out - returning fallback data");
-      
-      // Return fallback immediately to let user continue
-      return { 
-        userData: { 
-          id: uid, 
-          current_mission: 0, 
-          xp: 0, 
-          total_time_spent: 0, 
-          k_level: 0 
-        }, 
-        ensured: false, 
-        reason: 'timeout' as const 
-      };
-    }
-
-    if (status === 200 && data) {
-      // ✅ Success - data exists, no waiting needed
-      console.log("✅ [ensureUserDataAndGet] Step 3 SUCCESS: User data found immediately:", data);
-      return { userData: data, ensured: true, reason: 'already' as const };
-    }
-
-    // Slow path: Data doesn't exist, use robust chain waiting (for new signups)
-    console.log("🔄 [ensureUserDataAndGet] Data not found (but query succeeded with no data), using robust ensure...");
-    
-    let ensureResult;
-    try {
-      // Add timeout wrapper to prevent infinite waiting
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('waitForReadyUser timeout')), 60000)
-      );
-      ensureResult = await Promise.race([
-        waitForReadyUser(),
-        timeoutPromise
-      ]) as any;
     } catch (timeoutError) {
-      console.error("❌ [ensureUserDataAndGet] Timeout waiting for user to be ready:", timeoutError);
-      console.warn("⚠️ Database is too slow. Using fallback data to let user in.");
+      console.error("❌ [ensureUserDataAndGet] Query timeout after 30s:", timeoutError);
+      console.warn("⚠️ Database is slow. Creating fallback data...");
+      
       // Return fallback data instead of null to keep user logged in
       return { 
-        userData: { 
-          id: uid, 
-          current_mission: 0, 
-          xp: 0, 
-          total_time_spent: 0, 
-          k_level: 0 
+        userData: {
+          id: uid,
+          current_mission: 0,
+          xp: 0,
+          total_time_spent: 0,
+          k_level: 0
         }, 
         ensured: false, 
         reason: 'timeout' as const 
       };
     }
 
-    const { uid: ensuredUid, userDataExists, profileExists } = ensureResult;
+    if (error && error.code === 'PGRST116') {
+      // No data exists, create it
+      console.log("🔄 [ensureUserDataAndGet] Creating user_data...");
+      const { data: newData, error: createError } = await supabase
+        .from('user_data')
+        .insert({ 
+          id: uid, 
+          current_mission: 0, 
+          xp: 0, 
+          total_time_spent: 0, 
+          k_level: 0 
+        })
+        .select()
+        .single();
 
-    if (!profileExists) {
-      console.error("❌ [ensureUserDataAndGet] User profile not found after waiting");
-      return { userData: null, ensured: false, reason: 'profile-missing' as const };
+      if (createError) {
+        console.error("❌ [ensureUserDataAndGet] Create error:", createError);
+        return { userData: null, ensured: false, reason: 'create-failed' as const };
+      }
+      
+      console.log("✅ [ensureUserDataAndGet] Created user_data:", newData);
+      return { userData: newData, ensured: true, reason: 'created' as const };
     }
 
-    // Fetch again after ensuring
-    const retry = await supabase
-      .from('user_data')
-      .select('current_mission,xp,total_time_spent')
-      .eq('id', ensuredUid)
-      .maybeSingle();
-
-    if (retry.status === 200 && retry.data) {
-      const reason = userDataExists ? 'already' : 'created';
-      console.log(`✅ [ensureUserDataAndGet] User data ready (${reason})`);
-      return { userData: retry.data, ensured: true, reason };
+    if (error) {
+      console.error("❌ [ensureUserDataAndGet] Query error:", error);
+      return { userData: null, ensured: false, reason: 'query-error' as const };
     }
 
-    // Last resort
-    console.log("⚠️ [ensureUserDataAndGet] Fallback to default structure");
-    return { 
-      userData: { 
-        id: uid, 
-        current_mission: 0, 
-        xp: 0, 
-        total_time_spent: 0, 
-        k_level: 0 
-      }, 
-      ensured: false, 
-      reason: 'fallback' as const 
-    };
+    console.log("✅ [ensureUserDataAndGet] Found user_data:", data);
+    return { userData: data, ensured: true, reason: 'already' as const };
+    
   } catch (error) {
-    console.error("❌ [ensureUserDataAndGet] Error:", error);
+    console.error("❌ [ensureUserDataAndGet] Unexpected error:", error);
     return { userData: null, ensured: false, reason: 'error' as const };
   }
 }
