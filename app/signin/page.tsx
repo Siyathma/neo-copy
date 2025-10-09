@@ -21,7 +21,18 @@ export default function SignIn() {
     // Check for error messages from OAuth callback
     const errorParam = searchParams.get("error");
     if (errorParam) {
-      setError(decodeURIComponent(errorParam));
+      const decodedError = decodeURIComponent(errorParam);
+      // Provide more user-friendly error messages
+      if (decodedError.includes('Flow state not found')) {
+        setError('Authentication session expired. Please try signing in again.');
+      } else {
+        setError(decodedError);
+      }
+      
+      // Auto-clear error after 5 seconds
+      setTimeout(() => {
+        setError('');
+      }, 5000);
     }
   }, [searchParams]);
 
