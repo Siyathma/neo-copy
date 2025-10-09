@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3001",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3001",
     "lint": "next lint"
   },
   "dependencies": {
@@ -34,20 +34,25 @@
     "react-dom": "^19.0.0",
     "react-icons": "^5.5.0",
     "react-slick": "^0.30.3",
+    "tailwindcss": "^3.4.7",
     "slick-carousel": "^1.8.1",
     "tailwind-merge": "^3.3.1",
     "twilio": "^5.8.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/react-slick": "^0.23.13",
     "eslint": "^9",
     "eslint-config-next": "15.3.4",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "tailwindcss": "^3.4.7",
+    "postcss": "^8.4.31",
+    "autoprefixer": "^10.4.16"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.33.5"
   }
 }
