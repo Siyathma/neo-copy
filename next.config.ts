@@ -15,7 +15,7 @@ const nextConfig = {
     optimizePackageImports: [],
   },
   // Webpack configuration for deployment
-  webpack: (config, { isServer, webpack }) => {
+  webpack: (config: any, { isServer, webpack }: { isServer: boolean; webpack: any }) => {
     // Externalize sharp completely to prevent it from being bundled
     config.externals.push('sharp');
     
@@ -33,10 +33,13 @@ const nextConfig = {
       )
     );
     
-    // Handle SVG imports
+    // Handle SVG imports as static assets (URLs) for use with Image component
     config.module.rules.push({
       test: /\.svg$/,
-      use: ['@svgr/webpack'],
+      type: 'asset',
+      generator: {
+        filename: 'static/media/[name].[hash][ext]'
+      }
     });
     
     // Ignore optional native dependencies that may cause issues in deployment

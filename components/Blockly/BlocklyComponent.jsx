@@ -1446,7 +1446,7 @@ const BlocklyComponent = (
             } rounded-l-[9999px] rounded-r-none`}
             style={{ minWidth: 120 }}
           >
-            <Image src={blocksTabIcon} alt="Blocks" className="w-5 h-5" />
+            <Image src={blocksTabIcon} alt="Blocks" width={20} height={20} className="w-5 h-5" />
             <span className="ml-1 font-bold">Blocks</span>
           </button>
 
@@ -1459,7 +1459,7 @@ const BlocklyComponent = (
             } rounded-none relative`}
             style={{ minWidth: 120 }}
           >
-            <Image src={codingIcon} alt="Code" className="w-5 h-5" />
+            <Image src={codingIcon} alt="Code" width={20} height={20} className="w-5 h-5" />
             <span className="ml-1 font-bold">Code</span>
             {codeHasBeenEdited && (
               <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white"></div>
@@ -1475,7 +1475,7 @@ const BlocklyComponent = (
             } rounded-r-full`}
             style={{ minWidth: 120 }}
           >
-            <Image src={dashboardIcon} alt="Dashboard" className="w-5 h-5" />
+            <Image src={dashboardIcon} alt="Dashboard" width={20} height={20} className="w-5 h-5" />
             <span className="ml-1 font-bold">Dashboard</span>
           </button>
         </div>
