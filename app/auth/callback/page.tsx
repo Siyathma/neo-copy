@@ -140,6 +140,7 @@ export default function OAuthCallback() {
         }, 3000);
       }
     };
+    
 
     handleOAuthCallback();
   }, [router, searchParams]);
