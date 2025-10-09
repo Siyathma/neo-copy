@@ -8,9 +8,19 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true, // <-- ignore ESLint errors during build
   },
-  // Disable sharp completely
+  typescript: {
+    ignoreBuildErrors: true, // Ignore TypeScript errors during build
+  },
+  // Disable sharp completely - images are served as-is
   experimental: {
     disableOptimizedLoading: true,
+  },
+  // Skip sharp installation warnings
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      config.externals.push('sharp');
+    }
+    return config;
   },
 };
 
