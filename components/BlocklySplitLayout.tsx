@@ -770,17 +770,17 @@ export default function BlocklySplitLayout({
         ).bluetooth;
 
         console.log(
-          "🔍 [Bluetooth] Requesting device with UART service filter..."
+          "🔍 [Bluetooth] Requesting device with name prefix filters..."
         );
 
-        // Use service UUID filter instead of name filter to show all devices with UART service
+        // Use name prefix filters to show devices - more reliable than service UUID
         bluetoothDeviceRef.current = await navBle.requestDevice({
           filters: [
-            { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] }, // Nordic UART Service
-            { namePrefix: "Neo" }, // Also show devices starting with "Neo"
-            { namePrefix: "Magicbit" }, // Also show devices starting with "Magicbit"
+            { namePrefix: "Neo" }, // Show devices starting with "Neo"
+            { namePrefix: "Magicbit" }, // Show devices starting with "Magicbit"
+            { namePrefix: "ESP32" }, // Show ESP32 devices
           ],
-          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"], // Nordic UART Service
         });
 
         bluetoothDeviceRef.current.addEventListener(
