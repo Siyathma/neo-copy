@@ -9,6 +9,7 @@ import {
 } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { getUserProgress, ensureUserDataAndGet } from "@/utils/queries";
+import { APP_BASE_URL } from "@/lib/env";
 
 type UserRegistrationData = {
   name?: string;
@@ -398,7 +399,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       await supabase.auth.signOut();
       setUserData(null);
       localStorage.clear();
-      window.location.href = "/";
+      window.location.href = "https://neo.magicbit.cc/";
     } catch (error) {
       console.error("Logout failed:", error);
     }

@@ -77,7 +77,7 @@ export default function SideNavbar({
   onDashboardClick?: () => void;
   dashboardActive?: boolean;
 }) {
-  const { registrationData, userData, updateUserData } = useUser();
+  const { registrationData, userData, updateUserData, logout } = useUser();
   const { sidebarCollapsed, setSidebarCollapsed } = useSidebar();
   const [menuOpen, setMenuOpen] = useState(false);
   const [helpMenuOpen, setHelpMenuOpen] = useState(false);
@@ -397,10 +397,8 @@ export default function SideNavbar({
     },
   ];
 
-  const handleLogout = () => {
-    updateUserData({});
-    localStorage.clear();
-    router.push(`${APP_BASE_URL}/`);
+  const handleLogout = async () => {
+    await logout();
   };
 
   // FAQ and Contact Us click handlers with useCallback
