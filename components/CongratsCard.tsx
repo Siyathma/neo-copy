@@ -231,12 +231,14 @@ export default function CongratsCard({
             <img
               src={robotImageSrc}
               alt="Congratulations"
-              className="absolute left-1/2 -translate-x-1/2"
+              className="absolute"
               style={{
-                zIndex: 3, // above animation; change if you want the opposite
+                left: "30%",
                 top: "-80px",
                 width: "200px",
                 height: "200px",
+                transform: "translateX(-50%)",
+                zIndex: 3, // above animation; change if you want the opposite
                 animation: "scalePulse 3s ease-in-out infinite",
               }}
             />
