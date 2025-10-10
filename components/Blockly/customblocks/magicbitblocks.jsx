@@ -233,15 +233,15 @@ pythonGenerator['magicbit_motor'] = block => {
   
   if (side === 'LEFT') {
     if (dir === 'BWD') {
-      return `M1_IN1.duty(${speed})\nM1_IN2.duty(0)\n`;
+      return `from machine import Pin, PWM\nM1_IN1=PWM(Pin(16), freq=500)\nM1_IN1.duty(${speed})\nM1_IN2=PWM(Pin(17), freq=500)\nM1_IN2.duty(1)\n`;
     } else {
-      return `M1_IN1.duty(0)\nM1_IN2.duty(${speed})\n`;
+      return `from machine import Pin, PWM\nM1_IN1=PWM(Pin(16), freq=500)\nM1_IN1.duty(1)\nM1_IN2=PWM(Pin(17), freq=500)\nM1_IN2.duty(${speed})\n`;
     }
   } else {
     if (dir === 'FWD') {
-      return `M2_IN1.duty(${speed})\nM2_IN2.duty(0)\n`;
+      return `from machine import Pin, PWM\nM2_IN1=PWM(Pin(18), freq=500)\nM2_IN1.duty(${speed})\nM2_IN2=PWM(Pin(19), freq=500)\nM2_IN2.duty(1)\n`;
     } else {
-      return `M2_IN1.duty(0)\nM2_IN2.duty(${speed})\n`;
+      return `from machine import Pin, PWM\nM2_IN1=PWM(Pin(18), freq=500)\nM2_IN1.duty(1)\nM2_IN2=PWM(Pin(19), freq=500)\nM2_IN2.duty(${speed})\n`;
     } 
   }
 };

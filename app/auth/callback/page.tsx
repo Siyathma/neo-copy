@@ -129,28 +129,17 @@ export default function OAuthCallback() {
 
         // Redirect all users to home page after successful Google login
         if (user) {
-          addDebug("✅ [OAuth Callback] Authentication successful for: " + user.email);
-          
-          // Store session info immediately
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('last_user_id', user.id);
-            localStorage.setItem('last_user_email', user.email || '');
-            addDebug("✅ [OAuth Callback] Cached user info in localStorage");
-          }
-          
-          setStatus("Success! Redirecting to home...");
-          addDebug("✅ [OAuth Callback] Redirecting to /home");
-          
-          // Use window.location for reliable redirect
+          addDebug(
+            "✅ [OAuth Callback] Authentication successful, redirecting to home..."
+          );
+          setStatus("Welcome! Redirecting...");
+
+          // Quick redirect to home page
+          // Minimal delay to ensure session is saved
           setTimeout(() => {
-            window.location.href = "/home";
-          }, 1500);
-        } else {
-          addDebug("❌ [OAuth Callback] No user found");
-          setStatus("Authentication failed");
-          setTimeout(() => {
-            window.location.href = "/signin?error=No user data";
-          }, 2000);
+            addDebug("✅ [OAuth Callback] Redirecting to home");
+            router.push("/home");
+          }, 500); // Reduced from 3000ms to 500ms for faster redirect
         }
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : String(err);
