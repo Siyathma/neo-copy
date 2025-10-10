@@ -194,8 +194,17 @@ async def start_ble_service():
     print("Starting BLE service...")
     
     try:
+        import ubinascii
+        
+        # Generate unique device name using MAC address
+        mac = bluetooth.BLE().config('mac')
+        mac_suffix = ubinascii.hexlify(mac[-2:]).decode('utf-8').upper()  # Last 4 hex digits
+        device_name = f"Neo-{mac_suffix}"
+        
+        print(f"Device name: {device_name}")
+        
         ble = bluetooth.BLE()
-        uart = BLEUART(ble, name="Neo")
+        uart = BLEUART(ble, name=device_name)
 
         async def analog_sensor_loop():
             """Continuously read analog pins and send data when connected"""
