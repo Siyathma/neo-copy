@@ -343,17 +343,64 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         return;
       }
 
-      console.log("🔄 [UserContext] Checking for existing session on mount...");
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session?.user) {
-        console.log(
-          "✅ [UserContext] Existing session found on mount, loading data"
+      console.log("🔄 [UserContext] Checking for existing session on mount (page reload)...");
+      
+      try {
+        // Add timeout for session check
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Session check timeout')), 5000)
         );
-        await loadUserData(session.user.id);
-      } else {
-        console.log("❌ [UserContext] No existing session found on mount");
+        
+        const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
+        const { data: { session }, error: sessionError } = result;
+        
+        console.log("🔍 [UserContext] Initial session check result:", {
+          hasSession: !!session,
+          userId: session?.user?.id,
+          error: sessionError?.message,
+        });
+        
+        if (session?.user && !sessionError) {
+          console.log("✅ [UserContext] Existing session found on mount, loading data");
+          
+          try {
+            await loadUserData(session.user.id);
+          } catch (loadError) {
+            console.error("❌ [UserContext] Failed to load data on mount:", loadError);
+            
+            // Create fallback data from session
+            const fallbackData: UserData = {
+              _id: session.user.id,
+              email: session.user.email || "",
+              name: session.user.user_metadata?.full_name || "User",
+              phone: session.user.user_metadata?.phone || "",
+              age: session.user.user_metadata?.age || 0,
+              avatar: session.user.user_metadata?.avatar || "/Avatar01.png",
+              isNewUser: true,
+              missionProgress: 0,
+              xp: 0,
+              hasCompletedMission2: false,
+              hasCompletedMission3: false,
+              createdAt: new Date().toISOString(),
+            };
+            
+            setUserData(fallbackData);
+            console.log("✅ [UserContext] Set fallback data on mount");
+            setLoading(false);
+            setCheckingAuth(false);
+          }
+        } else {
+          console.log("❌ [UserContext] No existing session found on mount");
+          setLoading(false);
+          setCheckingAuth(false);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('timeout')) {
+          console.error("❌ [UserContext] Session check timeout on mount");
+        } else {
+          console.error("❌ [UserContext] Session check error on mount:", err);
+        }
         setLoading(false);
         setCheckingAuth(false);
       }
