@@ -11,10 +11,15 @@ export default function OAuthCallback() {
 
   const addDebug = (msg: string) => {
     console.log(msg);
-    // Only log to console, don't show in UI
   };
 
   useEffect(() => {
+    // Add failsafe timeout - if stuck for more than 15 seconds, redirect
+    const failsafeTimeout = setTimeout(() => {
+      console.error("❌ [OAuth Callback] Failsafe: Stuck for 15 seconds, redirecting to signin");
+      window.location.href = "/signin?error=Authentication timeout";
+    }, 15000);
+
     const handleOAuthCallback = async () => {
       try {
         setStatus("Processing authentication...");
@@ -124,36 +129,28 @@ export default function OAuthCallback() {
 
         // Redirect all users to home page after successful Google login
         if (user) {
-          addDebug(
-            "✅ [OAuth Callback] Authentication successful, waiting for session to stabilize..."
-          );
-          setStatus("Welcome! Setting up your account...");
-
-          // Wait a bit longer for the session to be fully established
-          // This prevents race conditions with BasicAuthGuard
-          setTimeout(async () => {
-            try {
-              // Double-check that session is still valid
-              const { data: sessionCheck } = await supabase.auth.getSession();
-              if (sessionCheck?.session?.user) {
-                addDebug(
-                  "✅ [OAuth Callback] Session confirmed, redirecting to home"
-                );
-                setStatus("Welcome! Redirecting to home...");
-                router.push("/home");
-              } else {
-                addDebug(
-                  "❌ [OAuth Callback] Session lost during wait, redirecting to signin"
-                );
-                router.push("/signin?error=Session expired during setup");
-              }
-            } catch (error) {
-              addDebug(
-                "❌ [OAuth Callback] Error during session check: " + error
-              );
-              router.push("/signin?error=Authentication setup failed");
-            }
-          }, 3000); // Increased from 1000ms to 3000ms
+          addDebug("✅ [OAuth Callback] Authentication successful for: " + user.email);
+          
+          // Store session info immediately
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('last_user_id', user.id);
+            localStorage.setItem('last_user_email', user.email || '');
+            addDebug("✅ [OAuth Callback] Cached user info in localStorage");
+          }
+          
+          setStatus("Success! Redirecting to home...");
+          addDebug("✅ [OAuth Callback] Redirecting to /home");
+          
+          // Use window.location for reliable redirect
+          setTimeout(() => {
+            window.location.href = "/home";
+          }, 1500);
+        } else {
+          addDebug("❌ [OAuth Callback] No user found");
+          setStatus("Authentication failed");
+          setTimeout(() => {
+            window.location.href = "/signin?error=No user data";
+          }, 2000);
         }
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : String(err);
@@ -166,7 +163,11 @@ export default function OAuthCallback() {
       }
     };
 
-    handleOAuthCallback();
+    handleOAuthCallback().finally(() => {
+      clearTimeout(failsafeTimeout);
+    });
+
+    return () => clearTimeout(failsafeTimeout);
   }, [router, searchParams]);
 
   return (
@@ -175,6 +176,7 @@ export default function OAuthCallback() {
         <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-6"></div>
         <h1 className="text-2xl font-bold text-gray-800 mb-2">BuddyNeo</h1>
         <p className="text-gray-600 text-lg">{status}</p>
+        <p className="text-gray-400 text-sm mt-4">Please wait while we set up your account...</p>
       </div>
     </div>
   );
