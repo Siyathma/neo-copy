@@ -345,6 +345,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
       console.log("🔄 [UserContext] Checking for existing session on mount (page reload)...");
       
+      // Check localStorage for session token
+      const storedToken = typeof window !== 'undefined' ? localStorage.getItem('supabase.auth.token') : null;
+      console.log("🔍 [UserContext] Stored session token:", storedToken ? 'exists' : 'not found');
+      
       try {
         // Add timeout for session check
         const sessionPromise = supabase.auth.getSession();
@@ -358,14 +362,28 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.log("🔍 [UserContext] Initial session check result:", {
           hasSession: !!session,
           userId: session?.user?.id,
+          expiresAt: session?.expires_at,
           error: sessionError?.message,
         });
         
         if (session?.user && !sessionError) {
           console.log("✅ [UserContext] Existing session found on mount, loading data");
           
+          // Store session info for future reloads
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('last_user_id', session.user.id);
+            localStorage.setItem('last_user_email', session.user.email || '');
+            console.log("✅ [UserContext] Session info cached in localStorage");
+          }
+          
           try {
-            await loadUserData(session.user.id);
+            // Try to load user data with reduced timeout
+            const loadPromise = loadUserData(session.user.id);
+            const loadTimeout = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('Load timeout')), 10000)
+            );
+            
+            await Promise.race([loadPromise, loadTimeout]);
           } catch (loadError) {
             console.error("❌ [UserContext] Failed to load data on mount:", loadError);
             
@@ -392,6 +410,13 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           }
         } else {
           console.log("❌ [UserContext] No existing session found on mount");
+          
+          // Check if we have cached user ID - try to restore
+          const cachedUserId = typeof window !== 'undefined' ? localStorage.getItem('last_user_id') : null;
+          if (cachedUserId) {
+            console.log("⚠️ [UserContext] Found cached user ID, but no session - user needs to re-login");
+          }
+          
           setLoading(false);
           setCheckingAuth(false);
         }
