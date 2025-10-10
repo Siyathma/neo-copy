@@ -407,23 +407,41 @@ export default function HomePage() {
   useEffect(() => {
     const fetchMissionData = async () => {
       try {
+        console.log("🔄 [Home] Fetching mission data...");
+        console.log("🔍 [Home] User data available:", {
+          hasUserData: !!userData,
+          userId: userData?._id,
+          currentMission: userData?.missionProgress,
+        });
+        
         const allMissions = await getAllMissionsMeta();
+        
+        console.log("🔍 [Home] Missions fetched:", allMissions.length);
+        
         if (allMissions.length > 0) {
           setTotalMissions(allMissions.length);
+          console.log(`✅ [Home] Set total missions to ${allMissions.length}`);
 
           // Get next mission ID dynamically
           const currentMission = userData?.missionProgress || 0;
           const nextId = await getNextMissionId(currentMission);
           setNextMissionId(nextId);
+          console.log(`✅ [Home] Next mission ID: ${nextId || 'none (all complete)'}`);
+        } else {
+          console.warn("⚠️ [Home] No missions found in database, using defaults");
         }
       } catch (error) {
-        console.error("Error fetching mission data:", error);
+        console.error("❌ [Home] Error fetching mission data:", error);
         // Keep default values on error
+        setTotalMissions(5); // Fallback
       }
     };
 
     if (userData) {
+      console.log("🔄 [Home] User data available, fetching missions");
       fetchMissionData();
+    } else {
+      console.log("⚠️ [Home] Waiting for user data...");
     }
   }, [userData?._id]); // Only re-run when user changes, not on every userData update
 

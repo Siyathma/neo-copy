@@ -72,9 +72,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
       });
 
-      // Add timeout wrapper to prevent infinite loading (45 seconds total)
+      // Add timeout wrapper to prevent infinite loading (reduced to 15 seconds)
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("User data load timeout")), 45000)
+        setTimeout(() => reject(new Error("User data load timeout")), 15000)
       );
 
       const dataPromise = ensureUserDataAndGet(existingUid);
@@ -170,28 +170,30 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         );
       }
 
+      console.log("✅ [UserContext] Setting user data:", basicUserData);
       setUserData(basicUserData);
       setLoading(false);
       setCheckingAuth(false);
+      console.log("✅ [UserContext] User data load complete");
     } catch (error) {
       console.error("❌ [UserContext] User data load failed:", error);
+      console.log("⚠️ [UserContext] Attempting to create fallback user data");
 
-      // Handle timeout specifically
-      if (error instanceof Error && error.message.includes("timeout")) {
-        console.log("⚠️ [UserContext] Timeout detected, setting fallback data");
-
+      try {
         // Get user info for fallback
         const {
           data: { user },
         } = await supabase.auth.getUser();
+        
         if (user) {
+          console.log("✅ [UserContext] Got auth user, creating fallback data");
           const fallbackData: UserData = {
             _id: user.id,
             email: user.email || "",
-            name: user.user_metadata?.full_name || "",
+            name: user.user_metadata?.full_name || "User",
             phone: user.user_metadata?.phone || "",
             age: user.user_metadata?.age || 0,
-            avatar: user.user_metadata?.avatar || "",
+            avatar: user.user_metadata?.avatar || "/Avatar01.png",
             isNewUser: true,
             missionProgress: 0,
             xp: 0,
@@ -201,10 +203,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           };
 
           setUserData(fallbackData);
-          console.log(
-            "✅ [UserContext] Set fallback data to prevent infinite loading"
-          );
+          console.log("✅ [UserContext] Set fallback data to prevent infinite loading:", fallbackData);
+        } else {
+          console.error("❌ [UserContext] No auth user found for fallback");
         }
+      } catch (fallbackError) {
+        console.error("❌ [UserContext] Failed to create fallback data:", fallbackError);
       }
 
       setLoading(false);
@@ -218,7 +222,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     let signedInEventFired = false;
     let isLoadingUserData = false; // Guard to prevent duplicate calls
     let retryCount = 0; // Circuit breaker to prevent infinite retries
-    const maxRetries = 3;
+    const maxRetries = 1; // Reduced from 3 to 1 - fail fast
 
     // Listen for auth state changes
     const { data: sub } = supabase.auth.onAuthStateChange(
@@ -233,9 +237,26 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         if (event === "SIGNED_IN" && session?.user) {
           // Circuit breaker - stop retrying after max attempts
           if (retryCount >= maxRetries) {
-            console.error(
-              "❌ [UserContext] Max retries reached, stopping auth attempts"
-            );
+            console.error("❌ [UserContext] Max retries reached, creating fallback data");
+            
+            // Create minimal user data from session to show UI
+            const fallbackData: UserData = {
+              _id: session.user.id,
+              email: session.user.email || "",
+              name: session.user.user_metadata?.full_name || "User",
+              phone: session.user.user_metadata?.phone || "",
+              age: session.user.user_metadata?.age || 0,
+              avatar: session.user.user_metadata?.avatar || "/Avatar01.png",
+              isNewUser: true,
+              missionProgress: 0,
+              xp: 0,
+              hasCompletedMission2: false,
+              hasCompletedMission3: false,
+              createdAt: new Date().toISOString(),
+            };
+            
+            setUserData(fallbackData);
+            console.log("✅ [UserContext] Fallback user data set:", fallbackData);
             setLoading(false);
             setCheckingAuth(false);
             return;
@@ -273,10 +294,17 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           console.log(
             "✅ [UserContext] SIGNED_IN event detected, loading user data with session from event..."
           );
-          // Use the uid from the event session to avoid calling getSession() again
-          await loadUserData(session.user.id);
-          isLoadingUserData = false; // Reset guard after completion
-          retryCount = 0; // Reset retry counter on success
+          
+          try {
+            // Use the uid from the event session to avoid calling getSession() again
+            await loadUserData(session.user.id);
+            isLoadingUserData = false; // Reset guard after completion
+            retryCount = 0; // Reset retry counter on success
+          } catch (loadError) {
+            console.error("❌ [UserContext] Failed to load user data:", loadError);
+            isLoadingUserData = false;
+            // Don't retry - will be caught by max retries
+          }
         }
 
         if (event === "SIGNED_OUT") {

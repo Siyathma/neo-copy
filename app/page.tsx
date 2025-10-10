@@ -14,14 +14,66 @@ export default function Home() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Handle OAuth errors from URL parameters
+  // Check if user is already logged in and redirect to /home
   useEffect(() => {
+    checkExistingSession();
+    
+    // Failsafe: If still checking after 10 seconds, show login page
+    const failsafeTimeout = setTimeout(() => {
+      if (checkingAuth) {
+        console.error("❌ [Home] Failsafe triggered: Session check took too long (10s)");
+        console.log("⚠️ [Home] Showing login page");
+        setCheckingAuth(false);
+      }
+    }, 10000);
+    
+    // Handle OAuth errors from URL parameters
     const errorParam = searchParams.get('error');
     if (errorParam) {
+      console.error("❌ [Home] OAuth error:", decodeURIComponent(errorParam));
       setError(decodeURIComponent(errorParam));
     }
-  }, [searchParams]);
+    
+    return () => clearTimeout(failsafeTimeout);
+  }, [searchParams, checkingAuth]);
+
+  const checkExistingSession = async () => {
+    try {
+      console.log("🔍 [Home] Checking for existing session...");
+      
+      // Add timeout to prevent infinite loading
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Session check timeout')), 3000)  // Reduced to 3s
+      );
+      
+      const sessionPromise = supabase.auth.getSession();
+      
+      const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
+      const { data: { session }, error: sessionError } = result;
+      
+      console.log("🔍 [Home] Session check:", {
+        hasSession: !!session,
+        userId: session?.user?.id,
+        email: session?.user?.email,
+        error: sessionError?.message,
+      });
+      
+      // REMOVED AUTO-REDIRECT - User requested this
+      // Just show login page whether logged in or not
+      console.log("🔍 [Home] Showing login page (auto-redirect disabled)");
+      setCheckingAuth(false);
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('timeout')) {
+        console.error("❌ [Home] Session check timeout after 3 seconds");
+      } else {
+        console.error("❌ [Home] Session check error:", err);
+      }
+      // Show login page anyway
+      setCheckingAuth(false);
+    }
+  };
 
 
   const handleGoogleLogin = async () => {
@@ -46,28 +98,56 @@ export default function Home() {
 
 
 
-// Removed Google OAuth button from this page per requirements
 // Email/password login using Supabase Auth 
 async function handleLogin(e: React.FormEvent) {
   e.preventDefault();
   setError(null);
   setLoading(true);
 
-  const {  error } = await supabase.auth.signInWithPassword({
+  console.log("🔐 [Home] Attempting login with email:", email);
+
+  const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
+  });
+
+  console.log("🔍 [Home] Login response:", {
+    hasData: !!data,
+    hasUser: !!data?.user,
+    hasSession: !!data?.session,
+    error: error?.message,
   });
 
   setLoading(false);
 
   if (error) {
-    // e.g. "Invalid login credentials"
+    console.error("❌ [Home] Login error:", error);
     setError(error.message);
     return;
   }
-  router.push("/home");
+
+  if (data?.user) {
+    console.log("✅ [Home] Login successful, redirecting to /home");
+    // Use window.location for more reliable redirect
+    window.location.href = "/home";
+  } else {
+    console.error("❌ [Home] No user data in response");
+    setError("Login failed - no user data");
+  }
 }
 
+
+  // Show loading while checking auth
+  if (checkingAuth) {
+    return (
+      <div className="flex w-screen h-screen items-center justify-center bg-[#F8F9FC]">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#00AEEF] mx-auto mb-4"></div>
+          <p className="text-lg text-[#222E3A]">Checking session...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-screen h-screen overflow-hidden">
