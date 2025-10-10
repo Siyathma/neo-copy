@@ -400,7 +400,7 @@ export default function SideNavbar({
   const handleLogout = () => {
     updateUserData({});
     localStorage.clear();
-    router.push(`${APP_BASE_URL}/`);
+    router.push("/");
   };
 
   // FAQ and Contact Us click handlers with useCallback
