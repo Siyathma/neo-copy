@@ -18,11 +18,17 @@ export default function BasicAuthGuard({
   const checkAuth = async () => {
     try {
       console.log("🔄 [BasicAuthGuard] Checking authentication...");
+      console.log("🔍 [BasicAuthGuard] Supabase client status:", {
+        isDefined: !!supabase,
+        hasAuth: !!supabase?.auth,
+        url: process.env.NEXT_PUBLIC_SUPABASE_URL ? "Set" : "MISSING",
+        key: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? "Set" : "MISSING",
+      });
 
-      // Add timeout to prevent hanging (Supabase can be slow in production)
+      // Add timeout to prevent hanging (Supabase can be slow in production, especially AWS Amplify)
       const timeoutPromise = new Promise(
         (_, reject) =>
-          setTimeout(() => reject(new Error("Auth check timeout")), 10000) // Reduced from 60s to 10s
+          setTimeout(() => reject(new Error("Auth check timeout")), 30000) // 30s for AWS Amplify
       );
 
       const authPromise = supabase.auth.getUser();
@@ -82,12 +88,12 @@ export default function BasicAuthGuard({
     const runAuthCheck = async () => {
       await checkAuth();
 
-      // Failsafe: If still checking after 4 seconds, force resolution
+      // Failsafe: If still checking after 15 seconds, force resolution (increased for AWS Amplify)
       setTimeout(async () => {
         if (!mounted) return;
 
         console.warn(
-          "⚠️ [BasicAuthGuard] Auth check timeout after 4s, forcing state resolution"
+          "⚠️ [BasicAuthGuard] Auth check timeout after 15s, forcing state resolution"
         );
         try {
           const {
@@ -111,7 +117,7 @@ export default function BasicAuthGuard({
             window.location.replace(redirectTo);
           }
         }
-      }, 4000); // Reduced from 6000ms to 4000ms
+      }, 15000); // 15s for AWS Amplify cold starts
     };
 
     runAuthCheck();
