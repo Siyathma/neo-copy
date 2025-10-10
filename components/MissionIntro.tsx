@@ -136,7 +136,7 @@ export default function MissionIntro({
       {/* Mission Started Overlay */}
       {missionStarted && (
         <div
-          className="fixed inset-0 flex items-center justify-center z-[60]"
+          className="fixed inset-0 flex items-center justify-center z-[9999]"
           style={{ backgroundColor: "rgba(0, 0, 0, 0.9)" }}
         >
           <div className="text-center text-white px-4">

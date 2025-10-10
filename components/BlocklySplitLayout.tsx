@@ -429,7 +429,7 @@ export default function BlocklySplitLayout({
   useEffect(() => {
     if (isConnected && connectionStatus === "connected") {
       console.log("🔋 [Battery] Setting up battery monitoring on pin 34");
-      
+
       // Listen for analog sensor data from pin 34
       const handleBatteryData = (e: Event) => {
         const customEvent = e as CustomEvent<{
@@ -438,34 +438,42 @@ export default function BlocklySplitLayout({
           pin?: number;
         }>;
         const detail = customEvent?.detail || {};
-        
+
         // Check if this is analog data from pin 34 (battery pin)
         if (detail.sensor === "analog" && detail.pin === 34) {
           // Simple linear conversion: 0-4095 → 0-100%
           const analogValue = detail.value;
           const batteryPercentage = Math.round((analogValue / 4095) * 100);
-          
+
           // Add to array of last 20 values
           batteryValuesRef.current.push(batteryPercentage);
-          
+
           // Keep only last 20 values
           if (batteryValuesRef.current.length > 20) {
             batteryValuesRef.current.shift(); // Remove oldest value
           }
-          
+
           // Calculate average of last 20 values
-          const sum = batteryValuesRef.current.reduce((acc, val) => acc + val, 0);
+          const sum = batteryValuesRef.current.reduce(
+            (acc, val) => acc + val,
+            0
+          );
           const average = Math.round(sum / batteryValuesRef.current.length);
-          
-          console.log(`🔋 [Battery] Pin 34: ${analogValue}, Current: ${batteryPercentage}%, Average (${batteryValuesRef.current.length} values): ${average}%`);
+
+          console.log(
+            `🔋 [Battery] Pin 34: ${analogValue}, Current: ${batteryPercentage}%, Average (${batteryValuesRef.current.length} values): ${average}%`
+          );
           setBatteryLevel(average);
         }
       };
-      
+
       window.addEventListener("sensorData", handleBatteryData as EventListener);
       return () => {
         console.log("🔋 [Battery] Removing battery monitoring");
-        window.removeEventListener("sensorData", handleBatteryData as EventListener);
+        window.removeEventListener(
+          "sensorData",
+          handleBatteryData as EventListener
+        );
       };
     } else {
       // Set to 0% when disconnected and clear history
@@ -749,16 +757,22 @@ export default function BlocklySplitLayout({
           navigator as unknown as {
             bluetooth: {
               requestDevice: (options: {
-                filters?: Array<{ name?: string; namePrefix?: string; services?: string[] }>;
+                filters?: Array<{
+                  name?: string;
+                  namePrefix?: string;
+                  services?: string[];
+                }>;
                 acceptAllDevices?: boolean;
                 optionalServices: string[];
               }) => Promise<BluetoothDevice>;
             };
           }
         ).bluetooth;
-        
-        console.log("🔍 [Bluetooth] Requesting device with UART service filter...");
-        
+
+        console.log(
+          "🔍 [Bluetooth] Requesting device with UART service filter..."
+        );
+
         // Use service UUID filter instead of name filter to show all devices with UART service
         bluetoothDeviceRef.current = await navBle.requestDevice({
           filters: [
@@ -1190,7 +1204,7 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
         />
         {/* Countdown Overlay on MissionIntro */}
         {showCountdown && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center">
             <div className="absolute inset-0 bg-black opacity-85" />
             <CountdownTimer onGo={handleCountdownGo} />
           </div>
@@ -1582,7 +1596,7 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
 
         {/* MCQ Modal */}
         {showMCQ && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center">
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center">
             {/* Backdrop - click to dismiss */}
             <div
               className="absolute inset-0 bg-black opacity-50 cursor-pointer"
@@ -1633,7 +1647,7 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
 
         {/* Step Success Card */}
         {showNice && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center">
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center">
             <div className="absolute inset-0 bg-black opacity-50" />
             <div className="relative z-10">
               {(() => {
@@ -1672,7 +1686,7 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
 
         {/* Step Retry Card */}
         {showDontWorry && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center">
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center">
             <div className="absolute inset-0 bg-black opacity-50" />
             <div className="relative z-10">
               {(() => {

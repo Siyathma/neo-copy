@@ -17,7 +17,7 @@ export default function USBDebugStepsPopup({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
@@ -39,18 +39,15 @@ export default function USBDebugStepsPopup({
             </button>
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg border-2 border-white border-opacity-30">
-                <svg
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="#3B82F6"
-                >
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="#3B82F6">
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                 </svg>
               </div>
               <div>
                 <h3 className="text-xl font-bold text-white">Debug Steps</h3>
-                <p className="text-blue-100 text-sm font-medium">Troubleshoot USB Connection</p>
+                <p className="text-blue-100 text-sm font-medium">
+                  Troubleshoot USB Connection
+                </p>
               </div>
             </div>
           </div>
@@ -93,9 +90,12 @@ export default function USBDebugStepsPopup({
                   1
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Check USB Cable</h3>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">
+                    Check USB Cable
+                  </h3>
                   <p className="text-gray-600 text-xs">
-                    Make sure your USB cable is properly connected and not damaged.
+                    Make sure your USB cable is properly connected and not
+                    damaged.
                   </p>
                 </div>
               </div>
@@ -106,9 +106,12 @@ export default function USBDebugStepsPopup({
                   2
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Install USB Drivers</h3>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">
+                    Install USB Drivers
+                  </h3>
                   <p className="text-gray-600 text-xs">
-                    Check that USB drivers are installed and device is recognized by your computer.
+                    Check that USB drivers are installed and device is
+                    recognized by your computer.
                   </p>
                 </div>
               </div>
@@ -119,7 +122,9 @@ export default function USBDebugStepsPopup({
                   3
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Install Firmware</h3>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">
+                    Install Firmware
+                  </h3>
                   <p className="text-gray-600 text-xs">
                     Your device may need firmware installation to work properly.
                   </p>

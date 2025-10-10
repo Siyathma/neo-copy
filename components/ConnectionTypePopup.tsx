@@ -15,20 +15,15 @@ export default function ConnectionTypePopup({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden border-2 border-blue-300">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-5 flex items-center justify-between relative">
           <div className="flex items-center gap-3">
             {/* Power Up Icon */}
             <div className="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-md">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="#3B82F6"
-              >
-                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="#3B82F6">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
               </svg>
             </div>
             <h3 className="text-2xl font-bold text-white">Select Connection</h3>
@@ -81,8 +76,12 @@ export default function ConnectionTypePopup({
               </svg>
             </div>
             <div className="flex-1 text-left">
-              <h4 className="text-xl font-bold text-gray-900 mb-1">Bluetooth</h4>
-              <p className="text-sm text-gray-600">Wireless connection to your device</p>
+              <h4 className="text-xl font-bold text-gray-900 mb-1">
+                Bluetooth
+              </h4>
+              <p className="text-sm text-gray-600">
+                Wireless connection to your device
+              </p>
             </div>
           </button>
 
@@ -110,7 +109,9 @@ export default function ConnectionTypePopup({
             </div>
             <div className="flex-1 text-left">
               <h4 className="text-xl font-bold text-gray-900 mb-1">USB</h4>
-              <p className="text-sm text-gray-600">Wired connection via USB cable</p>
+              <p className="text-sm text-gray-600">
+                Wired connection via USB cable
+              </p>
             </div>
           </button>
         </div>

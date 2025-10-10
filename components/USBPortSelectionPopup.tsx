@@ -22,8 +22,20 @@ export default function USBPortSelectionPopup({
   const [currentSlide, setCurrentSlide] = useState(0);
   //gif size
   const gifs = [
-    { src: "/usb connect.gif", alt: "USB Connection Guide", step: "Step 1: Connect USB cable to your Neo device", width: 500, height: 300 },
-    { src: "/usb connection.gif", alt: "USB Connection Process", step: "Step 2: Select your device from the port list", width: 500, height: 300 }
+    {
+      src: "/usb connect.gif",
+      alt: "USB Connection Guide",
+      step: "Step 1: Connect USB cable to your Neo device",
+      width: 500,
+      height: 300,
+    },
+    {
+      src: "/usb connection.gif",
+      alt: "USB Connection Process",
+      step: "Step 2: Select your device from the port list",
+      width: 500,
+      height: 300,
+    },
   ];
 
   const nextSlide = () => {
@@ -37,7 +49,7 @@ export default function USBPortSelectionPopup({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
@@ -59,19 +71,18 @@ export default function USBPortSelectionPopup({
             </button>
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg border-2 border-white border-opacity-30">
-                <svg
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="#3B82F6"
-                >
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="#3B82F6">
                   <path d="M4 8h16l-2 8H6l-2-8z" />
                   <path d="M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                 </svg>
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">USB Serial Port</h3>
-                <p className="text-blue-100 text-sm font-medium">Select USB Device</p>
+                <h3 className="text-xl font-bold text-white">
+                  USB Serial Port
+                </h3>
+                <p className="text-blue-100 text-sm font-medium">
+                  Select USB Device
+                </p>
               </div>
             </div>
           </div>
@@ -106,7 +117,7 @@ export default function USBPortSelectionPopup({
             {/* GIF Slider */}
             <div className="relative">
               <div className="flex justify-center">
-                <Image 
+                <Image
                   src={gifs[currentSlide].src}
                   alt={gifs[currentSlide].alt}
                   width={gifs[currentSlide].width}
@@ -115,25 +126,39 @@ export default function USBPortSelectionPopup({
                   unoptimized
                 />
               </div>
-              
+
               {/* Navigation Arrows */}
               {currentSlide > 0 && (
                 <button
                   onClick={prevSlide}
                   className="absolute left-1 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-blue-500 bg-opacity-90 hover:bg-opacity-100 text-white rounded-full flex items-center justify-center transition-all shadow-lg"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                  >
                     <path d="M15 18l-6-6 6-6" />
                   </svg>
                 </button>
               )}
-              
+
               {currentSlide < gifs.length - 1 && (
                 <button
                   onClick={nextSlide}
                   className="absolute right-1 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-blue-500 bg-opacity-90 hover:bg-opacity-100 text-white rounded-full flex items-center justify-center transition-all shadow-lg"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                  >
                     <path d="M9 18l6-6-6-6" />
                   </svg>
                 </button>
@@ -147,7 +172,7 @@ export default function USBPortSelectionPopup({
                   key={index}
                   onClick={() => setCurrentSlide(index)}
                   className={`w-2 h-2 rounded-full transition-all ${
-                    index === currentSlide ? 'bg-blue-500' : 'bg-gray-300'
+                    index === currentSlide ? "bg-blue-500" : "bg-gray-300"
                   }`}
                 />
               ))}

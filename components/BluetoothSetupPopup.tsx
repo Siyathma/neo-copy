@@ -18,7 +18,7 @@ export default function BluetoothSetupPopup({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-5 flex items-center justify-between border-b-2 border-blue-300">
@@ -50,7 +50,9 @@ export default function BluetoothSetupPopup({
               </div>
               <div>
                 <h3 className="text-xl font-bold text-white">Bluetooth</h3>
-                <p className="text-blue-100 text-sm font-medium">Select Bluetooth Device</p>
+                <p className="text-blue-100 text-sm font-medium">
+                  Select Bluetooth Device
+                </p>
               </div>
             </div>
           </div>
@@ -81,15 +83,16 @@ export default function BluetoothSetupPopup({
                 Choose your Neo device from the available Bluetooth devices.
               </p>
               <p className="text-gray-700 text-sm leading-relaxed">
-                When you click 'Scan for Devices', your browser will show a native Bluetooth pairing dialog like this:
+                When you click 'Scan for Devices', your browser will show a
+                native Bluetooth pairing dialog like this:
               </p>
             </div>
 
             {/* Device Image */}
             <div className="flex justify-center">
-              <Image 
-                src="/device.png" 
-                alt="Neo Device" 
+              <Image
+                src="/device.png"
+                alt="Neo Device"
                 width={200}
                 height={133}
                 className="max-w-[220px] h-auto rounded-lg shadow-lg"

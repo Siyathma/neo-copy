@@ -24,12 +24,12 @@ export default function DebugStepsPopup({
       onFirmwareInstall();
     } else {
       // Fallback: navigate to firmware install page
-      router.push('/firmware-install');
+      router.push("/firmware-install");
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
@@ -51,12 +51,7 @@ export default function DebugStepsPopup({
             </button>
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg border-2 border-white border-opacity-30">
-                <svg
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="#3B82F6"
-                >
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="#3B82F6">
                   <circle cx="12" cy="12" r="5" />
                   <path d="M12 1v6m0 6v6" />
                   <path d="m21 12-6 0m-6 0-6 0" />
@@ -64,7 +59,9 @@ export default function DebugStepsPopup({
               </div>
               <div>
                 <h3 className="text-xl font-bold text-white">Debug Steps</h3>
-                <p className="text-blue-100 text-sm font-medium">Troubleshoot Connection</p>
+                <p className="text-blue-100 text-sm font-medium">
+                  Troubleshoot Connection
+                </p>
               </div>
             </div>
           </div>
@@ -95,7 +92,8 @@ export default function DebugStepsPopup({
                 Can't see your device?
               </h2>
               <p className="text-gray-600 text-sm">
-                Follow these debug steps to troubleshoot your Bluetooth connection:
+                Follow these debug steps to troubleshoot your Bluetooth
+                connection:
               </p>
             </div>
 
@@ -107,9 +105,12 @@ export default function DebugStepsPopup({
                   1
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Check Device Power</h3>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">
+                    Check Device Power
+                  </h3>
                   <p className="text-gray-600 text-xs">
-                    Make sure your Neo device is powered on and the LED is blinking.
+                    Make sure your Neo device is powered on and the LED is
+                    blinking.
                   </p>
                 </div>
               </div>
@@ -120,9 +121,12 @@ export default function DebugStepsPopup({
                   2
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Enable Bluetooth</h3>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">
+                    Enable Bluetooth
+                  </h3>
                   <p className="text-gray-600 text-xs">
-                    Check that Bluetooth is enabled on your computer and device is in pairing mode.
+                    Check that Bluetooth is enabled on your computer and device
+                    is in pairing mode.
                   </p>
                 </div>
               </div>
@@ -133,7 +137,9 @@ export default function DebugStepsPopup({
                   3
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">Install Firmware</h3>
+                  <h3 className="font-semibold text-gray-800 mb-1 text-sm">
+                    Install Firmware
+                  </h3>
                   <p className="text-gray-600 text-xs">
                     Your device may need firmware installation to work properly.
                   </p>

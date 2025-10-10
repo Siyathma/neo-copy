@@ -20,7 +20,7 @@ export default function FirmwareInstallPopup({
   const [installationComplete, setInstallationComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState("");
   const [selectedPort, setSelectedPort] = useState<string | null>(null);
   const [availablePorts, setAvailablePorts] = useState<string[]>([]);
   const portRef = useRef<unknown>(null);
@@ -31,29 +31,33 @@ export default function FirmwareInstallPopup({
     setIsInstalling(true);
     setError(null);
     setProgress(0);
-    setStatus('Preparing installation...');
-    
+    setStatus("Preparing installation...");
+
     try {
       // Use the real firmware installer function from settings page
-      const result = await firmwareInstaller(portRef, (progressPercent: number, statusMessage: string) => {
-        setProgress(progressPercent);
-        setStatus(statusMessage);
-      });
+      const result = await firmwareInstaller(
+        portRef,
+        (progressPercent: number, statusMessage: string) => {
+          setProgress(progressPercent);
+          setStatus(statusMessage);
+        }
+      );
 
       setInstallationComplete(true);
-      setStatus('Installation completed successfully!');
-      
+      setStatus("Installation completed successfully!");
     } catch (err) {
-      console.error('Firmware installation failed:', err);
-      setError(err instanceof Error ? err.message : 'Firmware installation failed');
-      setStatus('Installation failed');
+      console.error("Firmware installation failed:", err);
+      setError(
+        err instanceof Error ? err.message : "Firmware installation failed"
+      );
+      setStatus("Installation failed");
     } finally {
       setIsInstalling(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
@@ -78,8 +82,12 @@ export default function FirmwareInstallPopup({
                 <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white">Install Firmware</h3>
-                <p className="text-blue-100 text-sm">Setup your device for programming</p>
+                <h3 className="text-lg font-bold text-white">
+                  Install Firmware
+                </h3>
+                <p className="text-blue-100 text-sm">
+                  Setup your device for programming
+                </p>
               </div>
             </div>
           </div>
@@ -110,14 +118,16 @@ export default function FirmwareInstallPopup({
                 {/* Left Column: Port List Image */}
                 <div className="flex justify-center">
                   <div className="text-center">
-                    <Image 
-                      src="/port.png" 
-                      alt="Port Selection Dialog" 
+                    <Image
+                      src="/port.png"
+                      alt="Port Selection Dialog"
                       width={450}
                       height={300}
                       className="rounded-lg shadow-sm"
                     />
-                    <p className="text-xs text-gray-600 mt-1">Port Selection Dialog</p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Port Selection Dialog
+                    </p>
                   </div>
                 </div>
 
@@ -138,9 +148,12 @@ export default function FirmwareInstallPopup({
                     </svg>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-red-800 mb-1">MicroPython wasn't detected</h4>
+                    <h4 className="font-semibold text-red-800 mb-1">
+                      MicroPython wasn't detected
+                    </h4>
                     <p className="text-red-700 text-sm">
-                      Install firmware via USB to continue programming your device
+                      Install firmware via USB to continue programming your
+                      device
                     </p>
                   </div>
                 </div>
@@ -164,7 +177,9 @@ export default function FirmwareInstallPopup({
                     </svg>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-red-800 mb-1 text-sm">Installation Error</h4>
+                    <h4 className="font-semibold text-red-800 mb-1 text-sm">
+                      Installation Error
+                    </h4>
                     <p className="text-red-700 text-xs">{error}</p>
                   </div>
                 </div>
@@ -174,7 +189,9 @@ export default function FirmwareInstallPopup({
               {status && (
                 <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-blue-800">Status</span>
+                    <span className="text-sm font-medium text-blue-800">
+                      Status
+                    </span>
                     {progress > 0 && (
                       <span className="text-sm font-medium text-blue-600">
                         {Math.round(progress)}%
@@ -182,7 +199,7 @@ export default function FirmwareInstallPopup({
                     )}
                   </div>
                   <div className="w-full bg-blue-100 rounded-full h-2 mb-2">
-                    <div 
+                    <div
                       className="bg-blue-600 h-2 rounded-full transition-all duration-300 ease-out"
                       style={{ width: `${progress}%` }}
                     />
@@ -218,7 +235,7 @@ export default function FirmwareInstallPopup({
                   onClose();
                   setInstallationComplete(false);
                   setProgress(0);
-                  setStatus('');
+                  setStatus("");
                 }}
                 className="w-full px-4 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 transition-all duration-200 font-bold shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
               >
@@ -250,9 +267,28 @@ export default function FirmwareInstallPopup({
                 {isInstalling ? (
                   <>
                     <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" strokeDasharray="31.416" strokeDashoffset="31.416">
-                        <animate attributeName="stroke-dasharray" dur="2s" values="0 31.416;15.708 15.708;0 31.416" repeatCount="indefinite"/>
-                        <animate attributeName="stroke-dashoffset" dur="2s" values="0;-15.708;-31.416" repeatCount="indefinite"/>
+                      <circle
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                        fill="none"
+                        strokeDasharray="31.416"
+                        strokeDashoffset="31.416"
+                      >
+                        <animate
+                          attributeName="stroke-dasharray"
+                          dur="2s"
+                          values="0 31.416;15.708 15.708;0 31.416"
+                          repeatCount="indefinite"
+                        />
+                        <animate
+                          attributeName="stroke-dashoffset"
+                          dur="2s"
+                          values="0;-15.708;-31.416"
+                          repeatCount="indefinite"
+                        />
                       </circle>
                     </svg>
                     Installing...

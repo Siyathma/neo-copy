@@ -23,7 +23,7 @@ export default function ReportCard({
       className="fixed inset-0 flex items-center justify-center"
       style={{
         backgroundColor: "rgba(0, 0, 0, 0.5)",
-        zIndex: 70,
+        zIndex: 9999,
       }}
     >
       <motion.div
@@ -34,7 +34,7 @@ export default function ReportCard({
         style={{
           width: 500,
           position: "relative",
-          zIndex: 80,
+          zIndex: 10000,
           maxHeight: "90vh",
         }}
       >

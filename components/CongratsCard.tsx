@@ -86,7 +86,7 @@ export default function CongratsCard({
         className="fixed inset-0 flex items-center justify-center"
         style={{
           backgroundColor: "rgba(0, 0, 0, 0.5)",
-          zIndex: 70,
+          zIndex: 9999,
         }}
       >
         {/* Floating Coins Animation */}
@@ -114,7 +114,7 @@ export default function CongratsCard({
                   left: window.innerWidth < 768 ? "35%" : "44%", // start more left on mobile
                   width: 100, // increased from 64 to 96
                   height: 100, // increased from 64 to 96
-                  zIndex: 75,
+                  zIndex: 10000,
                 }}
               >
                 {/* Lottie coin animation */}
@@ -176,7 +176,7 @@ export default function CongratsCard({
           style={{
             width: 500,
             position: "relative",
-            zIndex: 80,
+            zIndex: 10000,
             maxHeight: "90vh",
           }}
         >

@@ -14,11 +14,11 @@ export default function LearningMaterialsPopup({
 }: LearningMaterialsPopupProps) {
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
       style={{
         backgroundColor: "rgba(0, 0, 0, 0.6)",
         backdropFilter: "blur(8px)",
-        zIndex: 70,
+        zIndex: 9999,
       }}
     >
       {/* Backdrop - click to dismiss */}
@@ -36,7 +36,7 @@ export default function LearningMaterialsPopup({
         style={{
           width: 600,
           position: "relative",
-          zIndex: 80,
+          zIndex: 10000,
           maxHeight: "85vh",
           border: "1px solid rgba(0, 174, 239, 0.1)",
         }}

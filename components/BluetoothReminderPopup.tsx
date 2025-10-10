@@ -16,7 +16,7 @@ export default function BluetoothReminderPopup({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
@@ -31,8 +31,12 @@ export default function BluetoothReminderPopup({
               />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-white">Bluetooth Required</h3>
-              <p className="text-blue-100 text-sm font-medium">Enable Bluetooth First</p>
+              <h3 className="text-xl font-bold text-white">
+                Bluetooth Required
+              </h3>
+              <p className="text-blue-100 text-sm font-medium">
+                Enable Bluetooth First
+              </p>
             </div>
           </div>
           <button
@@ -70,24 +74,33 @@ export default function BluetoothReminderPopup({
                 Turn On Your Laptop Bluetooth
               </h4>
               <p className="text-gray-600 text-sm leading-relaxed">
-                Before connecting your device, please make sure your laptop's Bluetooth is enabled.
+                Before connecting your device, please make sure your laptop's
+                Bluetooth is enabled.
               </p>
             </div>
 
             {/* Steps */}
             <div className="bg-blue-50 rounded-lg p-4 space-y-2">
-              <h5 className="font-medium text-blue-800 text-sm">Quick Steps:</h5>
+              <h5 className="font-medium text-blue-800 text-sm">
+                Quick Steps:
+              </h5>
               <div className="space-y-1 text-sm text-blue-700">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 bg-blue-200 rounded-full flex items-center justify-center text-xs font-bold">1</span>
+                  <span className="w-5 h-5 bg-blue-200 rounded-full flex items-center justify-center text-xs font-bold">
+                    1
+                  </span>
                   <span>Press Windows key + A (or Fn + F2)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 bg-blue-200 rounded-full flex items-center justify-center text-xs font-bold">2</span>
+                  <span className="w-5 h-5 bg-blue-200 rounded-full flex items-center justify-center text-xs font-bold">
+                    2
+                  </span>
                   <span>Click on Bluetooth icon to enable</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 bg-blue-200 rounded-full flex items-center justify-center text-xs font-bold">3</span>
+                  <span className="w-5 h-5 bg-blue-200 rounded-full flex items-center justify-center text-xs font-bold">
+                    3
+                  </span>
                   <span>Return here and click "Continue"</span>
                 </div>
               </div>

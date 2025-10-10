@@ -20,7 +20,7 @@ export default function ClearOptionsPopup({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-transparent">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-transparent">
       <div className="bg-white bg-opacity-90 backdrop-blur-lg rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden border-2 border-blue-300">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-4 flex items-center justify-between border-b-2 border-blue-300">
@@ -89,8 +89,12 @@ export default function ClearOptionsPopup({
               </svg>
             </div>
             <div className="flex-1 text-left">
-              <h4 className="text-xl font-bold text-gray-900 mb-1">Clear Blocks</h4>
-              <p className="text-sm text-gray-600">Remove all blocks from workspace</p>
+              <h4 className="text-xl font-bold text-gray-900 mb-1">
+                Clear Blocks
+              </h4>
+              <p className="text-sm text-gray-600">
+                Remove all blocks from workspace
+              </p>
             </div>
           </button>
 
@@ -118,8 +122,12 @@ export default function ClearOptionsPopup({
               </svg>
             </div>
             <div className="flex-1 text-left">
-              <h4 className="text-xl font-bold text-gray-900 mb-1">Clear Device</h4>
-              <p className="text-sm text-gray-600">Reset all device pins to OFF</p>
+              <h4 className="text-xl font-bold text-gray-900 mb-1">
+                Clear Device
+              </h4>
+              <p className="text-sm text-gray-600">
+                Reset all device pins to OFF
+              </p>
             </div>
           </button>
 
@@ -150,8 +158,12 @@ export default function ClearOptionsPopup({
               </svg>
             </div>
             <div className="flex-1 text-left">
-              <h4 className="text-xl font-bold text-gray-900 mb-1">Clear Both</h4>
-              <p className="text-sm text-gray-600">Clear workspace and reset device</p>
+              <h4 className="text-xl font-bold text-gray-900 mb-1">
+                Clear Both
+              </h4>
+              <p className="text-sm text-gray-600">
+                Clear workspace and reset device
+              </p>
             </div>
           </button>
         </div>
@@ -159,4 +171,3 @@ export default function ClearOptionsPopup({
     </div>
   );
 }
-

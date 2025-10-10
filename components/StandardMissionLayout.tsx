@@ -564,7 +564,7 @@ export default function StandardMissionLayout({
         />
         {/* Countdown Overlay on MissionIntro */}
         {showCountdown && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center">
             <div className="absolute inset-0 bg-black opacity-85" />
             <CountdownTimer onGo={handleCountdownGo} />
           </div>
@@ -818,7 +818,7 @@ export default function StandardMissionLayout({
 
       {/* StepQuestionCard overlay */}
       {showStepQuestion && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-50 z-[60]" />
           <div className="relative z-[70]">
             <StepQuestionCard
@@ -832,7 +832,7 @@ export default function StandardMissionLayout({
 
       {/* Nice overlay */}
       {showNice && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-50 z-[60]" />
           <div className="relative z-[70]">
             <div className="bg-white rounded-2xl shadow-lg px-8 py-8 flex items-center min-w-[400px] max-w-[50vw]">
@@ -869,7 +869,7 @@ export default function StandardMissionLayout({
 
       {/* Don't Worry overlay */}
       {showDontWorry && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-50 z-[60]" />
           <div className="relative z-[70]">
             <div className="bg-white rounded-2xl shadow-lg px-8 py-8 flex items-center min-w-[400px] max-w-[50vw]">
@@ -907,7 +907,7 @@ export default function StandardMissionLayout({
 
       {/* Playground Unlock overlay - only for Mission 2 first completion */}
       {showPlaygroundUnlock && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-85" />
           <PlaygroundUnlocked onClose={handlePlaygroundUnlockClose} />
         </div>
@@ -915,7 +915,7 @@ export default function StandardMissionLayout({
 
       {/* CongratsCard overlay */}
       {showCongrats && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-85" />
           <CongratsCard
             onBack={handleBack}
@@ -975,7 +975,7 @@ export default function StandardMissionLayout({
         isFirstCompletion &&
         mission.report_card &&
         mission.report_card.length > 0 && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center">
             <div className="absolute inset-0 bg-black opacity-85" />
             <ReportCard
               onBack={handleBack}
@@ -1013,7 +1013,7 @@ export default function StandardMissionLayout({
 
       {/* Overlay for HelpNeoOverlay (after mission 1, on back from congrats) */}
       {showHelpNeo && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-50" />
           <HelpNeoOverlay
             headline="Hey, Neo needs your help!"
@@ -1033,7 +1033,7 @@ export default function StandardMissionLayout({
         </div>
       )}
       {showHelpAccepted && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="absolute inset-0 bg-black opacity-50" />
           <HelpAcceptedOverlay currentMissionId={String(mission.id)} />
         </div>
