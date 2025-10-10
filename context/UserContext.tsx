@@ -343,17 +343,111 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         return;
       }
 
-      console.log("🔄 [UserContext] Checking for existing session on mount...");
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session?.user) {
-        console.log(
-          "✅ [UserContext] Existing session found on mount, loading data"
+      console.log("🔄 [UserContext] Checking for existing session on mount (page reload)...");
+      
+      // Check localStorage for session token
+      const storedToken = typeof window !== 'undefined' ? localStorage.getItem('supabase.auth.token') : null;
+      console.log("🔍 [UserContext] Stored session token:", storedToken ? 'exists' : 'not found');
+      
+      try {
+        // Add timeout for session check
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Session check timeout')), 5000)
         );
-        await loadUserData(session.user.id);
-      } else {
-        console.log("❌ [UserContext] No existing session found on mount");
+        
+        const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
+        let { data: { session }, error: sessionError } = result;
+        
+        console.log("🔍 [UserContext] Initial session check result:", {
+          hasSession: !!session,
+          userId: session?.user?.id,
+          expiresAt: session?.expires_at,
+          error: sessionError?.message,
+        });
+        
+        // If no session but we have a stored token, try to refresh
+        if (!session && storedToken) {
+          console.log("🔄 [UserContext] No active session but token exists, trying to refresh...");
+          
+          try {
+            const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+            
+            if (refreshData.session && !refreshError) {
+              console.log("✅ [UserContext] Session refreshed successfully!");
+              session = refreshData.session;
+              sessionError = null;
+            } else {
+              console.error("❌ [UserContext] Session refresh failed:", refreshError?.message);
+            }
+          } catch (refreshErr) {
+            console.error("❌ [UserContext] Exception during refresh:", refreshErr);
+          }
+        }
+        
+        if (session?.user && !sessionError) {
+          console.log("✅ [UserContext] Session available on mount, loading user data");
+          
+          // Store session info for future reloads
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('last_user_id', session.user.id);
+            localStorage.setItem('last_user_email', session.user.email || '');
+            localStorage.setItem('session_valid_until', session.expires_at?.toString() || '');
+            console.log("✅ [UserContext] Session info cached in localStorage");
+          }
+          
+          try {
+            // Try to load user data with reduced timeout
+            const loadPromise = loadUserData(session.user.id);
+            const loadTimeout = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('Load timeout')), 10000)
+            );
+            
+            await Promise.race([loadPromise, loadTimeout]);
+            console.log("✅ [UserContext] User data loaded successfully on mount");
+          } catch (loadError) {
+            console.error("❌ [UserContext] Failed to load data on mount:", loadError);
+            
+            // Create fallback data from session
+            const fallbackData: UserData = {
+              _id: session.user.id,
+              email: session.user.email || "",
+              name: session.user.user_metadata?.full_name || "User",
+              phone: session.user.user_metadata?.phone || "",
+              age: session.user.user_metadata?.age || 0,
+              avatar: session.user.user_metadata?.avatar || "/Avatar01.png",
+              isNewUser: true,
+              missionProgress: 0,
+              xp: 0,
+              hasCompletedMission2: false,
+              hasCompletedMission3: false,
+              createdAt: new Date().toISOString(),
+            };
+            
+            setUserData(fallbackData);
+            console.log("✅ [UserContext] Set fallback data on mount");
+            setLoading(false);
+            setCheckingAuth(false);
+          }
+        } else {
+          console.log("❌ [UserContext] No session available on mount");
+          
+          // Check if we have cached user ID
+          const cachedUserId = typeof window !== 'undefined' ? localStorage.getItem('last_user_id') : null;
+          if (cachedUserId) {
+            console.log("⚠️ [UserContext] Found cached user ID but no valid session");
+            console.log("⚠️ [UserContext] Session may have expired - user needs to re-login");
+          }
+          
+          setLoading(false);
+          setCheckingAuth(false);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('timeout')) {
+          console.error("❌ [UserContext] Session check timeout on mount");
+        } else {
+          console.error("❌ [UserContext] Session check error on mount:", err);
+        }
         setLoading(false);
         setCheckingAuth(false);
       }
