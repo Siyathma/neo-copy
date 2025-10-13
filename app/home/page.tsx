@@ -733,10 +733,22 @@ export default function HomePage() {
     <BasicAuthGuard>
       <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
         {/* Side Navbar */}
-        <SideNavbar 
-          avatar={userData?.avatar} 
-          name={userData?.name || userName} 
-        />
+        {(() => {
+          const sidebarName = userData?.name || userName;
+          const sidebarAvatar = userData?.avatar;
+          console.log("🔍 [Home] SideNavbar props:", {
+            avatar: sidebarAvatar,
+            name: sidebarName,
+            userDataName: userData?.name,
+            userName: userName,
+          });
+          return (
+            <SideNavbar 
+              avatar={sidebarAvatar} 
+              name={sidebarName} 
+            />
+          );
+        })()}
         {/* Main Content */}
         <main
           className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"

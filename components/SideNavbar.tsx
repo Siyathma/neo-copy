@@ -218,6 +218,7 @@ export default function SideNavbar({
       console.log("🔍 [SideNavbar] localStorage raw values:", { name: n, avatar: a });
       console.log("🔍 [SideNavbar] localStorage name length:", n?.length || 0);
       console.log("🔍 [SideNavbar] localStorage name trimmed:", n?.trim() || "null");
+      console.log("🔍 [SideNavbar] localStorage name value:", JSON.stringify(n));
 
       setLsName(n && n.trim() ? n.trim() : null);
 
@@ -305,20 +306,20 @@ export default function SideNavbar({
       registrationDataAvatar: registrationData?.avatar,
     });
     
-    // Priority: localStorage > props > UserContext > default
-    if (lsAvatar) {
-      console.log("✅ [SideNavbar] Using localStorage avatar:", lsAvatar);
-      return lsAvatar;
-    }
-    if (avatar) {
+    // Priority: props > localStorage > UserContext > default (changed priority)
+    if (avatar && avatar.trim()) {
       console.log("✅ [SideNavbar] Using prop avatar:", avatar);
       return avatar;
     }
-    if (userData?.avatar) {
+    if (lsAvatar && lsAvatar.trim()) {
+      console.log("✅ [SideNavbar] Using localStorage avatar:", lsAvatar);
+      return lsAvatar;
+    }
+    if (userData?.avatar && userData.avatar.trim()) {
       console.log("✅ [SideNavbar] Using userData avatar:", userData.avatar);
       return userData.avatar;
     }
-    if (registrationData?.avatar) {
+    if (registrationData?.avatar && registrationData.avatar.trim()) {
       console.log("✅ [SideNavbar] Using registrationData avatar:", registrationData.avatar);
       return registrationData.avatar;
     }
@@ -334,20 +335,20 @@ export default function SideNavbar({
       registrationDataName: registrationData?.name,
     });
     
-    // Priority: localStorage > props > UserContext > default
-    if (lsName) {
-      console.log("✅ [SideNavbar] Using localStorage name:", lsName);
-      return lsName;
-    }
-    if (name) {
+    // Priority: props > localStorage > UserContext > default (changed priority)
+    if (name && name.trim()) {
       console.log("✅ [SideNavbar] Using prop name:", name);
       return name;
     }
-    if (userData?.name) {
+    if (lsName && lsName.trim()) {
+      console.log("✅ [SideNavbar] Using localStorage name:", lsName);
+      return lsName;
+    }
+    if (userData?.name && userData.name.trim()) {
       console.log("✅ [SideNavbar] Using userData name:", userData.name);
       return userData.name;
     }
-    if (registrationData?.name) {
+    if (registrationData?.name && registrationData.name.trim()) {
       console.log("✅ [SideNavbar] Using registrationData name:", registrationData.name);
       return registrationData.name;
     }
@@ -355,11 +356,15 @@ export default function SideNavbar({
     return "User";
   })();
 
+  console.log("🔍 [SideNavbar] Final userName resolved to:", userName);
+
   // Ensure avatar has proper path
   const finalAvatar = (() => {
     console.log("🔍 [SideNavbar] Processing finalAvatar:", {
       userAvatar,
       hasUserAvatar: !!userAvatar,
+      userAvatarType: typeof userAvatar,
+      userAvatarLength: userAvatar?.length || 0,
     });
     
     if (!userAvatar) {
@@ -374,6 +379,8 @@ export default function SideNavbar({
     console.log("✅ [SideNavbar] Adding / prefix:", finalPath);
     return finalPath;
   })();
+
+  console.log("🔍 [SideNavbar] Final avatar resolved to:", finalAvatar);
 
   const finalName = userName || "User";
 
