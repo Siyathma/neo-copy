@@ -41,5 +41,9 @@ async def main():
         reset_code_files()
         machine.reset()
 
+try:
 # Start the system
-asyncio.run(main())
+    asyncio.run(main())
+except Exception as e:
+    pass
+

@@ -503,15 +503,16 @@ export default function Playground() {
         
         console.log("🔍 [Bluetooth] Requesting device with UART service filter...");
         
-        // Use service UUID filter instead of name filter to show all devices with UART service
+        // Filter by UART service UUID - more reliable than name filtering
+        // This will show all devices advertising the Nordic UART Service
+        // Devices are automatically sorted by signal strength
         bluetoothDeviceRef.current = await navBle.requestDevice({
           filters: [
             { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] }, // Nordic UART Service
-            { namePrefix: "Neo" }, // Also show devices starting with "Neo"
-            { namePrefix: "Magicbit" }, // Also show devices starting with "Magicbit"
           ],
-          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
         });
+        
+        console.log(`✅ Selected device: ${bluetoothDeviceRef.current.name || 'Unknown'}`);
 
         // Handle disconnection
         bluetoothDeviceRef.current.addEventListener(
