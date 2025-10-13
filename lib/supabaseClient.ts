@@ -11,8 +11,7 @@ export const supabase = createClient(
       persistSession: true,
       detectSessionInUrl: true,
       flowType: 'pkce',
-      storage: typeof window !== 'undefined' ? window.localStorage : undefined,
-      storageKey: 'supabase.auth.token',
+      // Let Supabase use default storage and storage key for proper PKCE handling
       debug: true,  // Enable debug logging
     }
   }
