@@ -79,7 +79,17 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL?.substring(0, 30) + '...',
         hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
         anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
+        nodeEnv: process.env.NODE_ENV,
+        isProduction: process.env.NODE_ENV === 'production',
       });
+
+      // AWS/Production specific checks
+      if (process.env.NODE_ENV === 'production' && (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) {
+        console.error("❌ [UserContext] CRITICAL: Missing Supabase environment variables in production!");
+        console.error("❌ [UserContext] This will cause profile sync issues on AWS deployment");
+        console.error("❌ [UserContext] Go to AWS Amplify Console → App Settings → Environment Variables");
+        console.error("❌ [UserContext] Add: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY");
+      }
 
       // Simplified approach: Try direct query immediately with fallback
       console.log("🔄 [UserContext] Attempting direct query immediately...");
@@ -193,64 +203,48 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         if (userData && !queryError) {
           console.log("✅ [UserContext] Direct query successful, using this data");
             
-            // Get avatar - prioritize user_profiles table over Google metadata
-            let avatar = "";
-            
-            // First, try to get from user_profiles table (user's selected avatar)
+            // Get ALL profile data from user_profiles table in one query
+            let profileData: any = null;
             try {
-              const { data: profile } = await supabase
+              const { data: profile, error: profileError } = await supabase
                 .from('user_profiles')
-                .select('avatar')
+                .select('*')
                 .eq('user_id', session.user.id)
                 .single();
               
-              if (profile?.avatar) {
-                avatar = profile.avatar;
-                console.log("✅ [UserContext] Found user-selected avatar in user_profiles:", avatar);
-                console.log("🔍 [UserContext] Profile data:", profile);
+              if (profile && !profileError) {
+                profileData = profile;
+                console.log("✅ [UserContext] Found complete profile in user_profiles:", profileData);
+              } else {
+                console.log("🔍 [UserContext] No profile in user_profiles, error:", profileError?.message);
               }
             } catch (profileError) {
-              console.log("🔍 [UserContext] No avatar in user_profiles, checking Google metadata");
-            }
-            
-            // If no user-selected avatar, fall back to Google metadata
-            if (!avatar) {
-              avatar = session.user.user_metadata?.avatar_url || session.user.user_metadata?.avatar || "";
-              if (avatar) {
-                console.log("✅ [UserContext] Using Google profile image:", avatar);
-              }
-            }
-            
-            // Use default avatar if still none found
-            if (!avatar) {
-              avatar = "Avatar05.png"; // Default avatar (without leading slash)
-              console.log("✅ [UserContext] Using default avatar:", avatar);
+              console.log("🔍 [UserContext] Error fetching user_profiles:", profileError);
             }
 
-            // Get full name from user_profiles table if available
-            let fullName = session.user.user_metadata?.full_name || session.user.user_metadata?.name || "";
-            try {
-              const { data: profile } = await supabase
-                .from('user_profiles')
-                .select('full_name')
-                .eq('user_id', session.user.id)
-                .single();
-              
-              if (profile?.full_name) {
-                fullName = profile.full_name;
-                console.log("✅ [UserContext] Found full_name in user_profiles:", fullName);
-              }
-            } catch (profileError) {
-              console.log("🔍 [UserContext] No full_name in user_profiles, using metadata");
-            }
+            // Use profile data from database as primary source, fallback to Google metadata
+            const avatar = profileData?.avatar || session.user.user_metadata?.avatar_url || session.user.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session.user.user_metadata?.full_name || session.user.user_metadata?.name || "";
+            const phone = profileData?.phone || session.user.user_metadata?.phone || "";
+            const age = profileData?.age || session.user.user_metadata?.age || 0;
+            const bio = profileData?.bio || "";
+
+            console.log("🔍 [UserContext] Final resolved data:", {
+              avatar,
+              fullName,
+              phone,
+              age,
+              bio,
+              fromProfile: !!profileData
+            });
 
             // Convert to UserData format
             const basicUserData: UserData = {
               _id: session.user.id,
               email: session.user.email || "",
               name: fullName,
-              phone: session.user.user_metadata?.phone || "",
-              age: session.user.user_metadata?.age || 0,
+              phone: phone,
+              age: age,
               avatar: avatar,
               isNewUser: false,
               missionProgress: userData.current_mission || 0,
@@ -308,62 +302,46 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       // Handle timeout case - we get fallback data from ensureUserDataAndGet
       if (reason === "timeout" && userProgress) {
         console.log("✅ [UserContext] Using fallback data due to timeout");
-        // Get avatar with fallback - prioritize user_profiles over Google metadata
-        let avatar = "";
         
-        // First try user_profiles table (user's selected avatar)
+        // Get ALL profile data from user_profiles table in one query
+        let profileData: any = null;
         try {
-          const { data: profile } = await supabase
+          const { data: profile, error: profileError } = await supabase
             .from('user_profiles')
-            .select('avatar')
+            .select('*')
             .eq('user_id', user.id)
             .single();
           
-          if (profile?.avatar) {
-            avatar = profile.avatar;
-            console.log("✅ [UserContext] Found user-selected avatar in user_profiles (timeout fallback):", avatar);
+          if (profile && !profileError) {
+            profileData = profile;
+            console.log("✅ [UserContext] Found complete profile in user_profiles (timeout fallback):", profileData);
+          } else {
+            console.log("🔍 [UserContext] No profile in user_profiles (timeout fallback), error:", profileError?.message);
           }
         } catch (profileError) {
-          console.log("🔍 [UserContext] No avatar in user_profiles (timeout fallback), checking Google metadata");
+          console.log("🔍 [UserContext] Error fetching user_profiles (timeout fallback):", profileError);
         }
-        
-        // If no user-selected avatar, fall back to Google metadata
-        if (!avatar) {
-          avatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar || "";
-          if (avatar) {
-            console.log("✅ [UserContext] Using Google profile image (timeout fallback):", avatar);
-          }
-        }
-        
-        // Use default avatar if still none found
-        if (!avatar) {
-          avatar = "Avatar05.png"; // Default avatar (without leading slash)
-          console.log("✅ [UserContext] Using default avatar (timeout fallback):", avatar);
-        }
-        
-        // Get full name from user_profiles table if available
-        let fullName = user.user_metadata?.full_name || user.user_metadata?.name || "";
-        try {
-          const { data: profile } = await supabase
-            .from('user_profiles')
-            .select('full_name')
-            .eq('user_id', user.id)
-            .single();
-          
-          if (profile?.full_name) {
-            fullName = profile.full_name;
-            console.log("✅ [UserContext] Found full_name in user_profiles (timeout fallback):", fullName);
-          }
-        } catch (profileError) {
-          console.log("🔍 [UserContext] No full_name in user_profiles (timeout fallback), using metadata");
-        }
+
+        // Use profile data from database as primary source, fallback to Google metadata
+        const avatar = profileData?.avatar || user.user_metadata?.avatar_url || user.user_metadata?.avatar || "Avatar05.png";
+        const fullName = profileData?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "";
+        const phone = profileData?.phone || user.user_metadata?.phone || "";
+        const age = profileData?.age || user.user_metadata?.age || 0;
+
+        console.log("🔍 [UserContext] Final resolved data (timeout fallback):", {
+          avatar,
+          fullName,
+          phone,
+          age,
+          fromProfile: !!profileData
+        });
 
         basicUserData = {
           _id: user.id,
           email: user.email || "",
           name: fullName,
-          phone: user.user_metadata?.phone || "",
-          age: user.user_metadata?.age || 0,
+          phone: phone,
+          age: age,
           avatar: avatar,
           isNewUser: true,
           missionProgress: userProgress.current_mission || 0,
@@ -384,61 +362,44 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         );
 
         // Fallback to basic data for other reasons - prioritize user_profiles over Google metadata
-        let avatar = "";
-        
-        // First try user_profiles table (user's selected avatar)
+        let profileData: any = null;
         try {
-          const { data: profile } = await supabase
+          const { data: profile, error: profileError } = await supabase
             .from('user_profiles')
-            .select('avatar')
+            .select('*')
             .eq('user_id', user.id)
             .single();
           
-          if (profile?.avatar) {
-            avatar = profile.avatar;
-            console.log("✅ [UserContext] Found user-selected avatar in user_profiles (error fallback):", avatar);
+          if (profile && !profileError) {
+            profileData = profile;
+            console.log("✅ [UserContext] Found complete profile in user_profiles (error fallback):", profileData);
+          } else {
+            console.log("🔍 [UserContext] No profile in user_profiles (error fallback), error:", profileError?.message);
           }
         } catch (profileError) {
-          console.log("🔍 [UserContext] No avatar in user_profiles (error fallback), checking Google metadata");
+          console.log("🔍 [UserContext] Error fetching user_profiles (error fallback):", profileError);
         }
-        
-        // If no user-selected avatar, fall back to Google metadata
-        if (!avatar) {
-          avatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar || "";
-          if (avatar) {
-            console.log("✅ [UserContext] Using Google profile image (error fallback):", avatar);
-          }
-        }
-        
-        // Use default avatar if still none found
-        if (!avatar) {
-          avatar = "Avatar05.png"; // Default avatar (without leading slash)
-          console.log("✅ [UserContext] Using default avatar (error fallback):", avatar);
-        }
-        
-        // Get full name from user_profiles table if available
-        let fullName = user.user_metadata?.full_name || "";
-        try {
-          const { data: profile } = await supabase
-            .from('user_profiles')
-            .select('full_name')
-            .eq('user_id', user.id)
-            .single();
-          
-          if (profile?.full_name) {
-            fullName = profile.full_name;
-            console.log("✅ [UserContext] Found full_name in user_profiles (error fallback):", fullName);
-          }
-        } catch (profileError) {
-          console.log("🔍 [UserContext] No full_name in user_profiles (error fallback), using metadata");
-        }
+
+        // Use profile data from database as primary source, fallback to Google metadata
+        const avatar = profileData?.avatar || user.user_metadata?.avatar_url || user.user_metadata?.avatar || "Avatar05.png";
+        const fullName = profileData?.full_name || user.user_metadata?.full_name || "";
+        const phone = profileData?.phone || user.user_metadata?.phone || "";
+        const age = profileData?.age || user.user_metadata?.age || 0;
+
+        console.log("🔍 [UserContext] Final resolved data (error fallback):", {
+          avatar,
+          fullName,
+          phone,
+          age,
+          fromProfile: !!profileData
+        });
 
         basicUserData = {
           _id: user.id,
           email: user.email || "",
           name: fullName,
-          phone: user.user_metadata?.phone || "",
-          age: user.user_metadata?.age || 0,
+          phone: phone,
+          age: age,
           avatar: avatar,
           isNewUser: true,
           missionProgress: 0,
@@ -448,62 +409,45 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           createdAt: new Date().toISOString(),
         };
       } else {
-        // Get avatar with fallback - prioritize user_profiles over Google metadata
-        let avatar = "";
-        
-        // First try user_profiles table (user's selected avatar)
+        // Get ALL profile data from user_profiles table in one query
+        let profileData: any = null;
         try {
-          const { data: profile } = await supabase
+          const { data: profile, error: profileError } = await supabase
             .from('user_profiles')
-            .select('avatar')
+            .select('*')
             .eq('user_id', user.id)
             .single();
           
-          if (profile?.avatar) {
-            avatar = profile.avatar;
-            console.log("✅ [UserContext] Found user-selected avatar in user_profiles (success fallback):", avatar);
+          if (profile && !profileError) {
+            profileData = profile;
+            console.log("✅ [UserContext] Found complete profile in user_profiles (success fallback):", profileData);
+          } else {
+            console.log("🔍 [UserContext] No profile in user_profiles (success fallback), error:", profileError?.message);
           }
         } catch (profileError) {
-          console.log("🔍 [UserContext] No avatar in user_profiles (success fallback), checking Google metadata");
+          console.log("🔍 [UserContext] Error fetching user_profiles (success fallback):", profileError);
         }
-        
-        // If no user-selected avatar, fall back to Google metadata
-        if (!avatar) {
-          avatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar || "";
-          if (avatar) {
-            console.log("✅ [UserContext] Using Google profile image (success fallback):", avatar);
-          }
-        }
-        
-        // Use default avatar if still none found
-        if (!avatar) {
-          avatar = "Avatar05.png"; // Default avatar (without leading slash)
-          console.log("✅ [UserContext] Using default avatar (success fallback):", avatar);
-        }
-        
-        // Get full name from user_profiles table if available
-        let fullName = user.user_metadata?.full_name || "";
-        try {
-          const { data: profile } = await supabase
-            .from('user_profiles')
-            .select('full_name')
-            .eq('user_id', user.id)
-            .single();
-          
-          if (profile?.full_name) {
-            fullName = profile.full_name;
-            console.log("✅ [UserContext] Found full_name in user_profiles (success fallback):", fullName);
-          }
-        } catch (profileError) {
-          console.log("🔍 [UserContext] No full_name in user_profiles (success fallback), using metadata");
-        }
+
+        // Use profile data from database as primary source, fallback to Google metadata
+        const avatar = profileData?.avatar || user.user_metadata?.avatar_url || user.user_metadata?.avatar || "Avatar05.png";
+        const fullName = profileData?.full_name || user.user_metadata?.full_name || "";
+        const phone = profileData?.phone || user.user_metadata?.phone || "";
+        const age = profileData?.age || user.user_metadata?.age || 0;
+
+        console.log("🔍 [UserContext] Final resolved data (success fallback):", {
+          avatar,
+          fullName,
+          phone,
+          age,
+          fromProfile: !!profileData
+        });
 
         basicUserData = {
           _id: user.id,
           email: user.email || "",
           name: fullName,
-          phone: user.user_metadata?.phone || "",
-          age: user.user_metadata?.age || 0,
+          phone: phone,
+          age: age,
           avatar: avatar,
           isNewUser: true,
           missionProgress: userProgress.current_mission || 0,
@@ -579,18 +523,6 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       }
     }
   }, []);
-
-  // Expose refreshUserData globally for event listeners
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      (window as any).refreshUserData = refreshUserData;
-    }
-    return () => {
-      if (typeof window !== 'undefined') {
-        delete (window as any).refreshUserData;
-      }
-    };
-  }, [refreshUserData]);
 
   // Load existing user data on mount - only after SIGNED_IN event
   useEffect(() => {
@@ -856,6 +788,18 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       console.error("❌ [UserContext] Failed to refresh user data:", error);
     }
   }, [loadUserData]);
+
+  // Expose refreshUserData globally for event listeners (now that it's defined)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as any).refreshUserData = refreshUserData;
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        delete (window as any).refreshUserData;
+      }
+    };
+  }, [refreshUserData]);
 
   const updateRegistrationData = useCallback(
     (data: Partial<UserRegistrationData>) => {

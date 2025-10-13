@@ -390,6 +390,12 @@ export default function SideNavbar({
   })();
 
   console.log("🔍 [SideNavbar] Final avatar resolved to:", finalAvatar);
+  console.log("🔍 [SideNavbar] Current userData from UserContext:", {
+    name: userData?.name,
+    avatar: userData?.avatar,
+    email: userData?.email,
+    _id: userData?._id
+  });
 
   const finalName = userName || "User";
 
