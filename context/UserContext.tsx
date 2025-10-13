@@ -455,39 +455,39 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       console.log("⚠️ [UserContext] Attempting to create fallback user data");
 
       try {
-        // Get user info for fallback
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+        // Create basic fallback user data without any Supabase calls
+        // Use the existingUid from the SIGNED_IN event if available
+        console.log("✅ [UserContext] Creating fallback data without Supabase calls");
         
-        if (user) {
-          console.log("✅ [UserContext] Got auth user, creating fallback data");
-          const fallbackData: UserData = {
-            _id: user.id,
-            email: user.email || "",
-            name: user.user_metadata?.full_name || "User",
-            phone: user.user_metadata?.phone || "",
-            age: user.user_metadata?.age || 0,
-            avatar: user.user_metadata?.avatar || "/Avatar01.png",
-            isNewUser: true,
-            missionProgress: 0,
-            xp: 0,
-            hasCompletedMission2: false,
-            hasCompletedMission3: false,
-            createdAt: new Date().toISOString(),
-          };
+        // Try to get name from localStorage
+        const storedName = typeof window !== 'undefined' ? localStorage.getItem('name') : null;
+        
+        const fallbackData: UserData = {
+          _id: existingUid || "unknown-user",
+          email: "user@example.com", // Placeholder email
+          name: storedName || "User", // Use localStorage name if available
+          phone: "",
+          age: 0,
+          avatar: "Avatar05.png", // Default avatar
+          isNewUser: true,
+          missionProgress: 0,
+          xp: 0,
+          hasCompletedMission2: false,
+          hasCompletedMission3: false,
+          createdAt: new Date().toISOString(),
+        };
 
-          setUserData(fallbackData);
-          console.log("✅ [UserContext] Set fallback data to prevent infinite loading:", fallbackData);
-        } else {
-          console.error("❌ [UserContext] No auth user found for fallback");
-        }
+        setUserData(fallbackData);
+        console.log("✅ [UserContext] Set fallback data to prevent infinite loading:", fallbackData);
+        setLoading(false);
+        setCheckingAuth(false);
+        clearTimeout(overallTimeout);
       } catch (fallbackError) {
         console.error("❌ [UserContext] Failed to create fallback data:", fallbackError);
+        setLoading(false);
+        setCheckingAuth(false);
+        clearTimeout(overallTimeout);
       }
-
-      setLoading(false);
-      setCheckingAuth(false);
     }
   }, []);
 
