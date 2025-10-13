@@ -1,15 +1,12 @@
+# BLE UART Peripheral with safe random names
 # This example demonstrates a peripheral implementing the Nordic UART Service (NUS).
-
-# This example demonstrates the low-level bluetooth module. For most
-# applications, we recommend using the higher-level aioble library which takes
-# care of all IRQ handling and connection management. See
-# https://github.com/micropython/micropython-lib/tree/master/micropython/bluetooth/aioble
 
 import bluetooth
 from ble_advertising import advertising_payload
 from machine import PWM, Pin
-
 from micropython import const
+import time
+import random
 
 _IRQ_CENTRAL_CONNECT = const(1)
 _IRQ_CENTRAL_DISCONNECT = const(2)
@@ -39,24 +36,14 @@ _ADV_APPEARANCE_GENERIC_COMPUTER = const(128)
 def play_connect_sound():
     """Play a buzzer sound when BLE connects"""
     try:
-        # Use GPIO pin 25 for buzzer (common on many ESP32 boards)
-        # You can change this pin number based on your hardware
         buzzer_pin = Pin(25, Pin.OUT)
         pwm = PWM(buzzer_pin)
-        
-        # Play a short beep sound
         pwm.freq(1000)  # 1kHz frequency
-        pwm.duty_u16(32768)  # 50% duty cycle
-        
-        import time
-        time.sleep_ms(200)  # Sound for 200ms
-        
-        # Stop the sound
+        pwm.duty_u16(32768)  # 50% duty
+        time.sleep_ms(200)
         pwm.duty_u16(0)
         pwm.deinit()
-        
         print("BLE connection sound played")
-        
     except Exception as e:
         print(f"Buzzer error: {e}")
 
@@ -68,32 +55,67 @@ class BLEUART:
         self._ble.irq(self._irq)
 
         ((self._tx_handle, self._rx_handle),) = self._ble.gatts_register_services((_UART_SERVICE,))
-        # Increase the size of the rx buffer and enable append mode.
         self._ble.gatts_set_buffer(self._rx_handle, rxbuf, True)
         self._connections = set()
         self._rx_buffer = bytearray()
         self._handler = None
-        self._payload = advertising_payload(
-            name=name,
-            appearance=_ADV_APPEARANCE_GENERIC_COMPUTER,
-              services=[_UART_UUID]
-        )
-        import time
-        time.sleep_ms(1000)
 
-        self._advertise()
+        # sanitize name and truncate
+        safe_name = self._sanitize_name(name)
+        print("Requested BLE name:", name, "-> sanitized:", safe_name)
+
+        # Try to build payload and advertise
+        try:
+            # Encode name as bytes for advertising payload
+            # Include UART service in advertising data
+            self._payload = advertising_payload(
+                name=safe_name.encode(),
+                services=[_UART_UUID]
+            )
+            print("Advertising payload created successfully")
+            print("Payload length:", len(self._payload), "bytes")
+            print("Advertising name:", safe_name)
+            time.sleep_ms(100)
+            self._advertise()
+            print("Device is now advertising as:", safe_name)
+        except Exception as e:
+            print("Advertising failed with name:", safe_name, "error:", e)
+            fallback_name = "Neo"
+            try:
+                print("Falling back to advertise with name:", fallback_name)
+                # Encode fallback name as bytes
+                self._payload = advertising_payload(
+                    name=fallback_name.encode(),
+                    services=[_UART_UUID]
+                )
+                time.sleep_ms(100)
+                self._advertise()
+                print("Device is now advertising as:", fallback_name)
+            except Exception as e2:
+                print("Fallback advertise also failed:", e2)
+
+    def _sanitize_name(self, name, max_len=18):
+        """Keep only A-Z a-z 0-9 characters, truncate to max_len"""
+        if not isinstance(name, str):
+            name = str(name)
+        safe = []
+        for ch in name:
+            if ('A' <= ch <= 'Z') or ('a' <= ch <= 'z') or ('0' <= ch <= '9'):
+                safe.append(ch)
+        safe_name = ''.join(safe)[:max_len]
+        if not safe_name:
+            return "Neo"
+        return safe_name
 
     def irq(self, handler):
         self._handler = handler
 
     def _irq(self, event, data):
-        # Track connections so we can send notifications.
         if event == _IRQ_CENTRAL_CONNECT:
             conn_handle, _, _ = data
             self._connections.add(conn_handle)
             print("BLE connected:", conn_handle)
             print("Currently connected:", len(self._connections) > 0)
-            # Play connection sound
             play_connect_sound()
         elif event == _IRQ_CENTRAL_DISCONNECT:
             conn_handle, _, _ = data
@@ -101,7 +123,6 @@ class BLEUART:
                 self._connections.remove(conn_handle)
                 print("BLE disconnected:", conn_handle)
                 print("Currently connected:", len(self._connections) > 0)
-            # Start advertising again to allow a new connection.
             self._advertise()
         elif event == _IRQ_GATTS_WRITE:
             conn_handle, value_handle = data
@@ -130,7 +151,22 @@ class BLEUART:
         self._connections.clear()
 
     def _advertise(self, interval_us=500000):
-        self._ble.gap_advertise(interval_us, adv_data=self._payload)
+        try:
+            self._ble.gap_advertise(interval_us, adv_data=self._payload)
+            print("gap_advertise started")
+        except Exception as e:
+            print("gap_advertise error:", e)
+            try:
+                # Encode fallback name as bytes
+                payload = advertising_payload(name="Neo".encode())
+                self._ble.gap_advertise(interval_us, adv_data=payload)
+                print("gap_advertise with fallback 'Neo' succeeded")
+            except Exception as e2:
+                print("gap_advertise fallback also failed:", e2)
 
 
+# Helper to generate random 3-letter uppercase suffix
+def random_suffix(n=3):
+    LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    return ''.join(random.choice(LETTERS) for _ in range(n))
 

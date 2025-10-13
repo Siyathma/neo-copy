@@ -501,17 +501,18 @@ export default function Playground() {
           }
         ).bluetooth;
         
-        console.log("🔍 [Bluetooth] Requesting device with name prefix filters...");
+        console.log("🔍 [Bluetooth] Requesting device with UART service filter...");
         
-        // Use name prefix filters to show devices - more reliable than service UUID
+        // Filter by UART service UUID - more reliable than name filtering
+        // This will show all devices advertising the Nordic UART Service
+        // Devices are automatically sorted by signal strength
         bluetoothDeviceRef.current = await navBle.requestDevice({
           filters: [
-            { namePrefix: "Neo" }, // Show devices starting with "Neo"
-            { namePrefix: "Magicbit" }, // Show devices starting with "Magicbit"
-            { namePrefix: "ESP32" }, // Show ESP32 devices
+            { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] }, // Nordic UART Service
           ],
-          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"], // Nordic UART Service
         });
+        
+        console.log(`✅ Selected device: ${bluetoothDeviceRef.current.name || 'Unknown'}`);
 
         // Handle disconnection
         bluetoothDeviceRef.current.addEventListener(

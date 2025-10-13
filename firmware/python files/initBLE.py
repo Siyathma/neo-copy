@@ -8,6 +8,7 @@ import sys
 from machine import Pin, ADC
 import time
 import bluetooth
+import random
 
 # GPIO pins that can be reset
 GPIO_PINS = [0, 2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33]
@@ -194,17 +195,23 @@ async def start_ble_service():
     print("Starting BLE service...")
     
     try:
-        import ubinascii
-        
-        # Generate unique device name using MAC address
-        mac = bluetooth.BLE().config('mac')
-        mac_suffix = ubinascii.hexlify(mac[-2:]).decode('utf-8').upper()  # Last 4 hex digits
-        device_name = f"Neo-{mac_suffix}"
-        
-        print(f"Device name: {device_name}")
-        
         ble = bluetooth.BLE()
-        uart = BLEUART(ble, name=device_name)
+        
+        # Get unique device ID based on chip's unique ID
+        # This ensures each device has a consistent, permanent name
+        import ubinascii
+        chip_id = ubinascii.hexlify(machine.unique_id()).decode()
+        # Use last 2 characters (1 byte) of chip ID for shorter device name
+        # Shorter name = smaller advertising payload (must be under 31 bytes)
+        device_id = chip_id[-2:].upper()
+        
+        name = f"Neo{device_id}"
+        print("Starting BLE service with:", name)
+        print("Device unique identifier:", device_id)
+        print("Full chip ID:", chip_id)
+        
+        #uart = BLEUART(ble, name=name)
+        uart = BLEUART(ble, name=name)
 
         async def analog_sensor_loop():
             """Continuously read analog pins and send data when connected"""
@@ -306,3 +313,4 @@ async def start_ble_service():
     except Exception as e:
         print(f"BLE service error: {e}")
         machine.reset()
+
