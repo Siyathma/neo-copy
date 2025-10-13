@@ -38,6 +38,15 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Query with 10-second timeout (faster failure for better UX)
     console.log("🔍 [ensureUserDataAndGet] Querying user_data table for uid:", uid);
     
+    // Debug: Check current auth context
+    const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser();
+    console.log("🔍 [ensureUserDataAndGet] Current auth user:", {
+      hasUser: !!currentUser,
+      userId: currentUser?.id,
+      email: currentUser?.email,
+      authError: authError?.message,
+    });
+    
     // First, verify Supabase is configured
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       console.error("❌ [ensureUserDataAndGet] CRITICAL: Supabase environment variables not configured!");
