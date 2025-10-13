@@ -133,7 +133,29 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         // Get user info for fallback - use existingUid instead of Supabase call
         console.log("🔍 [UserContext] Session timeout fallback - using existingUid:", existingUid);
         
-        // Try to get user data from localStorage
+        // Even with session timeout, try to load profile data from database using the UID
+        let profileData: any = null;
+        if (existingUid) {
+          try {
+            console.log("🔍 [UserContext] Session timeout fallback - attempting to load profile data from database for UID:", existingUid);
+            const { data: profile, error: profileError } = await supabase
+              .from('user_profiles')
+              .select('*')
+              .eq('user_id', existingUid)
+              .single();
+            
+            if (profile && !profileError) {
+              profileData = profile;
+              console.log("✅ [UserContext] Found profile data in database despite session timeout:", profileData);
+            } else {
+              console.log("🔍 [UserContext] No profile data found in database for UID:", existingUid, "Error:", profileError?.message);
+            }
+          } catch (profileError) {
+            console.log("🔍 [UserContext] Error loading profile data during session timeout:", profileError);
+          }
+        }
+
+        // Try to get user data from localStorage as backup
         const storedName = typeof window !== 'undefined' ? localStorage.getItem('name') : null;
         const storedEmail = typeof window !== 'undefined' ? localStorage.getItem('email') : null;
         const storedAvatar = typeof window !== 'undefined' ? localStorage.getItem('avatar') : null;
@@ -144,14 +166,31 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           avatar: storedAvatar,
         });
         
-        // Create fallback user data without Supabase calls
+        // Use database data first, then localStorage, then defaults
+        const avatar = profileData?.avatar || storedAvatar || "Avatar05.png";
+        const fullName = profileData?.full_name || storedName || "User";
+        const email = profileData?.email || storedEmail || "user@example.com";
+        const phone = profileData?.phone || "";
+        const age = profileData?.age || 0;
+
+        console.log("🔍 [UserContext] Session timeout fallback - resolved data:", {
+          avatar,
+          fullName,
+          email,
+          phone,
+          age,
+          fromDatabase: !!profileData,
+          fromLocalStorage: !profileData && (!!storedName || !!storedAvatar)
+        });
+        
+        // Create fallback user data
         const basicUserData: UserData = {
           _id: existingUid || "unknown-user",
-          email: storedEmail || "user@example.com", // Use localStorage email if available
-          name: storedName || "User", // Use localStorage name if available
-          phone: "",
-          age: 0,
-          avatar: storedAvatar || "Avatar05.png", // Use localStorage avatar if available
+          email: email,
+          name: fullName,
+          phone: phone,
+          age: age,
+          avatar: avatar,
           isNewUser: true,
           missionProgress: userProgress?.current_mission || 0,
           xp: userProgress?.xp || 0,
@@ -483,24 +522,63 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         // Use the existingUid from the SIGNED_IN event if available
         console.log("✅ [UserContext] Creating fallback data without Supabase calls");
         
-        // Try to get user data from localStorage
+        // Try to load profile data from database even during main fallback
+        let profileData: any = null;
+        if (existingUid) {
+          try {
+            console.log("🔍 [UserContext] Main fallback - attempting to load profile data from database for UID:", existingUid);
+            const { data: profile, error: profileError } = await supabase
+              .from('user_profiles')
+              .select('*')
+              .eq('user_id', existingUid)
+              .single();
+            
+            if (profile && !profileError) {
+              profileData = profile;
+              console.log("✅ [UserContext] Found profile data in database during main fallback:", profileData);
+            } else {
+              console.log("🔍 [UserContext] No profile data found in database for UID:", existingUid, "Error:", profileError?.message);
+            }
+          } catch (profileError) {
+            console.log("🔍 [UserContext] Error loading profile data during main fallback:", profileError);
+          }
+        }
+
+        // Try to get user data from localStorage as backup
         const storedName = typeof window !== 'undefined' ? localStorage.getItem('name') : null;
         const storedEmail = typeof window !== 'undefined' ? localStorage.getItem('email') : null;
         const storedAvatar = typeof window !== 'undefined' ? localStorage.getItem('avatar') : null;
         
-        console.log("🔍 [UserContext] Fallback - localStorage data:", {
+        console.log("🔍 [UserContext] Main fallback - localStorage data:", {
           name: storedName,
           email: storedEmail,
           avatar: storedAvatar,
         });
         
+        // Use database data first, then localStorage, then defaults
+        const avatar = profileData?.avatar || storedAvatar || "Avatar05.png";
+        const fullName = profileData?.full_name || storedName || "User";
+        const email = profileData?.email || storedEmail || "user@example.com";
+        const phone = profileData?.phone || "";
+        const age = profileData?.age || 0;
+
+        console.log("🔍 [UserContext] Main fallback - resolved data:", {
+          avatar,
+          fullName,
+          email,
+          phone,
+          age,
+          fromDatabase: !!profileData,
+          fromLocalStorage: !profileData && (!!storedName || !!storedAvatar)
+        });
+        
         const fallbackData: UserData = {
           _id: existingUid || "unknown-user",
-          email: storedEmail || "user@example.com", // Use localStorage email if available
-          name: storedName || "User", // Use localStorage name if available
-          phone: "",
-          age: 0,
-          avatar: storedAvatar || "Avatar05.png", // Use localStorage avatar if available
+          email: email,
+          name: fullName,
+          phone: phone,
+          age: age,
+          avatar: avatar,
           isNewUser: true,
           missionProgress: 0,
           xp: 0,
@@ -547,14 +625,51 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           if (retryCount >= maxRetries) {
             console.error("❌ [UserContext] Max retries reached, creating fallback data");
             
+            // Try to load profile data from database even during max retries fallback
+            let profileData: any = null;
+            try {
+              console.log("🔍 [UserContext] Max retries fallback - attempting to load profile data from database for UID:", session.user.id);
+              const { data: profile, error: profileError } = await supabase
+                .from('user_profiles')
+                .select('*')
+                .eq('user_id', session.user.id)
+                .single();
+              
+              if (profile && !profileError) {
+                profileData = profile;
+                console.log("✅ [UserContext] Found profile data in database during max retries fallback:", profileData);
+              } else {
+                console.log("🔍 [UserContext] No profile data found in database for UID:", session.user.id, "Error:", profileError?.message);
+              }
+            } catch (profileError) {
+              console.log("🔍 [UserContext] Error loading profile data during max retries fallback:", profileError);
+            }
+
+            // Use database data first, then session metadata, then defaults
+            const avatar = profileData?.avatar || session.user.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session.user.user_metadata?.full_name || "User";
+            const email = profileData?.email || session.user.email || "";
+            const phone = profileData?.phone || session.user.user_metadata?.phone || "";
+            const age = profileData?.age || session.user.user_metadata?.age || 0;
+
+            console.log("🔍 [UserContext] Max retries fallback - resolved data:", {
+              avatar,
+              fullName,
+              email,
+              phone,
+              age,
+              fromDatabase: !!profileData,
+              fromSession: !profileData
+            });
+
             // Create minimal user data from session to show UI
             const fallbackData: UserData = {
               _id: session.user.id,
-              email: session.user.email || "",
-              name: session.user.user_metadata?.full_name || "User",
-              phone: session.user.user_metadata?.phone || "",
-              age: session.user.user_metadata?.age || 0,
-              avatar: session.user.user_metadata?.avatar || "/Avatar01.png",
+              email: email,
+              name: fullName,
+              phone: phone,
+              age: age,
+              avatar: avatar,
               isNewUser: true,
               missionProgress: 0,
               xp: 0,
@@ -716,14 +831,51 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           } catch (loadError) {
             console.error("❌ [UserContext] Failed to load data on mount:", loadError);
             
+            // Try to load profile data from database even during mount fallback
+            let profileData: any = null;
+            try {
+              console.log("🔍 [UserContext] Mount fallback - attempting to load profile data from database for UID:", session.user.id);
+              const { data: profile, error: profileError } = await supabase
+                .from('user_profiles')
+                .select('*')
+                .eq('user_id', session.user.id)
+                .single();
+              
+              if (profile && !profileError) {
+                profileData = profile;
+                console.log("✅ [UserContext] Found profile data in database during mount fallback:", profileData);
+              } else {
+                console.log("🔍 [UserContext] No profile data found in database for UID:", session.user.id, "Error:", profileError?.message);
+              }
+            } catch (profileError) {
+              console.log("🔍 [UserContext] Error loading profile data during mount fallback:", profileError);
+            }
+
+            // Use database data first, then session metadata, then defaults
+            const avatar = profileData?.avatar || session.user.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session.user.user_metadata?.full_name || "User";
+            const email = profileData?.email || session.user.email || "";
+            const phone = profileData?.phone || session.user.user_metadata?.phone || "";
+            const age = profileData?.age || session.user.user_metadata?.age || 0;
+
+            console.log("🔍 [UserContext] Mount fallback - resolved data:", {
+              avatar,
+              fullName,
+              email,
+              phone,
+              age,
+              fromDatabase: !!profileData,
+              fromSession: !profileData
+            });
+
             // Create fallback data from session
             const fallbackData: UserData = {
               _id: session.user.id,
-              email: session.user.email || "",
-              name: session.user.user_metadata?.full_name || "User",
-              phone: session.user.user_metadata?.phone || "",
-              age: session.user.user_metadata?.age || 0,
-              avatar: session.user.user_metadata?.avatar || "/Avatar01.png",
+              email: email,
+              name: fullName,
+              phone: phone,
+              age: age,
+              avatar: avatar,
               isNewUser: true,
               missionProgress: 0,
               xp: 0,
