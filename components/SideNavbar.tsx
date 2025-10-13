@@ -296,19 +296,31 @@ export default function SideNavbar({
 
   // User data sources (prefer localStorage → props → UserContext → default)
   const userAvatar = (() => {
+    console.log("🔍 [SideNavbar] Avatar sources:", {
+      lsAvatar,
+      avatarProp: avatar,
+      userDataAvatar: userData?.avatar,
+      registrationDataAvatar: registrationData?.avatar,
+    });
+    
     // Priority: localStorage > props > UserContext > default
     if (lsAvatar) {
+      console.log("✅ [SideNavbar] Using localStorage avatar:", lsAvatar);
       return lsAvatar;
     }
     if (avatar) {
+      console.log("✅ [SideNavbar] Using prop avatar:", avatar);
       return avatar;
     }
     if (userData?.avatar) {
+      console.log("✅ [SideNavbar] Using userData avatar:", userData.avatar);
       return userData.avatar;
     }
     if (registrationData?.avatar) {
+      console.log("✅ [SideNavbar] Using registrationData avatar:", registrationData.avatar);
       return registrationData.avatar;
     }
+    console.log("⚠️ [SideNavbar] Using default avatar: /User.png");
     return "/User.png";
   })();
 
@@ -331,11 +343,22 @@ export default function SideNavbar({
 
   // Ensure avatar has proper path
   const finalAvatar = (() => {
-    if (!userAvatar) return "/Avatar02.png";
+    console.log("🔍 [SideNavbar] Processing finalAvatar:", {
+      userAvatar,
+      hasUserAvatar: !!userAvatar,
+    });
+    
+    if (!userAvatar) {
+      console.log("⚠️ [SideNavbar] No userAvatar, using default: /Avatar02.png");
+      return "/Avatar02.png";
+    }
     if (userAvatar.startsWith("/") || userAvatar.startsWith("http")) {
+      console.log("✅ [SideNavbar] Using userAvatar as-is:", userAvatar);
       return userAvatar;
     }
-    return `/${userAvatar}`;
+    const finalPath = `/${userAvatar}`;
+    console.log("✅ [SideNavbar] Adding / prefix:", finalPath);
+    return finalPath;
   })();
 
   const finalName = userName || "User";
@@ -1041,12 +1064,23 @@ export default function SideNavbar({
                   }}
                 />
               ) : (
-                <Image
+                <img
                   src={finalAvatar}
                   alt="User Avatar"
                   width={36}
                   height={36}
-                  className="object-cover"
+                  className="object-cover rounded-full"
+                  onError={(e) => {
+                    console.error("❌ [SideNavbar] Image failed to load:", finalAvatar, e);
+                    // Fallback to a different avatar if one fails
+                    const target = e.target as HTMLImageElement;
+                    if (target.src !== "/Avatar01.png") {
+                      target.src = "/Avatar01.png";
+                    }
+                  }}
+                  onLoad={() => {
+                    console.log("✅ [SideNavbar] Image loaded successfully:", finalAvatar);
+                  }}
                 />
               )}
             </div>

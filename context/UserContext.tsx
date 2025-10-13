@@ -73,9 +73,128 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
       });
 
-      // Add timeout wrapper to prevent infinite loading (reduced to 15 seconds)
+      // Wait for session to be established (especially after OAuth callback)
+      let sessionEstablished = false;
+      let attempts = 0;
+      const maxAttempts = 10; // 10 seconds total wait
+      
+      while (!sessionEstablished && attempts < maxAttempts) {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        console.log(`🔍 [UserContext] Session check attempt ${attempts + 1}:`, {
+          hasSession: !!session,
+          userId: session?.user?.id,
+          email: session?.user?.email,
+          error: sessionError?.message,
+        });
+        
+        if (session && session.user) {
+          sessionEstablished = true;
+          console.log("✅ [UserContext] Session established successfully!");
+        } else {
+          attempts++;
+          if (attempts < maxAttempts) {
+            console.log(`⏳ [UserContext] Session not ready, waiting 1 second... (attempt ${attempts}/${maxAttempts})`);
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+        }
+      }
+      
+      if (!sessionEstablished) {
+        console.error("❌ [UserContext] Session never established after 10 seconds");
+        setLoading(false);
+        setCheckingAuth(false);
+        return;
+      }
+
+      // Now that session is established, try direct query first (faster)
+      console.log("🔄 [UserContext] Attempting direct user_data query...");
+      
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
+        
+        if (userId) {
+          const { data: userData, error: queryError } = await supabase
+            .from('user_data')
+            .select('*')
+            .eq('id', userId)
+            .single();
+            
+          console.log("🔍 [UserContext] Direct query result:", {
+            hasData: !!userData,
+            error: queryError?.message,
+            errorCode: queryError?.code,
+          });
+          
+          if (userData && !queryError) {
+            console.log("✅ [UserContext] Direct query successful, using this data");
+            
+            // Get avatar - prioritize user_profiles table over Google metadata
+            let avatar = "";
+            
+            // First, try to get from user_profiles table (user's selected avatar)
+            try {
+              const { data: profile } = await supabase
+                .from('user_profiles')
+                .select('avatar')
+                .eq('user_id', session.user.id)
+                .single();
+              
+              if (profile?.avatar) {
+                avatar = profile.avatar;
+                console.log("✅ [UserContext] Found user-selected avatar in user_profiles:", avatar);
+                console.log("🔍 [UserContext] Profile data:", profile);
+              }
+            } catch (profileError) {
+              console.log("🔍 [UserContext] No avatar in user_profiles, checking Google metadata");
+            }
+            
+            // If no user-selected avatar, fall back to Google metadata
+            if (!avatar) {
+              avatar = session.user.user_metadata?.avatar_url || session.user.user_metadata?.avatar || "";
+              if (avatar) {
+                console.log("✅ [UserContext] Using Google profile image:", avatar);
+              }
+            }
+            
+            // Use default avatar if still none found
+            if (!avatar) {
+              avatar = "Avatar05.png"; // Default avatar (without leading slash)
+              console.log("✅ [UserContext] Using default avatar:", avatar);
+            }
+
+            // Convert to UserData format
+            const basicUserData: UserData = {
+              _id: session.user.id,
+              email: session.user.email || "",
+              name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || "",
+              phone: session.user.user_metadata?.phone || "",
+              age: session.user.user_metadata?.age || 0,
+              avatar: avatar,
+              isNewUser: false,
+              missionProgress: userData.current_mission || 0,
+              xp: userData.xp || 0,
+              hasCompletedMission2: (userData.current_mission || 0) >= 2,
+              hasCompletedMission3: (userData.current_mission || 0) >= 3,
+              createdAt: session.user.created_at || new Date().toISOString(),
+            };
+            
+            console.log("✅ [UserContext] Final avatar set:", avatar);
+            
+            setUserData(basicUserData);
+            setLoading(false);
+            setCheckingAuth(false);
+            return;
+          }
+        }
+      } catch (directQueryError) {
+        console.warn("⚠️ [UserContext] Direct query failed, falling back to ensureUserDataAndGet:", directQueryError);
+      }
+
+      // Fallback to ensureUserDataAndGet if direct query fails
+      console.log("🔄 [UserContext] Using ensureUserDataAndGet fallback...");
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("User data load timeout")), 15000)
+        setTimeout(() => reject(new Error("User data load timeout")), 5000) // Reduced to 5 seconds
       );
 
       const dataPromise = ensureUserDataAndGet(existingUid);
@@ -109,14 +228,46 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       // Handle timeout case - we get fallback data from ensureUserDataAndGet
       if (reason === "timeout" && userProgress) {
         console.log("✅ [UserContext] Using fallback data due to timeout");
+        // Get avatar with fallback - prioritize user_profiles over Google metadata
+        let avatar = "";
+        
+        // First try user_profiles table (user's selected avatar)
+        try {
+          const { data: profile } = await supabase
+            .from('user_profiles')
+            .select('avatar')
+            .eq('user_id', user.id)
+            .single();
+          
+          if (profile?.avatar) {
+            avatar = profile.avatar;
+            console.log("✅ [UserContext] Found user-selected avatar in user_profiles (timeout fallback):", avatar);
+          }
+        } catch (profileError) {
+          console.log("🔍 [UserContext] No avatar in user_profiles (timeout fallback), checking Google metadata");
+        }
+        
+        // If no user-selected avatar, fall back to Google metadata
+        if (!avatar) {
+          avatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar || "";
+          if (avatar) {
+            console.log("✅ [UserContext] Using Google profile image (timeout fallback):", avatar);
+          }
+        }
+        
+        // Use default avatar if still none found
+        if (!avatar) {
+          avatar = "Avatar05.png"; // Default avatar (without leading slash)
+          console.log("✅ [UserContext] Using default avatar (timeout fallback):", avatar);
+        }
+        
         basicUserData = {
           _id: user.id,
           email: user.email || "",
           name: user.user_metadata?.full_name || user.user_metadata?.name || "",
           phone: user.user_metadata?.phone || "",
           age: user.user_metadata?.age || 0,
-          avatar:
-            user.user_metadata?.avatar_url || user.user_metadata?.avatar || "",
+          avatar: avatar,
           isNewUser: true,
           missionProgress: userProgress.current_mission || 0,
           xp: userProgress.xp || 0,
@@ -135,14 +286,46 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           `⚠️ [UserContext] Failed to get user data, reason: ${reason}`
         );
 
-        // Fallback to basic data for other reasons
+        // Fallback to basic data for other reasons - prioritize user_profiles over Google metadata
+        let avatar = "";
+        
+        // First try user_profiles table (user's selected avatar)
+        try {
+          const { data: profile } = await supabase
+            .from('user_profiles')
+            .select('avatar')
+            .eq('user_id', user.id)
+            .single();
+          
+          if (profile?.avatar) {
+            avatar = profile.avatar;
+            console.log("✅ [UserContext] Found user-selected avatar in user_profiles (error fallback):", avatar);
+          }
+        } catch (profileError) {
+          console.log("🔍 [UserContext] No avatar in user_profiles (error fallback), checking Google metadata");
+        }
+        
+        // If no user-selected avatar, fall back to Google metadata
+        if (!avatar) {
+          avatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar || "";
+          if (avatar) {
+            console.log("✅ [UserContext] Using Google profile image (error fallback):", avatar);
+          }
+        }
+        
+        // Use default avatar if still none found
+        if (!avatar) {
+          avatar = "Avatar05.png"; // Default avatar (without leading slash)
+          console.log("✅ [UserContext] Using default avatar (error fallback):", avatar);
+        }
+        
         basicUserData = {
           _id: user.id,
           email: user.email || "",
           name: user.user_metadata?.full_name || "",
           phone: user.user_metadata?.phone || "",
           age: user.user_metadata?.age || 0,
-          avatar: user.user_metadata?.avatar || "",
+          avatar: avatar,
           isNewUser: true,
           missionProgress: 0,
           xp: 0,
@@ -151,13 +334,46 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           createdAt: new Date().toISOString(),
         };
       } else {
+        // Get avatar with fallback - prioritize user_profiles over Google metadata
+        let avatar = "";
+        
+        // First try user_profiles table (user's selected avatar)
+        try {
+          const { data: profile } = await supabase
+            .from('user_profiles')
+            .select('avatar')
+            .eq('user_id', user.id)
+            .single();
+          
+          if (profile?.avatar) {
+            avatar = profile.avatar;
+            console.log("✅ [UserContext] Found user-selected avatar in user_profiles (success fallback):", avatar);
+          }
+        } catch (profileError) {
+          console.log("🔍 [UserContext] No avatar in user_profiles (success fallback), checking Google metadata");
+        }
+        
+        // If no user-selected avatar, fall back to Google metadata
+        if (!avatar) {
+          avatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar || "";
+          if (avatar) {
+            console.log("✅ [UserContext] Using Google profile image (success fallback):", avatar);
+          }
+        }
+        
+        // Use default avatar if still none found
+        if (!avatar) {
+          avatar = "Avatar05.png"; // Default avatar (without leading slash)
+          console.log("✅ [UserContext] Using default avatar (success fallback):", avatar);
+        }
+        
         basicUserData = {
           _id: user.id,
           email: user.email || "",
           name: user.user_metadata?.full_name || "",
           phone: user.user_metadata?.phone || "",
           age: user.user_metadata?.age || 0,
-          avatar: user.user_metadata?.avatar || "",
+          avatar: avatar,
           isNewUser: true,
           missionProgress: userProgress.current_mission || 0,
           xp: userProgress.xp || 0,

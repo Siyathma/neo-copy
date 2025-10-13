@@ -720,11 +720,21 @@ export default function HomePage() {
     showProfileUpdateNotification,
   });
 
+  // Debug logging for avatar
+  console.log("🔍 [Home] Avatar debug:", {
+    userDataAvatar: userData?.avatar,
+    userName: userData?.name || userName,
+    hasUserData: !!userData,
+  });
+
   return (
     <BasicAuthGuard>
       <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
         {/* Side Navbar */}
-        <SideNavbar />
+        <SideNavbar 
+          avatar={userData?.avatar} 
+          name={userData?.name || userName} 
+        />
         {/* Main Content */}
         <main
           className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
