@@ -731,9 +731,14 @@ export default function SettingsPage() {
       setOk("Profile updated successfully!");
       setAvatarChanged(false);
 
-      // Refresh user data in UserContext to update chatbot
+      // Refresh user data in UserContext to update sidebar and other components
       console.log("🔄 Settings - Refreshing user data after profile update...");
-      await refreshUserData();
+      try {
+        await refreshUserData();
+        console.log("✅ UserContext refreshed successfully");
+      } catch (refreshError) {
+        console.error("❌ Failed to refresh UserContext:", refreshError);
+      }
 
       // Dispatch custom events to notify sidebar to refresh
       window.dispatchEvent(new CustomEvent("profileUpdated"));

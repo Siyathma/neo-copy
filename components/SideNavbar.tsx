@@ -259,10 +259,18 @@ export default function SideNavbar({
       console.log("🔄 Avatar changed event received:", event.detail);
       refreshFromLocalStorage();
     };
+    const onProfileUpdated = () => {
+      console.log("🔄 Profile updated event received - refreshing UserContext");
+      // Refresh UserContext data instead of just localStorage
+      if (typeof window !== 'undefined' && (window as any).refreshUserData) {
+        (window as any).refreshUserData();
+      }
+    };
 
     // window.addEventListener("focus", onFocus);
     window.addEventListener("storage", onStorage);
     window.addEventListener("avatarChanged", onAvatarChanged as EventListener);
+    window.addEventListener("profileUpdated", onProfileUpdated);
 
     return () => {
       // window.removeEventListener("focus", onFocus);
@@ -271,6 +279,7 @@ export default function SideNavbar({
         "avatarChanged",
         onAvatarChanged as EventListener
       );
+      window.removeEventListener("profileUpdated", onProfileUpdated);
     };
   }, []);
 
@@ -297,7 +306,7 @@ export default function SideNavbar({
     };
   }, []);
 
-  // User data sources (prefer localStorage → props → UserContext → default)
+  // User data sources (prefer UserContext → props → localStorage → default)
   const userAvatar = (() => {
     console.log("🔍 [SideNavbar] Avatar sources:", {
       lsAvatar,
@@ -306,7 +315,11 @@ export default function SideNavbar({
       registrationDataAvatar: registrationData?.avatar,
     });
     
-    // Priority: props > localStorage > UserContext > default (changed priority)
+    // Priority: UserContext > props > localStorage > default (changed priority to prioritize UserContext)
+    if (userData?.avatar && userData.avatar.trim()) {
+      console.log("✅ [SideNavbar] Using userData avatar:", userData.avatar);
+      return userData.avatar;
+    }
     if (avatar && avatar.trim()) {
       console.log("✅ [SideNavbar] Using prop avatar:", avatar);
       return avatar;
@@ -314,10 +327,6 @@ export default function SideNavbar({
     if (lsAvatar && lsAvatar.trim()) {
       console.log("✅ [SideNavbar] Using localStorage avatar:", lsAvatar);
       return lsAvatar;
-    }
-    if (userData?.avatar && userData.avatar.trim()) {
-      console.log("✅ [SideNavbar] Using userData avatar:", userData.avatar);
-      return userData.avatar;
     }
     if (registrationData?.avatar && registrationData.avatar.trim()) {
       console.log("✅ [SideNavbar] Using registrationData avatar:", registrationData.avatar);
@@ -335,7 +344,11 @@ export default function SideNavbar({
       registrationDataName: registrationData?.name,
     });
     
-    // Priority: props > localStorage > UserContext > default (changed priority)
+    // Priority: UserContext > props > localStorage > default (changed priority to prioritize UserContext)
+    if (userData?.name && userData.name.trim()) {
+      console.log("✅ [SideNavbar] Using userData name:", userData.name);
+      return userData.name;
+    }
     if (name && name.trim()) {
       console.log("✅ [SideNavbar] Using prop name:", name);
       return name;
@@ -343,10 +356,6 @@ export default function SideNavbar({
     if (lsName && lsName.trim()) {
       console.log("✅ [SideNavbar] Using localStorage name:", lsName);
       return lsName;
-    }
-    if (userData?.name && userData.name.trim()) {
-      console.log("✅ [SideNavbar] Using userData name:", userData.name);
-      return userData.name;
     }
     if (registrationData?.name && registrationData.name.trim()) {
       console.log("✅ [SideNavbar] Using registrationData name:", registrationData.name);

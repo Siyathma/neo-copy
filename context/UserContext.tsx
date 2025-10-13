@@ -227,11 +227,28 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
               console.log("✅ [UserContext] Using default avatar:", avatar);
             }
 
+            // Get full name from user_profiles table if available
+            let fullName = session.user.user_metadata?.full_name || session.user.user_metadata?.name || "";
+            try {
+              const { data: profile } = await supabase
+                .from('user_profiles')
+                .select('full_name')
+                .eq('user_id', session.user.id)
+                .single();
+              
+              if (profile?.full_name) {
+                fullName = profile.full_name;
+                console.log("✅ [UserContext] Found full_name in user_profiles:", fullName);
+              }
+            } catch (profileError) {
+              console.log("🔍 [UserContext] No full_name in user_profiles, using metadata");
+            }
+
             // Convert to UserData format
             const basicUserData: UserData = {
               _id: session.user.id,
               email: session.user.email || "",
-              name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || "",
+              name: fullName,
               phone: session.user.user_metadata?.phone || "",
               age: session.user.user_metadata?.age || 0,
               avatar: avatar,
@@ -324,10 +341,27 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           console.log("✅ [UserContext] Using default avatar (timeout fallback):", avatar);
         }
         
+        // Get full name from user_profiles table if available
+        let fullName = user.user_metadata?.full_name || user.user_metadata?.name || "";
+        try {
+          const { data: profile } = await supabase
+            .from('user_profiles')
+            .select('full_name')
+            .eq('user_id', user.id)
+            .single();
+          
+          if (profile?.full_name) {
+            fullName = profile.full_name;
+            console.log("✅ [UserContext] Found full_name in user_profiles (timeout fallback):", fullName);
+          }
+        } catch (profileError) {
+          console.log("🔍 [UserContext] No full_name in user_profiles (timeout fallback), using metadata");
+        }
+
         basicUserData = {
           _id: user.id,
           email: user.email || "",
-          name: user.user_metadata?.full_name || user.user_metadata?.name || "",
+          name: fullName,
           phone: user.user_metadata?.phone || "",
           age: user.user_metadata?.age || 0,
           avatar: avatar,
@@ -382,10 +416,27 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           console.log("✅ [UserContext] Using default avatar (error fallback):", avatar);
         }
         
+        // Get full name from user_profiles table if available
+        let fullName = user.user_metadata?.full_name || "";
+        try {
+          const { data: profile } = await supabase
+            .from('user_profiles')
+            .select('full_name')
+            .eq('user_id', user.id)
+            .single();
+          
+          if (profile?.full_name) {
+            fullName = profile.full_name;
+            console.log("✅ [UserContext] Found full_name in user_profiles (error fallback):", fullName);
+          }
+        } catch (profileError) {
+          console.log("🔍 [UserContext] No full_name in user_profiles (error fallback), using metadata");
+        }
+
         basicUserData = {
           _id: user.id,
           email: user.email || "",
-          name: user.user_metadata?.full_name || "",
+          name: fullName,
           phone: user.user_metadata?.phone || "",
           age: user.user_metadata?.age || 0,
           avatar: avatar,
@@ -430,10 +481,27 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           console.log("✅ [UserContext] Using default avatar (success fallback):", avatar);
         }
         
+        // Get full name from user_profiles table if available
+        let fullName = user.user_metadata?.full_name || "";
+        try {
+          const { data: profile } = await supabase
+            .from('user_profiles')
+            .select('full_name')
+            .eq('user_id', user.id)
+            .single();
+          
+          if (profile?.full_name) {
+            fullName = profile.full_name;
+            console.log("✅ [UserContext] Found full_name in user_profiles (success fallback):", fullName);
+          }
+        } catch (profileError) {
+          console.log("🔍 [UserContext] No full_name in user_profiles (success fallback), using metadata");
+        }
+
         basicUserData = {
           _id: user.id,
           email: user.email || "",
-          name: user.user_metadata?.full_name || "",
+          name: fullName,
           phone: user.user_metadata?.phone || "",
           age: user.user_metadata?.age || 0,
           avatar: avatar,
@@ -511,6 +579,18 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       }
     }
   }, []);
+
+  // Expose refreshUserData globally for event listeners
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as any).refreshUserData = refreshUserData;
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        delete (window as any).refreshUserData;
+      }
+    };
+  }, [refreshUserData]);
 
   // Load existing user data on mount - only after SIGNED_IN event
   useEffect(() => {
@@ -768,12 +848,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Only run once on mount - loadUserData is stable
 
-  const checkAuthSimple = useCallback(async () => {
-    // This function is now deprecated - we use onAuthStateChange instead
-    console.log(
-      "⚠️ [UserContext] checkAuthSimple called - this should not happen"
-    );
-  }, []);
+  const refreshUserData = useCallback(async () => {
+    console.log("🔄 [UserContext] refreshUserData called - reloading user data");
+    try {
+      await loadUserData();
+    } catch (error) {
+      console.error("❌ [UserContext] Failed to refresh user data:", error);
+    }
+  }, [loadUserData]);
 
   const updateRegistrationData = useCallback(
     (data: Partial<UserRegistrationData>) => {
@@ -827,7 +909,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         clearRegistrationData,
         setUserData: handleSetUserData,
         updateUserData,
-        refreshUserData: checkAuthSimple,
+        refreshUserData,
         loading,
         checkingAuth,
         logout,
