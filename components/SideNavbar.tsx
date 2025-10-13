@@ -215,7 +215,9 @@ export default function SideNavbar({
       const n = localStorage.getItem("name");
       const a = localStorage.getItem("avatar");
 
-      console.log("🔍 localStorage raw values:", { name: n, avatar: a });
+      console.log("🔍 [SideNavbar] localStorage raw values:", { name: n, avatar: a });
+      console.log("🔍 [SideNavbar] localStorage name length:", n?.length || 0);
+      console.log("🔍 [SideNavbar] localStorage name trimmed:", n?.trim() || "null");
 
       setLsName(n && n.trim() ? n.trim() : null);
 
@@ -325,19 +327,31 @@ export default function SideNavbar({
   })();
 
   const userName = (() => {
+    console.log("🔍 [SideNavbar] userName sources:", {
+      lsName,
+      nameProp: name,
+      userDataName: userData?.name,
+      registrationDataName: registrationData?.name,
+    });
+    
     // Priority: localStorage > props > UserContext > default
     if (lsName) {
+      console.log("✅ [SideNavbar] Using localStorage name:", lsName);
       return lsName;
     }
     if (name) {
+      console.log("✅ [SideNavbar] Using prop name:", name);
       return name;
     }
     if (userData?.name) {
+      console.log("✅ [SideNavbar] Using userData name:", userData.name);
       return userData.name;
     }
     if (registrationData?.name) {
+      console.log("✅ [SideNavbar] Using registrationData name:", registrationData.name);
       return registrationData.name;
     }
+    console.log("⚠️ [SideNavbar] Using default name: User");
     return "User";
   })();
 

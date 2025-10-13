@@ -459,16 +459,24 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         // Use the existingUid from the SIGNED_IN event if available
         console.log("✅ [UserContext] Creating fallback data without Supabase calls");
         
-        // Try to get name from localStorage
+        // Try to get user data from localStorage
         const storedName = typeof window !== 'undefined' ? localStorage.getItem('name') : null;
+        const storedEmail = typeof window !== 'undefined' ? localStorage.getItem('email') : null;
+        const storedAvatar = typeof window !== 'undefined' ? localStorage.getItem('avatar') : null;
+        
+        console.log("🔍 [UserContext] Fallback - localStorage data:", {
+          name: storedName,
+          email: storedEmail,
+          avatar: storedAvatar,
+        });
         
         const fallbackData: UserData = {
           _id: existingUid || "unknown-user",
-          email: "user@example.com", // Placeholder email
+          email: storedEmail || "user@example.com", // Use localStorage email if available
           name: storedName || "User", // Use localStorage name if available
           phone: "",
           age: 0,
-          avatar: "Avatar05.png", // Default avatar
+          avatar: storedAvatar || "Avatar05.png", // Use localStorage avatar if available
           isNewUser: true,
           missionProgress: 0,
           xp: 0,
