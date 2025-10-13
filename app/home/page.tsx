@@ -720,11 +720,13 @@ export default function HomePage() {
     showProfileUpdateNotification,
   });
 
-  // Debug logging for avatar
-  console.log("🔍 [Home] Avatar debug:", {
+  // Debug logging for avatar and name
+  console.log("🔍 [Home] User data debug:", {
     userDataAvatar: userData?.avatar,
+    userDataName: userData?.name,
     userName: userData?.name || userName,
     hasUserData: !!userData,
+    userDataFull: userData,
   });
 
   return (

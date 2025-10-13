@@ -120,26 +120,38 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           reason 
         });
 
-        // Get user info for fallback
-        const { data: { user } } = await supabase.auth.getUser();
+        // Get user info for fallback - use existingUid instead of Supabase call
+        console.log("🔍 [UserContext] Session timeout fallback - using existingUid:", existingUid);
         
-        // Create fallback user data
+        // Try to get user data from localStorage
+        const storedName = typeof window !== 'undefined' ? localStorage.getItem('name') : null;
+        const storedEmail = typeof window !== 'undefined' ? localStorage.getItem('email') : null;
+        const storedAvatar = typeof window !== 'undefined' ? localStorage.getItem('avatar') : null;
+        
+        console.log("🔍 [UserContext] Session timeout fallback - localStorage data:", {
+          name: storedName,
+          email: storedEmail,
+          avatar: storedAvatar,
+        });
+        
+        // Create fallback user data without Supabase calls
         const basicUserData: UserData = {
-          _id: user?.id || existingUid || "unknown",
-          email: user?.email || "",
-          name: user?.user_metadata?.full_name || user?.user_metadata?.name || "",
-          phone: user?.user_metadata?.phone || "",
-          age: user?.user_metadata?.age || 0,
-          avatar: "Avatar05.png", // Default avatar
+          _id: existingUid || "unknown-user",
+          email: storedEmail || "user@example.com", // Use localStorage email if available
+          name: storedName || "User", // Use localStorage name if available
+          phone: "",
+          age: 0,
+          avatar: storedAvatar || "Avatar05.png", // Use localStorage avatar if available
           isNewUser: true,
           missionProgress: userProgress?.current_mission || 0,
           xp: userProgress?.xp || 0,
           hasCompletedMission2: (userProgress?.current_mission || 0) >= 2,
           hasCompletedMission3: (userProgress?.current_mission || 0) >= 3,
-          createdAt: user?.created_at || new Date().toISOString(),
+          createdAt: new Date().toISOString(),
         };
         
         console.log("✅ [UserContext] Setting fallback user data due to session timeout");
+        console.log("🔍 [UserContext] Session timeout fallback data:", basicUserData);
         setUserData(basicUserData);
         setLoading(false);
         setCheckingAuth(false);
@@ -487,6 +499,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
         setUserData(fallbackData);
         console.log("✅ [UserContext] Set fallback data to prevent infinite loading:", fallbackData);
+        console.log("🔍 [UserContext] Main fallback data name:", fallbackData.name);
         setLoading(false);
         setCheckingAuth(false);
         clearTimeout(overallTimeout);
