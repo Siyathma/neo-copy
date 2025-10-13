@@ -84,14 +84,68 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       // Simplified approach: Try direct query immediately with fallback
       console.log("🔄 [UserContext] Attempting direct query immediately...");
       
-      // Get current session
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      console.log("🔍 [UserContext] Current session:", {
-        hasSession: !!session,
-        userId: session?.user?.id,
-        email: session?.user?.email,
-        error: sessionError?.message,
-      });
+      // Get current session with timeout
+      console.log("🔍 [UserContext] Getting session with timeout...");
+      const sessionPromise = supabase.auth.getSession();
+      const sessionTimeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Session check timeout")), 5000)
+      );
+      
+      let session, sessionError;
+      try {
+        const result = await Promise.race([sessionPromise, sessionTimeoutPromise]) as any;
+        session = result.data.session;
+        sessionError = result.error;
+        console.log("🔍 [UserContext] Current session:", {
+          hasSession: !!session,
+          userId: session?.user?.id,
+          email: session?.user?.email,
+          error: sessionError?.message,
+        });
+      } catch (timeoutError) {
+        console.error("❌ [UserContext] Session check timed out:", timeoutError);
+        console.log("🔄 [UserContext] Falling back to ensureUserDataAndGet due to session timeout");
+        
+        // Fall through to ensureUserDataAndGet
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("User data load timeout")), 5000)
+        );
+        const dataPromise = ensureUserDataAndGet(existingUid);
+        const result = (await Promise.race([dataPromise, timeoutPromise])) as any;
+        
+        const { userData: userProgress, ensured, reason } = result;
+        console.log("🔍 [UserContext] ensureUserDataAndGet result (session timeout fallback):", { 
+          hasUserData: !!userProgress, 
+          ensured, 
+          reason 
+        });
+
+        // Get user info for fallback
+        const { data: { user } } = await supabase.auth.getUser();
+        
+        // Create fallback user data
+        const basicUserData: UserData = {
+          _id: user?.id || existingUid || "unknown",
+          email: user?.email || "",
+          name: user?.user_metadata?.full_name || user?.user_metadata?.name || "",
+          phone: user?.user_metadata?.phone || "",
+          age: user?.user_metadata?.age || 0,
+          avatar: "Avatar05.png", // Default avatar
+          isNewUser: true,
+          missionProgress: userProgress?.current_mission || 0,
+          xp: userProgress?.xp || 0,
+          hasCompletedMission2: (userProgress?.current_mission || 0) >= 2,
+          hasCompletedMission3: (userProgress?.current_mission || 0) >= 3,
+          createdAt: user?.created_at || new Date().toISOString(),
+        };
+        
+        console.log("✅ [UserContext] Setting fallback user data due to session timeout");
+        setUserData(basicUserData);
+        setLoading(false);
+        setCheckingAuth(false);
+        clearTimeout(overallTimeout);
+        return;
+      }
       
       if (!session || !session.user) {
         console.error("❌ [UserContext] No session available");
@@ -106,11 +160,17 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       try {
         const userId = session.user.id;
         
-        const { data: userData, error: queryError } = await supabase
+        // Add timeout to the direct query
+        const queryPromise = supabase
           .from('user_data')
           .select('*')
           .eq('id', userId)
           .single();
+        const queryTimeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error("Direct query timeout")), 3000)
+        );
+        
+        const { data: userData, error: queryError } = await Promise.race([queryPromise, queryTimeoutPromise]) as any;
           
         console.log("🔍 [UserContext] Direct query result:", {
           hasData: !!userData,
