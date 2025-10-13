@@ -63,7 +63,15 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Helper function to load user data (can optionally use existing session to avoid redundant calls)
   const loadUserData = useCallback(async (existingUid?: string) => {
+    // Add overall timeout wrapper to prevent infinite hanging
+    const overallTimeout = setTimeout(() => {
+      console.error("❌ [UserContext] Overall timeout - loadUserData took too long");
+      setLoading(false);
+      setCheckingAuth(false);
+    }, 20000); // 20 seconds overall timeout
+
     try {
+      console.log("🚀 [UserContext] loadUserData function called with existingUid:", existingUid);
       setCheckingAuth(true);
       console.log("🔄 [UserContext] Starting user data load...");
       console.log("🔍 [UserContext] Environment check:", {
@@ -73,61 +81,45 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
       });
 
-      // Wait for session to be established (especially after OAuth callback)
-      let sessionEstablished = false;
-      let attempts = 0;
-      const maxAttempts = 10; // 10 seconds total wait
+      // Simplified approach: Try direct query immediately with fallback
+      console.log("🔄 [UserContext] Attempting direct query immediately...");
       
-      while (!sessionEstablished && attempts < maxAttempts) {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        console.log(`🔍 [UserContext] Session check attempt ${attempts + 1}:`, {
-          hasSession: !!session,
-          userId: session?.user?.id,
-          email: session?.user?.email,
-          error: sessionError?.message,
-        });
-        
-        if (session && session.user) {
-          sessionEstablished = true;
-          console.log("✅ [UserContext] Session established successfully!");
-        } else {
-          attempts++;
-          if (attempts < maxAttempts) {
-            console.log(`⏳ [UserContext] Session not ready, waiting 1 second... (attempt ${attempts}/${maxAttempts})`);
-            await new Promise(resolve => setTimeout(resolve, 1000));
-          }
-        }
-      }
+      // Get current session
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      console.log("🔍 [UserContext] Current session:", {
+        hasSession: !!session,
+        userId: session?.user?.id,
+        email: session?.user?.email,
+        error: sessionError?.message,
+      });
       
-      if (!sessionEstablished) {
-        console.error("❌ [UserContext] Session never established after 10 seconds");
+      if (!session || !session.user) {
+        console.error("❌ [UserContext] No session available");
         setLoading(false);
         setCheckingAuth(false);
         return;
       }
 
-      // Now that session is established, try direct query first (faster)
+      // Try direct query with the session we already have
       console.log("🔄 [UserContext] Attempting direct user_data query...");
       
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const userId = session?.user?.id;
+        const userId = session.user.id;
         
-        if (userId) {
-          const { data: userData, error: queryError } = await supabase
-            .from('user_data')
-            .select('*')
-            .eq('id', userId)
-            .single();
-            
-          console.log("🔍 [UserContext] Direct query result:", {
-            hasData: !!userData,
-            error: queryError?.message,
-            errorCode: queryError?.code,
-          });
+        const { data: userData, error: queryError } = await supabase
+          .from('user_data')
+          .select('*')
+          .eq('id', userId)
+          .single();
           
-          if (userData && !queryError) {
-            console.log("✅ [UserContext] Direct query successful, using this data");
+        console.log("🔍 [UserContext] Direct query result:", {
+          hasData: !!userData,
+          error: queryError?.message,
+          errorCode: queryError?.code,
+        });
+        
+        if (userData && !queryError) {
+          console.log("✅ [UserContext] Direct query successful, using this data");
             
             // Get avatar - prioritize user_profiles table over Google metadata
             let avatar = "";
@@ -186,7 +178,6 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             setCheckingAuth(false);
             return;
           }
-        }
       } catch (directQueryError) {
         console.warn("⚠️ [UserContext] Direct query failed, falling back to ensureUserDataAndGet:", directQueryError);
       }
@@ -392,8 +383,15 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       setLoading(false);
       setCheckingAuth(false);
       console.log("✅ [UserContext] User data load complete");
+      clearTimeout(overallTimeout);
     } catch (error) {
+      clearTimeout(overallTimeout);
       console.error("❌ [UserContext] User data load failed:", error);
+      console.error("❌ [UserContext] Error details:", {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        name: error instanceof Error ? error.name : undefined,
+      });
       console.log("⚠️ [UserContext] Attempting to create fallback user data");
 
       try {
