@@ -36,7 +36,7 @@ export default function BluetoothTest() {
 
   const testNeoPrefix = async () => {
     try {
-      addLog('🔍 Testing with namePrefix "Neo"...');
+      addLog('🔍 Testing with service UUID filter (current method)...');
       
       const navBle = (navigator as any).bluetooth;
       
@@ -45,14 +45,14 @@ export default function BluetoothTest() {
         return;
       }
 
+      addLog('Looking for devices with Nordic UART Service...');
       const device = await navBle.requestDevice({
         filters: [
-          { namePrefix: "Neo" },
+          { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] },
         ],
-        optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
       });
 
-      addLog(`✅ Selected device: ${device.name || 'Unknown'} (ID: ${device.id})`);
+      addLog(`✅ Selected device: ${device.name || 'Unnamed Device'} (ID: ${device.id})`);
       setDevices(prev => [...prev, { name: device.name, id: device.id }]);
     } catch (error: any) {
       addLog(`❌ Error: ${error.message}`);
@@ -101,15 +101,21 @@ export default function BluetoothTest() {
               onClick={testAcceptAll}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors"
             >
-              Test 1: Show ALL Devices (Accept All)
+              Test 1: Show ALL Devices (Accept All - Debug Only)
             </button>
+            <p className="text-xs text-gray-500 -mt-2 px-2">
+              ⚠️ This shows ALL Bluetooth devices including phones, speakers, etc. Many will show as &quot;Unknown&quot;. Use Test 2 for actual device scanning.
+            </p>
             
             <button
               onClick={testNeoPrefix}
               className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-3 px-4 rounded-lg transition-colors"
             >
-              Test 2: Show Only "Neo" Devices (Name Filter)
+              Test 2: Show Compatible Devices Only (Recommended)
             </button>
+            <p className="text-xs text-gray-500 -mt-2 px-2">
+              ✅ This is what the main app uses - only shows devices with Nordic UART Service
+            </p>
             
             <button
               onClick={testService}

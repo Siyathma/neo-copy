@@ -28,6 +28,8 @@ import FirmwareInstallPopup from "@/components/FirmwareInstallPopup";
 import USBPortSelectionPopup from "@/components/USBPortSelectionPopup";
 import USBDebugStepsPopup from "@/components/USBDebugStepsPopup";
 import ClearOptionsPopup from "@/components/ClearOptionsPopup";
+import CodeErrorPopup from "@/components/CodeErrorPopup";
+import SerialConsole from "@/components/SerialConsole";
 
 // Simple type declarations
 interface BluetoothGATT {
@@ -198,6 +200,24 @@ export default function Playground() {
   const [showUSBPortSelectionPopup, setShowUSBPortSelectionPopup] = useState(false);
   const [showUSBDebugStepsPopup, setShowUSBDebugStepsPopup] = useState(false);
   const [showClearOptionsPopup, setShowClearOptionsPopup] = useState(false);
+  const [codeError, setCodeError] = useState<{
+    message: string;
+    line?: number;
+    details?: string;
+  } | null>(null);
+
+  // Listen for error messages from device
+  useEffect(() => {
+    const handleDeviceError = (event: CustomEvent) => {
+      const { message, line, details } = event.detail;
+      setCodeError({ message, line, details });
+    };
+
+    window.addEventListener('deviceCodeError' as any, handleDeviceError);
+    return () => {
+      window.removeEventListener('deviceCodeError' as any, handleDeviceError);
+    };
+  }, []);
 
   // Dashboard widget state
   const [widgets, setWidgets] = useState<
@@ -501,18 +521,20 @@ export default function Playground() {
           }
         ).bluetooth;
         
-        console.log("🔍 [Bluetooth] Requesting device with UART service filter...");
+        console.log("🔍 [Bluetooth] Scanning for Neo devices...");
         
-        // Filter by UART service UUID - more reliable than name filtering
-        // This will show all devices advertising the Nordic UART Service
+        // Filter by name prefix "Neo" - all our devices have Neo- prefix
+        // This shows only devices starting with "Neo" and filters out other Bluetooth devices
         // Devices are automatically sorted by signal strength
         bluetoothDeviceRef.current = await navBle.requestDevice({
           filters: [
-            { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] }, // Nordic UART Service
+            { namePrefix: "Neo" }, // Show only devices starting with "Neo"
           ],
+          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"], // Nordic UART Service
         });
         
-        console.log(`✅ Selected device: ${bluetoothDeviceRef.current.name || 'Unknown'}`);
+        console.log(`✅ Selected device: "${bluetoothDeviceRef.current.name || 'Unnamed Device'}"`);
+        console.log(`   Device ID: ${bluetoothDeviceRef.current.id}`);
 
         // Handle disconnection
         bluetoothDeviceRef.current.addEventListener(
@@ -558,12 +580,18 @@ export default function Playground() {
             for (let i = 0; i < value.byteLength; i++) {
               str += String.fromCharCode(value.getUint8(i));
             }
+            
+            console.log('[BLE RAW]', str); // Debug: show raw BLE data
+            
             // Notifications may stream; split by newlines
             str
               .split("\n")
               .map((s) => s.trim())
               .filter(Boolean)
               .forEach((line) => {
+                console.log('[BLE LINE]', line); // Debug: show each line
+                
+                // Try to parse as JSON first
                 try {
                   const msg = JSON.parse(line);
                   if (msg?.type === "sensors") {
@@ -589,7 +617,18 @@ export default function Playground() {
                       );
                     }
                   }
-                } catch {}
+                  // Don't emit serial output for sensor data
+                  console.log('[BLE] Sensor data processed, not forwarding to console');
+                } catch {
+                  // Not JSON - it's a raw print statement
+                  // Emit as serial output for the console
+                  console.log('[BLE] Emitting serialOutput event for:', line);
+                  window.dispatchEvent(
+                    new CustomEvent("serialOutput", {
+                      detail: { line }
+                    })
+                  );
+                }
               });
           } catch (e) {
             console.error("Notification parse error", e);
@@ -813,8 +852,6 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
 
       // If device is selected, connect to it
       if (device) {
-        setShowBluetoothSetupPopup(false);
-        // Continue with connection logic
         console.log('Bluetooth device selected:', device);
         
         // Connect to the device
@@ -827,10 +864,14 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
             setConnectionStatus("connected");
             setSelectedBluetoothDevice(device.name || "Bluetooth Device");
             onConnectionTypeChange("bluetooth");
+            
+            // Close popup after successful connection
+            setShowBluetoothSetupPopup(false);
           }
         } catch (connectError) {
           console.error('Failed to connect to Bluetooth device:', connectError);
           alert('Failed to connect to Bluetooth device. Please try again.');
+          // Keep popup open on connection error so user can try again
         }
       }
     } catch (error) {
@@ -869,8 +910,6 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
   };
 
   const handleShowRealPortList = async () => {
-    setShowUSBPortSelectionPopup(false);
-    
     try {
       // Request serial port access using Web Serial API
       const navSerial = (navigator as any).serial;
@@ -892,6 +931,9 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
       setConnectionStatus("connected");
       setSelectedUsbPort(port.getInfo().usbProductName || "USB Serial Port");
       
+      // Close popup after successful USB connection
+      setShowUSBPortSelectionPopup(false);
+      
       // Check for MicroPython and prompt installer if needed
       // const needs = await checkIfMicroPythonNeeded(port, undefined);
       // if (needs) setShowFirmwareModal(true);
@@ -902,14 +944,16 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
       // If user cancelled, just reset connection state
       if (err instanceof Error && 
           (err.name === "NotFoundError" || err.name === "NotAllowedError")) {
-        // User cancelled - reset connection state
+        // User cancelled - reset connection state and close popup
         setIsConnected(false);
         setConnectionStatus("disconnected");
+        setShowUSBPortSelectionPopup(false);
       } else {
-        // Other error - show error and reset
+        // Other error - show error and keep popup open so user can try again
         setIsConnected(false);
         setConnectionStatus("disconnected");
         alert('Failed to connect to USB port. Please check your device and try again.');
+        // Keep popup open on connection error so user can try again
       }
     }
   };
@@ -1032,7 +1076,7 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
 
   return (
     <>
-      <div className="flex min-h-screen bg-white">
+      <div className="flex min-h-screen bg-white pb-12">
         <SideNavbar
           onDashboardClick={() => setDashboardActive((v) => !v)}
           dashboardActive={dashboardActive}
@@ -1992,6 +2036,12 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
         }}
       />
 
+      {/* Code Error Popup */}
+      <CodeErrorPopup
+        error={codeError}
+        onClose={() => setCodeError(null)}
+      />
+
       {/* Clear Options Popup */}
       <ClearOptionsPopup
         isOpen={showClearOptionsPopup}
@@ -1999,6 +2049,16 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
         onClearBlocks={clearBlocks}
         onClearDevice={clearDevice}
         onClearBoth={clearBoth}
+      />
+
+      {/* Serial Console at Bottom */}
+      <SerialConsole
+        isConnected={isConnected}
+        connectionType={connectionType}
+        portRef={portRef}
+        readCharacteristicRef={notifyCharacteristicRef}
+        writeCharacteristicRef={writeCharacteristicRef}
+        sidebarCollapsed={sidebarCollapsed}
       />
     </>
   );

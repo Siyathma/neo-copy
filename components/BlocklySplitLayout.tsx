@@ -63,6 +63,7 @@ import USBDebugStepsPopup from "@/components/USBDebugStepsPopup";
 import FirmwareInstallModal from "@/components/FirmwareInstallModal";
 import UploadToast from "@/components/UploadToast";
 import ClearOptionsPopup from "@/components/ClearOptionsPopup";
+import SerialConsole from "@/components/SerialConsole";
 import * as Blockly from "blockly/core";
 
 // Bluetooth type declarations
@@ -85,11 +86,22 @@ interface BluetoothGATTService {
 
 interface BluetoothRemoteGATTCharacteristic {
   writeValue: (value: BufferSource) => Promise<void>;
+  value?: DataView;
+}
+
+interface NotifiableCharacteristic extends BluetoothRemoteGATTCharacteristic {
+  startNotifications: () => Promise<NotifiableCharacteristic | void>;
+  addEventListener: (
+    type: "characteristicvaluechanged",
+    listener: (ev: Event) => void
+  ) => void;
 }
 
 interface BluetoothDevice {
   gatt?: BluetoothGATT;
   addEventListener: (event: string, callback: () => void) => void;
+  name?: string;
+  id?: string;
 }
 
 export default function BlocklySplitLayout({
@@ -245,6 +257,8 @@ export default function BlocklySplitLayout({
   const bluetoothDeviceRef = useRef<BluetoothDevice | null>(null);
   const writeCharacteristicRef =
     useRef<BluetoothRemoteGATTCharacteristic | null>(null);
+  const readCharacteristicRef =
+    useRef<NotifiableCharacteristic | null>(null);
   const server = useRef<BluetoothGATTServer | null>(null);
 
   // Check if this is the last mission
@@ -770,19 +784,21 @@ export default function BlocklySplitLayout({
         ).bluetooth;
 
         console.log(
-          "🔍 [Bluetooth] Requesting device with UART service filter..."
+          "🔍 [Bluetooth] Scanning for Neo devices..."
         );
 
-        // Filter by UART service UUID - more reliable than name filtering
-        // This will show all devices advertising the Nordic UART Service
+        // Filter by name prefix "Neo" - all our devices have Neo- prefix
+        // This shows only devices starting with "Neo" and filters out other Bluetooth devices
         // Devices are automatically sorted by signal strength
         bluetoothDeviceRef.current = await navBle.requestDevice({
           filters: [
-            { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] }, // Nordic UART Service
+            { namePrefix: "Neo" }, // Show only devices starting with "Neo"
           ],
+          optionalServices: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"], // Nordic UART Service
         });
         
-        console.log(`✅ Selected device: ${bluetoothDeviceRef.current.name || 'Unknown'}`);
+        console.log(`✅ Selected device: "${bluetoothDeviceRef.current.name || 'Unnamed Device'}"`);
+        console.log(`   Device ID: ${bluetoothDeviceRef.current.id}`);
 
         bluetoothDeviceRef.current.addEventListener(
           "gattserverdisconnected",
@@ -804,11 +820,62 @@ export default function BlocklySplitLayout({
           "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
         );
 
-        const characteristic = await service.getCharacteristic(
+        // TX characteristic (for writing to device)
+        const writeCharacteristic = await service.getCharacteristic(
           "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
         );
 
-        writeCharacteristicRef.current = characteristic;
+        // RX characteristic (for receiving from device)
+        const readCharacteristic = (await service.getCharacteristic(
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        )) as unknown as NotifiableCharacteristic;
+
+        // Set up notification handler for serial output
+        const handleNotification = (event: Event) => {
+          try {
+            const value = (event.target as unknown as NotifiableCharacteristic)?.value;
+            if (value) {
+              const decoder = new TextDecoder();
+              const text = decoder.decode(value);
+              console.log('[BLE Serial]', text);
+              
+              // Split by newlines and dispatch each line
+              const lines = text.split('\n');
+              for (const line of lines) {
+                if (line.trim()) {
+                  // Dispatch event for SerialConsole to pick up
+                  window.dispatchEvent(new CustomEvent('serialOutput', {
+                    detail: { line: line.trim() }
+                  }));
+
+                  // Check for sensor data
+                  try {
+                    const json = JSON.parse(line);
+                    if (json.type === 'sensors' && json.analog) {
+                      // Dispatch sensor data for each analog pin
+                      for (const [pin, value] of Object.entries(json.analog)) {
+                        window.dispatchEvent(new CustomEvent('sensorData', {
+                          detail: { sensor: 'analog', pin: parseInt(pin), value }
+                        }));
+                      }
+                    }
+                  } catch (e) {
+                    // Not JSON, just regular output
+                  }
+                }
+              }
+            }
+          } catch (error) {
+            console.error('[BLE] Notification error:', error);
+          }
+        };
+
+        readCharacteristic.addEventListener('characteristicvaluechanged', handleNotification);
+        await readCharacteristic.startNotifications();
+        console.log('✅ [BLE] Notifications enabled for serial output');
+
+        writeCharacteristicRef.current = writeCharacteristic;
+        readCharacteristicRef.current = readCharacteristic;
         setConnectionStatus("connected");
         setIsConnected(true);
         setTryingToConnect(false);
@@ -2042,6 +2109,18 @@ for i in [21,22,26,27,4,2,12,13,14,15,5,32,33,16,17,18]:
               }, 6000);
             }
           }}
+        />
+      )}
+
+      {/* Serial Console - Only show when not in intro/countdown */}
+      {!showIntro && !showCountdown && (
+        <SerialConsole
+          isConnected={isConnected}
+          connectionType={connectionType}
+          portRef={portRef}
+          readCharacteristicRef={readCharacteristicRef}
+          writeCharacteristicRef={writeCharacteristicRef}
+          sidebarCollapsed={sidebarCollapsed}
         />
       )}
     </>

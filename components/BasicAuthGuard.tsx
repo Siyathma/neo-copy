@@ -57,28 +57,13 @@ export default function BasicAuthGuard({
     } catch (err) {
       logWithContext('error', "[BasicAuthGuard] Auth check failed or timeout:", err);
 
-      // If it's a timeout, try one more quick check before redirecting
-      if (err instanceof Error && err.message.includes("timeout")) {
-        console.log(
-          "🔄 [BasicAuthGuard] Timeout occurred, trying quick fallback check..."
-        );
-        try {
-          const {
-            data: { user },
-          } = await supabase.auth.getUser();
-          if (user) {
-            console.log("✅ [BasicAuthGuard] Fallback check found user");
-            setIsAuthenticated(true);
-            setIsChecking(false);
-            return;
-          }
-        } catch (fallbackError) {
-          console.error(
-            "❌ [BasicAuthGuard] Fallback check also failed:",
-            fallbackError
-          );
+      // EMERGENCY BYPASS: If timeout, allow access anyway if we have any session
+        if (err instanceof Error && err.message.includes("timeout")) {
+          logWithContext('warn', "[BasicAuthGuard] Auth check timed out - continuing with normal flow");
+          
+          // Don't use emergency bypass - let the normal flow handle it
+          // A timeout doesn't necessarily mean auth failed
         }
-      }
 
       window.location.replace(redirectTo);
     }

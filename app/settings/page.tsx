@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import SideNavbar from "@/components/SideNavbar";
 import FirmwareInstaller from "@/components/FirmwareInstaller";
+import DeviceNameManager from "@/components/DeviceNameManager";
 import { useUser } from "@/context/UserContext";
 import { supabase } from "@/lib/supabaseClient";
 import { useSidebar } from "@/context/SidebarContext";
@@ -59,7 +60,7 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "security" | "subscription" | "firmware"
+    "profile" | "security" | "subscription" | "firmware" | "device"
   >("profile");
   const [avatarChanged, setAvatarChanged] = useState(false);
 
@@ -863,6 +864,16 @@ export default function SettingsPage() {
                 >
                   Firmware
                 </button>
+                <button
+                  onClick={() => setActiveTab("device")}
+                  className={`w-full text-left px-5 py-5 rounded-[14px] transition-colors ${
+                    activeTab === "device"
+                      ? "bg-[#F3F8FF] text-[#00AEEF] font-semibold border border-[#CFE2FF]"
+                      : "hover:bg-[#F8FAFC] text-[#0F172A]/70"
+                  }`}
+                >
+                  Device
+                </button>
 
                 <div className="flex-1" />
               </nav>
@@ -1158,6 +1169,9 @@ export default function SettingsPage() {
 
             {/* Firmware Tab */}
             {activeTab === "firmware" && <FirmwareInstaller />}
+
+            {/* Device Tab */}
+            {activeTab === "device" && <DeviceNameManager />}
 
             {/* Security Tab */}
             {activeTab === "security" && (

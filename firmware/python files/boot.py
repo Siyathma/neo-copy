@@ -2,6 +2,9 @@ import uasyncio as asyncio
 import machine
 import gc
 import os
+import time
+from machine import Pin, PWM
+
 
 def check_reset_flag():
     """Check for reset flag and perform soft reset if needed"""
@@ -44,6 +47,7 @@ async def main():
 try:
 # Start the system
     asyncio.run(main())
+
 except Exception as e:
-    pass
+    print(e)
 

@@ -65,24 +65,279 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   // OPTIMIZED: Single query with caching, no dangerous fallbacks
   const loadUserData = useCallback(async (existingUid?: string) => {
+    // Add overall timeout wrapper to prevent infinite hanging
+    const overallTimeout = setTimeout(() => {
+      logWithContext('error', "[UserContext] Overall timeout - loadUserData took too long");
+      setLoading(false);
+      setCheckingAuth(false);
+    }, CONFIG.timeouts.overall);
+
     try {
       console.log("🚀 [UserContext] OPTIMIZED loadUserData called");
       setCheckingAuth(true);
-      setLoading(true);
+      console.log("🔄 [UserContext] Starting user data load...");
+      console.log("🔍 [UserContext] Environment check:", {
+        hasSupabaseUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+        supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL?.substring(0, 30) + '...',
+        hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
+        nodeEnv: process.env.NODE_ENV,
+        isProduction: process.env.NODE_ENV === 'production',
+      });
 
-      // Check environment variables
-      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-        console.error("❌ [UserContext] Missing Supabase credentials!");
+      // AWS/Production specific checks
+      if (process.env.NODE_ENV === 'production' && (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) {
+        console.error("❌ [UserContext] CRITICAL: Missing Supabase environment variables in production!");
+        console.error("❌ [UserContext] This will cause profile sync issues on AWS deployment");
+        console.error("❌ [UserContext] Go to AWS Amplify Console → App Settings → Environment Variables");
+        console.error("❌ [UserContext] Add: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY");
+      }
+
+      // Simplified approach: Try direct query immediately with fallback
+      console.log("🔄 [UserContext] Attempting direct query immediately...");
+      
+      // Get current session with timeout
+      logWithContext('log', `[UserContext] Getting session with timeout (${CONFIG.timeouts.sessionCheck}ms)...`);
+      const sessionPromise = supabase.auth.getSession();
+      const sessionTimeoutPromise = createTimeout(
+        CONFIG.timeouts.sessionCheck,
+        "Session check timeout"
+      );
+      
+      let session, sessionError;
+      try {
+        const result = await Promise.race([sessionPromise, sessionTimeoutPromise]) as any;
+        session = result.data.session;
+        sessionError = result.error;
+        console.log("🔍 [UserContext] Current session:", {
+          hasSession: !!session,
+          userId: session?.user?.id,
+          email: session?.user?.email,
+          error: sessionError?.message,
+        });
+      } catch (timeoutError) {
+        logWithContext('error', "[UserContext] Session check timed out:", timeoutError);
+        logWithContext('log', "[UserContext] Falling back to ensureUserDataAndGet due to session timeout");
+        
+        // Fall through to ensureUserDataAndGet
+        const timeoutPromise = createTimeout(
+          CONFIG.timeouts.userDataLoad,
+          "User data load timeout"
+        );
+        const dataPromise = ensureUserDataAndGet(existingUid);
+        const result = (await Promise.race([dataPromise, timeoutPromise])) as any;
+        
+        const { userData: userProgress, ensured, reason } = result;
+        console.log("🔍 [UserContext] ensureUserDataAndGet result (session timeout fallback):", { 
+          hasUserData: !!userProgress, 
+          ensured, 
+          reason 
+        });
+
+        // Get user info for fallback - use existingUid instead of Supabase call
+        console.log("🔍 [UserContext] Session timeout fallback - using existingUid:", existingUid);
+        
+        // Even with session timeout, try to load profile data from database using the UID
+        let profileData: any = null;
+        if (existingUid) {
+          try {
+            console.log("🔍 [UserContext] Session timeout fallback - attempting to load profile data from database for UID:", existingUid);
+            const { data: profile, error: profileError } = await supabase
+              .from('user_profiles')
+              .select('*')
+              .eq('user_id', existingUid)
+              .single();
+            
+            if (profile && !profileError) {
+              profileData = profile;
+              console.log("✅ [UserContext] Found profile data in database despite session timeout:", profileData);
+            } else {
+              console.log("🔍 [UserContext] No profile data found in database for UID:", existingUid, "Error:", profileError?.message);
+            }
+          } catch (profileError) {
+            console.log("🔍 [UserContext] Error loading profile data during session timeout:", profileError);
+          }
+        }
+
+        // Try to get user data from localStorage as backup
+        const storedName = typeof window !== 'undefined' ? localStorage.getItem('name') : null;
+        const storedEmail = typeof window !== 'undefined' ? localStorage.getItem('email') : null;
+        const storedAvatar = typeof window !== 'undefined' ? localStorage.getItem('avatar') : null;
+        
+        console.log("🔍 [UserContext] Session timeout fallback - localStorage data:", {
+          name: storedName,
+          email: storedEmail,
+          avatar: storedAvatar,
+        });
+        
+        // Use database data first, then localStorage, then defaults
+        const avatar = profileData?.avatar || storedAvatar || "Avatar05.png";
+        const fullName = profileData?.full_name || storedName || "User";
+        const email = profileData?.email || storedEmail || "user@example.com";
+        const phone = profileData?.phone || "";
+        const age = profileData?.age || 0;
+
+        console.log("🔍 [UserContext] Session timeout fallback - resolved data:", {
+          avatar,
+          fullName,
+          email,
+          phone,
+          age,
+          fromDatabase: !!profileData,
+          fromLocalStorage: !profileData && (!!storedName || !!storedAvatar)
+        });
+        
+        // Create fallback user data
+        const basicUserData: UserData = {
+          _id: existingUid || "unknown-user",
+          email: email,
+          name: fullName,
+          phone: phone,
+          age: age,
+          avatar: avatar,
+          isNewUser: true,
+          missionProgress: userProgress?.current_mission || 0,
+          xp: userProgress?.xp || 0,
+          hasCompletedMission2: (userProgress?.current_mission || 0) >= 2,
+          hasCompletedMission3: (userProgress?.current_mission || 0) >= 3,
+          createdAt: new Date().toISOString(),
+        };
+        
+        console.log("✅ [UserContext] Setting fallback user data due to session timeout");
+        console.log("🔍 [UserContext] Session timeout fallback data:", basicUserData);
+        setUserData(basicUserData);
+        setLoading(false);
+        setCheckingAuth(false);
+        // clearTimeout(overallTimeout); // Remove this if overallTimeout is not defined
+        return;
+      }
+
+      if (sessionError || !session || !session.user) {
+        console.error("❌ [UserContext] No valid session");
         setLoading(false);
         setCheckingAuth(false);
         return;
       }
 
-      // Get current user session
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      // Try direct query with the session we already have
+      console.log("🔄 [UserContext] Attempting direct user_data query...");
+
+      try {
+        const userId = session.user.id;
+
+        // Add timeout to the direct query
+        logWithContext('log', `[UserContext] Attempting direct query with ${CONFIG.timeouts.directQuery}ms timeout...`);
+        const queryPromise = supabase
+          .from('user_data')
+          .select('*')
+          .eq('id', userId)
+          .single();
+        const queryTimeoutPromise = createTimeout(
+          CONFIG.timeouts.directQuery,
+          "Direct query timeout"
+        );
+
+        const { data: userData, error: queryError } = await Promise.race([queryPromise, queryTimeoutPromise]) as any;
+
+        console.log("🔍 [UserContext] Direct query result:", {
+          hasData: !!userData,
+          error: queryError?.message,
+          errorCode: queryError?.code,
+        });
+
+        if (userData && !queryError) {
+          console.log("✅ [UserContext] Direct query successful, using this data");
+
+            // Get ALL profile data from user_profiles table in one query
+            let profileData: any = null;
+            try {
+              const { data: profile, error: profileError } = await supabase
+                .from('user_profiles')
+                .select('*')
+                .eq('user_id', session.user.id)
+                .single();
+
+              if (profile && !profileError) {
+                profileData = profile;
+                console.log("✅ [UserContext] Found complete profile in user_profiles:", profileData);
+              } else {
+                console.log("🔍 [UserContext] No profile in user_profiles, error:", profileError?.message);
+              }
+            } catch (profileError) {
+              console.log("🔍 [UserContext] Error fetching user_profiles:", profileError);
+            }
+
+            // Use profile data from database as primary source, fallback to Google metadata
+            const avatar = profileData?.avatar || session.user.user_metadata?.avatar_url || session.user.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session.user.user_metadata?.full_name || session.user.user_metadata?.name || "";
+            const phone = profileData?.phone || session.user.user_metadata?.phone || "";
+            const age = profileData?.age || session.user.user_metadata?.age || 0;
+            const bio = profileData?.bio || "";
+
+            console.log("🔍 [UserContext] Final resolved data:", {
+              avatar,
+              fullName,
+              phone,
+              age,
+              bio,
+              fromProfile: !!profileData
+            });
+
+            // Convert to UserData format
+            const basicUserData: UserData = {
+              _id: session.user.id,
+              email: session.user.email || "",
+              name: fullName,
+              phone: phone,
+              age: age,
+              avatar: avatar,
+              isNewUser: false,
+              missionProgress: userData.current_mission || 0,
+              xp: userData.xp || 0,
+              hasCompletedMission2: (userData.current_mission || 0) >= 2,
+              hasCompletedMission3: (userData.current_mission || 0) >= 3,
+              createdAt: session.user.created_at || new Date().toISOString(),
+            };
+
+            console.log("✅ [UserContext] Final avatar set:", avatar);
+
+            setUserData(basicUserData);
+            setLoading(false);
+            setCheckingAuth(false);
+            return;
+          }
+      } catch (directQueryError) {
+        console.warn("⚠️ [UserContext] Direct query failed, falling back to ensureUserDataAndGet:", directQueryError);
+      }
+
+      // Continue with normal data loading flow
+      logWithContext('log', `[UserContext] Using ensureUserDataAndGet fallback with ${CONFIG.timeouts.userDataLoad}ms timeout...`);
+      const timeoutPromise = createTimeout(
+        CONFIG.timeouts.userDataLoad,
+        "User data load timeout"
+      );
+
+      const dataPromise = ensureUserDataAndGet(existingUid);
+      const result = (await Promise.race([dataPromise, timeoutPromise])) as any;
+
+      const { userData: userProgress, ensured, reason } = result;
+      console.log("🔍 [UserContext] ensureUserDataAndGet result:", { 
+        hasUserData: !!userProgress, 
+        ensured, 
+        reason 
+      });
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      console.log("🔍 [UserContext] Auth user:", {
+        hasUser: !!user,
+        userId: user?.id,
+        email: user?.email,
+      });
       
-      if (sessionError || !session?.user) {
-        console.error("❌ [UserContext] No valid session");
+      if (!user) {
+        console.log("❌ [UserContext] No user found during data load");
         setLoading(false);
         setCheckingAuth(false);
         return;
@@ -113,9 +368,67 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           hasCompletedMission3: false,
           createdAt: session.user.created_at || new Date().toISOString(),
         };
+        setUserData(safeData);
+        setLoading(false);
+        setCheckingAuth(false);
+        return;
+      }
+
+      if (!userProgress) {
+        console.warn(
+          `⚠️ [UserContext] Failed to get user data, reason: ${reason}`
+        );
+
+        // Fallback to basic data for other reasons - prioritize user_profiles over Google metadata
+        let profileData: any = null;
+        try {
+          const { data: profile, error: profileError } = await supabase
+            .from('user_profiles')
+            .select('*')
+            .eq('user_id', user.id)
+            .single();
+          
+          if (profile && !profileError) {
+            profileData = profile;
+            console.log("✅ [UserContext] Found complete profile in user_profiles (error fallback):", profileData);
+          } else {
+            console.log("🔍 [UserContext] No profile in user_profiles (error fallback), error:", profileError?.message);
+          }
+        } catch (profileError) {
+          console.log("🔍 [UserContext] Error fetching user_profiles (error fallback):", profileError);
+        }
+
+        // Use profile data from database as primary source, fallback to Google metadata
+        const avatar = profileData?.avatar || user.user_metadata?.avatar_url || user.user_metadata?.avatar || "Avatar05.png";
+        const fullName = profileData?.full_name || user.user_metadata?.full_name || "";
+        const phone = profileData?.phone || user.user_metadata?.phone || "";
+        const age = profileData?.age || user.user_metadata?.age || 0;
+
+        console.log("🔍 [UserContext] Final resolved data (error fallback):", {
+          avatar,
+          fullName,
+          phone,
+          age,
+          fromProfile: !!profileData
+        });
+
+        const basicUserData: UserData = {
+          _id: user.id,
+          email: user.email || "",
+          name: fullName,
+          phone: phone,
+          age: age,
+          avatar: avatar,
+          isNewUser: true,
+          missionProgress: 0,
+          xp: 0,
+          hasCompletedMission2: false,
+          hasCompletedMission3: false,
+          createdAt: session.user.created_at || new Date().toISOString(),
+        };
         
         console.warn("⚠️ [UserContext] Using safe minimal data from session only");
-        setUserData(safeData);
+        setUserData(basicUserData);
         setLoading(false);
         setCheckingAuth(false);
         return;
@@ -146,30 +459,92 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
     } catch (error) {
       console.error("❌ [UserContext] User data load failed:", error);
-      
-      // On error, try to keep user logged in with safe session data
+      console.error("❌ [UserContext] Error details:", {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        name: error instanceof Error ? error.name : undefined,
+      });
+      console.log("⚠️ [UserContext] Attempting to create fallback user data");
+
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user && existingUid) {
-          console.log("⚠️ [UserContext] Creating safe fallback data from session");
-          const safeData: UserData = {
-            _id: existingUid,
-            email: session.user.email || "",
-            name: session.user.user_metadata?.full_name || "User",
-            avatar: session.user.user_metadata?.avatar_url || "Avatar05.png",
-            phone: "",
-            age: 0,
-            isNewUser: false,
-            missionProgress: 0,
-            xp: 0,
-            hasCompletedMission2: false,
-            hasCompletedMission3: false,
-            createdAt: session.user.created_at || new Date().toISOString(),
-          };
-          setUserData(safeData);
+        // Create basic fallback user data without any Supabase calls
+        // Use the existingUid from the SIGNED_IN event if available
+        console.log("✅ [UserContext] Creating fallback data without Supabase calls");
+        
+        // Try to load profile data from database even during main fallback
+        let profileData: any = null;
+        if (existingUid) {
+          try {
+            console.log("🔍 [UserContext] Main fallback - attempting to load profile data from database for UID:", existingUid);
+            const { data: profile, error: profileError } = await supabase
+              .from('user_profiles')
+              .select('*')
+              .eq('user_id', existingUid)
+              .single();
+            
+            if (profile && !profileError) {
+              profileData = profile;
+              console.log("✅ [UserContext] Found profile data in database during main fallback:", profileData);
+            } else {
+              console.log("🔍 [UserContext] No profile data found in database for UID:", existingUid, "Error:", profileError?.message);
+            }
+          } catch (profileError) {
+            console.log("🔍 [UserContext] Error loading profile data during main fallback:", profileError);
+          }
         }
+
+        // Try to get user data from localStorage as backup
+        const storedName = typeof window !== 'undefined' ? localStorage.getItem('name') : null;
+        const storedEmail = typeof window !== 'undefined' ? localStorage.getItem('email') : null;
+        const storedAvatar = typeof window !== 'undefined' ? localStorage.getItem('avatar') : null;
+        
+        console.log("🔍 [UserContext] Main fallback - localStorage data:", {
+          name: storedName,
+          email: storedEmail,
+          avatar: storedAvatar,
+        });
+        
+        // Use database data first, then localStorage, then defaults
+        const avatar = profileData?.avatar || storedAvatar || "Avatar05.png";
+        const fullName = profileData?.full_name || storedName || "User";
+        const email = profileData?.email || storedEmail || "user@example.com";
+        const phone = profileData?.phone || "";
+        const age = profileData?.age || 0;
+
+        console.log("🔍 [UserContext] Main fallback - resolved data:", {
+          avatar,
+          fullName,
+          email,
+          phone,
+          age,
+          fromDatabase: !!profileData,
+          fromLocalStorage: !profileData && (!!storedName || !!storedAvatar)
+        });
+        
+        const fallbackData: UserData = {
+          _id: existingUid || "unknown-user",
+          email: email,
+          name: fullName,
+          phone: phone,
+          age: age,
+          avatar: avatar,
+          isNewUser: true,
+          missionProgress: 0,
+          xp: 0,
+          hasCompletedMission2: false,
+          hasCompletedMission3: false,
+          createdAt: new Date().toISOString(),
+        };
+
+        setUserData(fallbackData);
+        console.log("✅ [UserContext] Set fallback data to prevent infinite loading:", fallbackData);
+        console.log("🔍 [UserContext] Main fallback data name:", fallbackData.name);
+        setLoading(false);
+        setCheckingAuth(false);
       } catch (fallbackError) {
         console.error("❌ [UserContext] Fallback also failed:", fallbackError);
+        setLoading(false);
+        setCheckingAuth(false);
       }
       
       setLoading(false);
@@ -483,10 +858,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         }
       } catch (err) {
         if (err instanceof Error && err.message.includes('timeout')) {
-          console.error("❌ [UserContext] Session check timeout on mount");
+          console.warn("⚠️ [UserContext] Session check timeout - this is normal, continuing...");
         } else {
           console.error("❌ [UserContext] Session check error on mount:", err);
         }
+        // Even with timeout/error, allow the app to continue
         setLoading(false);
         setCheckingAuth(false);
       }

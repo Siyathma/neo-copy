@@ -93,13 +93,9 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
-      logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
-      logWithContext('error', "[ensureUserDataAndGet] This usually means:");
-      logWithContext('error', "   1. Environment variables not set in AWS Amplify");
-      logWithContext('error', "   2. Supabase project is paused or unavailable");
-      logWithContext('error', "   3. Network connectivity issues");
-      logWithContext('error', "   4. CORS blocking the requests");
-      logWithContext('warn', "[ensureUserDataAndGet] Creating fallback data to prevent infinite loading");
+<<<<<<< HEAD
+      console.warn("⚠️ [ensureUserDataAndGet] Query timeout after 10s - using fallback data");
+      console.log("💡 If this persists, check: Supabase connection, environment variables, or network");
       
       // Return fallback data instead of null to keep user logged in
       return { 
@@ -113,6 +109,17 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         ensured: false, 
         reason: 'timeout' as const 
       };
+=======
+        logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
+        logWithContext('error', "[ensureUserDataAndGet] Database query timed out - returning null to retry");
+        
+        // Return null to allow retry instead of emergency bypass
+        return { 
+          userData: null, 
+          ensured: false, 
+          reason: 'timeout' as const 
+        };
+>>>>>>> 44df78d3a6fcf5bf0e2ba216eb24c95bc4f3109b
     }
 
     if (error && error.code === 'PGRST116') {
