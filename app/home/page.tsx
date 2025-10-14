@@ -734,7 +734,7 @@ export default function HomePage() {
   });
 
   return (
-    <BasicAuthGuard>
+    <SimpleAuthGuard>
       <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
         {/* Side Navbar */}
         {(() => {
@@ -777,6 +777,6 @@ export default function HomePage() {
               defaultHomeContent}
         </main>
       </div>
-    </BasicAuthGuard>
+    </SimpleAuthGuard>
   );
 }
