@@ -14,13 +14,13 @@ export default function OAuthCallback() {
 
     let redirected = false;
     
-    // Add failsafe timeout
+    // Add failsafe timeout - increased for AWS performance
     const failsafeTimeout = setTimeout(() => {
       if (!redirected) {
         console.error("❌ [OAuth Callback] Failsafe timeout, redirecting to signin");
         window.location.href = "/signin?error=Authentication timeout";
       }
-    }, 15000);
+    }, 60000); // Increased to 60 seconds for AWS
 
     // Check for OAuth errors in URL first
     const searchParamsObj = new URLSearchParams(window.location.search);
@@ -41,10 +41,22 @@ export default function OAuthCallback() {
     }
 
     console.log("🔄 [OAuth Callback] Setting up auth state listener...");
+    console.log("🔍 [OAuth Callback] Environment:", {
+      nodeEnv: process.env.NODE_ENV,
+      isProduction: process.env.NODE_ENV === 'production',
+      supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ? 'Set' : 'Missing',
+      hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    });
 
     // Listen for auth state changes - Supabase will automatically exchange the code
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log("🔔 [OAuth Callback] Auth state changed:", event);
+      console.log("🔍 [OAuth Callback] Session details:", {
+        hasSession: !!session,
+        userEmail: session?.user?.email,
+        provider: session?.user?.app_metadata?.provider,
+        userId: session?.user?.id,
+      });
       
       if (event === 'SIGNED_IN' && session) {
         console.log("✅ [OAuth Callback] User signed in!");
@@ -71,8 +83,8 @@ export default function OAuthCallback() {
       if (redirected) return;
       
       try {
-        // Add timeout for session check in production
-        const timeoutMs = process.env.NODE_ENV === 'production' ? 15000 : 5000;
+        // Add timeout for session check in production - increased for AWS
+        const timeoutMs = process.env.NODE_ENV === 'production' ? 45000 : 5000;
         const sessionPromise = supabase.auth.getSession();
         const timeoutPromise = new Promise((_, reject) => 
           setTimeout(() => reject(new Error('Session check timeout')), timeoutMs)
