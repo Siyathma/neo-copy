@@ -18,7 +18,8 @@ const avatars = [
 export default function SignupAvatar() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { registrationData, updateRegistrationData, clearRegistrationData } = useUser();
+  const { registrationData, updateRegistrationData, clearRegistrationData } =
+    useUser();
   const [selected, setSelected] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -28,26 +29,30 @@ export default function SignupAvatar() {
 
   //DISPLAY NAME
   const [displayName, setDisplayName] = useState(registrationData.name || "");
-  
+
   useEffect(() => {
     // Check if this is an OAuth user
-    const oauthParam = searchParams.get('oauth');
-    const oauthEmail = searchParams.get('email');
-    const oauthName = searchParams.get('name');
-    
-    if (oauthParam === 'true' && oauthEmail && oauthName) {
+    const oauthParam = searchParams.get("oauth");
+    const oauthEmail = searchParams.get("email");
+    const oauthName = searchParams.get("name");
+
+    if (oauthParam === "true" && oauthEmail && oauthName) {
       setDisplayName(oauthName);
-      
+
       // Set default avatar for OAuth users (Avatar02.png - index 0)
       setSelected(0);
-      
+
       // Store OAuth user info in localStorage for later use
       localStorage.setItem("oauthEmail", oauthEmail);
       localStorage.setItem("oauthName", oauthName);
-      
-      console.log('🆕 OAuth user detected:', { email: oauthEmail, name: oauthName });
+
+      console.log("🆕 OAuth user detected:", {
+        email: oauthEmail,
+        name: oauthName,
+      });
     } else if (!displayName) {
-      const saved = typeof window !== "undefined" ? localStorage.getItem("name") : null;
+      const saved =
+        typeof window !== "undefined" ? localStorage.getItem("name") : null;
       if (saved) setDisplayName(saved);
     }
   }, [searchParams, displayName]); // Include searchParams in dependency array
@@ -56,19 +61,21 @@ export default function SignupAvatar() {
   useEffect(() => {
     // Check if this is a Google OAuth user
     const isGoogleOAuth = localStorage.getItem("isGoogleOAuth") === "true";
-    
-    const email = localStorage.getItem("userEmail") || localStorage.getItem("signupEmail");
+
+    const email =
+      localStorage.getItem("userEmail") || localStorage.getItem("signupEmail");
     const phone = localStorage.getItem("fullPhone");
     const name = localStorage.getItem("name");
     const age = localStorage.getItem("age");
-    const password = localStorage.getItem("password") || localStorage.getItem("userPassword");
-    
+    const password =
+      localStorage.getItem("password") || localStorage.getItem("userPassword");
+
     if (!email || !email.trim()) {
       alert("Please complete the email step first");
       router.push("/signup/email");
       return;
     }
-    
+
     // Google OAuth users skip phone verification, regular users need it
     if (!isGoogleOAuth) {
       if (!phone || !phone.trim()) {
@@ -77,19 +84,19 @@ export default function SignupAvatar() {
         return;
       }
     }
-    
+
     if (!name || !name.trim()) {
       alert("Please complete the name step first");
       router.push("/signup/name");
       return;
     }
-    
+
     if (!age || !age.trim()) {
       alert("Please complete the age step first");
       router.push("/signup/age");
       return;
     }
-    
+
     // Google OAuth users skip password step, regular users need it
     if (!isGoogleOAuth && (!password || !password.trim())) {
       alert("Please complete the password step first");
@@ -101,7 +108,7 @@ export default function SignupAvatar() {
   const handleBack = () => {
     // Check if this is a Google OAuth user
     const isGoogleOAuth = localStorage.getItem("isGoogleOAuth") === "true";
-    
+
     if (isGoogleOAuth) {
       // For Google OAuth users, go back to age page (skip password)
       router.push("/signup/age");
@@ -122,36 +129,46 @@ export default function SignupAvatar() {
 
     try {
       // Collect all signup data from localStorage
-      const email = localStorage.getItem("userEmail") || localStorage.getItem("signupEmail");
+      const email =
+        localStorage.getItem("userEmail") ||
+        localStorage.getItem("signupEmail");
       let phone = localStorage.getItem("fullPhone");
       const name = localStorage.getItem("name");
       const age = localStorage.getItem("age");
-      const password = localStorage.getItem("password") || localStorage.getItem("userPassword");
+      const password =
+        localStorage.getItem("password") ||
+        localStorage.getItem("userPassword");
       const avatar = avatars[selected];
-      
+
       // Comprehensive validation of all required fields
       if (!email || !email.trim()) {
-        throw new Error("Email address is required. Please go back to the email step.");
+        throw new Error(
+          "Email address is required. Please go back to the email step."
+        );
       }
 
       // Check if this is a Google OAuth user
       const isGoogleOAuth = localStorage.getItem("isGoogleOAuth") === "true";
-      
+
       // Google OAuth users don't need phone validation, regular users do
       if (!isGoogleOAuth) {
         if (!phone || !phone.trim()) {
-          throw new Error("Phone number is required. Please go back to the phone step.");
+          throw new Error(
+            "Phone number is required. Please go back to the phone step."
+          );
         }
       }
 
       // Ensure phone number has proper format (add + if missing)
-      if (phone && !phone.startsWith('+')) {
-        phone = '+' + phone;
-        console.log('📱 Phone number format corrected:', phone);
+      if (phone && !phone.startsWith("+")) {
+        phone = "+" + phone;
+        console.log("📱 Phone number format corrected:", phone);
       }
 
       if (!name || !name.trim()) {
-        throw new Error("Full name is required. Please go back to the name step.");
+        throw new Error(
+          "Full name is required. Please go back to the name step."
+        );
       }
 
       if (!age || !age.trim()) {
@@ -161,56 +178,68 @@ export default function SignupAvatar() {
       // Validate age is a valid number between 5-120
       const ageNum = parseInt(age);
       if (isNaN(ageNum) || ageNum < 5 || ageNum > 120) {
-        throw new Error("Age must be between 5 and 120 years. Please go back to the age step.");
+        throw new Error(
+          "Age must be between 5 and 120 years. Please go back to the age step."
+        );
       }
 
       // Google OAuth users skip password validation, regular users need it
       if (!isGoogleOAuth) {
         if (!password || !password.trim()) {
-          throw new Error("Password is required. Please go back to the password step.");
+          throw new Error(
+            "Password is required. Please go back to the password step."
+          );
         }
 
         if (password.length < 8) {
-          throw new Error("Password must be at least 8 characters long. Please go back to the password step.");
+          throw new Error(
+            "Password must be at least 8 characters long. Please go back to the password step."
+          );
         }
       }
 
       // Validate email format
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
-        throw new Error("Please enter a valid email address. Please go back to the email step.");
+        throw new Error(
+          "Please enter a valid email address. Please go back to the email step."
+        );
       }
 
       // Validate phone format (should be 10-15 digits including country code) - skip for Google OAuth users
       if (!isGoogleOAuth) {
         const cleanPhone = phone ? phone.replace(/[+\s-]/g, "") : "";
-        const phoneValidationData = { 
-          originalPhone: phone, 
-          cleanPhone, 
+        const phoneValidationData = {
+          originalPhone: phone,
+          cleanPhone,
           cleanPhoneLength: cleanPhone.length,
-          isValid: /^\d{10,15}$/.test(cleanPhone)
+          isValid: /^\d{10,15}$/.test(cleanPhone),
         };
-        console.log('📱 Phone validation check:', phoneValidationData);
-        
+        console.log("📱 Phone validation check:", phoneValidationData);
+
         if (!/^\d{10,15}$/.test(cleanPhone)) {
-          console.error('❌ Phone validation failed:', phoneValidationData);
-          throw new Error("Please enter a valid phone number (10-15 digits including country code). Please go back to the phone step.");
+          console.error("❌ Phone validation failed:", phoneValidationData);
+          throw new Error(
+            "Please enter a valid phone number (10-15 digits including country code). Please go back to the phone step."
+          );
         }
-        
-        console.log('📱 Phone validation passed:', phoneValidationData);
+
+        console.log("📱 Phone validation passed:", phoneValidationData);
       }
 
       // Validate name format (only letters and spaces, at least 2 characters)
       const nameRegex = /^[a-zA-Z ]{2,32}$/;
       if (!nameRegex.test(name)) {
-        throw new Error("Name should only contain letters and spaces, 2-32 characters. Please go back to the name step.");
+        throw new Error(
+          "Name should only contain letters and spaces, 2-32 characters. Please go back to the name step."
+        );
       }
 
-      const collectedData = { 
-        email, 
-        phone, 
-        name, 
-        age, 
+      const collectedData = {
+        email,
+        phone,
+        name,
+        age,
         avatar,
         localStorage: {
           userEmail: localStorage.getItem("userEmail"),
@@ -219,233 +248,188 @@ export default function SignupAvatar() {
           name: localStorage.getItem("name"),
           age: localStorage.getItem("age"),
           password: localStorage.getItem("password"),
-          userPassword: localStorage.getItem("userPassword")
-        }
+          userPassword: localStorage.getItem("userPassword"),
+        },
       };
-      console.log('📋 Collected signup data:', collectedData);
-      
+      console.log("📋 Collected signup data:", collectedData);
+
       // Final data format check before Supabase
       const finalData = {
         email: email,
         full_name: name,
         phone: phone,
         age: age,
-        avatar: avatar
+        avatar: avatar,
       };
-      console.log('📋 Final data for Supabase:', finalData);
+      console.log("📋 Final data for Supabase:", finalData);
 
       // Step 1: Create user in Supabase Auth (basic only - no custom metadata)
       const signUpData = {
         email,
-        password: password ? '***' : 'MISSING',
+        password: password ? "***" : "MISSING",
         options: {
           data: {
             full_name: name,
             phone: phone,
-            avatar: avatar
+            avatar: avatar,
             // Note: age is not stored in auth metadata, only in profile table
-          }
-        }
+          },
+        },
       };
       // Handle Google OAuth users vs regular signup users
       let authData, authError;
-      
+
       if (isGoogleOAuth) {
-        console.log('🔄 Google OAuth user - checking session first');
-        
+        console.log("🔄 Google OAuth user - checking session first");
+
         // First check if we have a session
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
         if (sessionError || !session) {
-          console.log('❌ No session found for Google OAuth user:', sessionError);
-          throw new Error('No active session found. Please complete the Google OAuth flow first.');
+          console.log(
+            "❌ No session found for Google OAuth user:",
+            sessionError
+          );
+          throw new Error(
+            "No active session found. Please complete the Google OAuth flow first."
+          );
         }
-        
-        console.log('✅ Session found, updating user data');
-        
+
+        console.log("✅ Session found, updating user data");
+
         // For Google OAuth users with session, update their existing account
-        const { data: updateData, error: updateError } = await supabase.auth.updateUser({
-          data: {
-            full_name: name,
-            phone: phone,
-            avatar: avatar
-          }
-        });
-        
-        authData = updateData;
-        authError = updateError;
-        
-        console.log('🔄 Google OAuth user result:', { authData, authError });
-      } else {
-        console.log('🚀 Regular signup - creating new account with data:', signUpData);
-        
-        // For regular signup users, create new account
-        const { data: signupData, error: signupError } = await supabase.auth.signUp({
-          email: email,
-          password: password || "",
-          options: {
+        const { data: updateData, error: updateError } =
+          await supabase.auth.updateUser({
             data: {
               full_name: name,
               phone: phone,
-              avatar: avatar
-              // Note: age is not stored in auth metadata, only in profile table
-            }
-          }
-        });
-        
+              avatar: avatar,
+            },
+          });
+
+        authData = updateData;
+        authError = updateError;
+
+        console.log("🔄 Google OAuth user result:", { authData, authError });
+      } else {
+        console.log(
+          "🚀 Regular signup - creating new account with data:",
+          signUpData
+        );
+
+        // For regular signup users, create new account
+        const { data: signupData, error: signupError } =
+          await supabase.auth.signUp({
+            email: email,
+            password: password || "",
+            options: {
+              data: {
+                full_name: name,
+                phone: phone,
+                avatar: avatar,
+                // Note: age is not stored in auth metadata, only in profile table
+              },
+            },
+          });
+
         authData = signupData;
         authError = signupError;
       }
 
       if (authError) {
-        console.error('❌ Auth signup error:', authError);
+        console.error("❌ Auth signup error:", authError);
         throw new Error(`Authentication failed: ${authError.message}`);
       }
 
       if (!authData.user) {
-        throw new Error('No user data returned from signup');
+        throw new Error("No user data returned from signup");
       }
 
-      console.log('✅ User created successfully:', authData.user.id);
-      console.log('✅ Profile will be created automatically by database trigger');
-      console.log('🔍 User metadata from Supabase:', authData.user.user_metadata);
-      console.log('🔍 User data from Supabase:', authData.user);
+      console.log("✅ User created successfully:", authData.user.id);
+      console.log(
+        "✅ Profile will be created automatically by database trigger"
+      );
+      console.log(
+        "🔍 User metadata from Supabase:",
+        authData.user.user_metadata
+      );
+      console.log("🔍 User data from Supabase:", authData.user);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      console.log('🔍 User session status:', (authData as any).session ? 'Active' : 'No session');
-      console.log('🔍 User email confirmed:', authData.user.email_confirmed_at ? 'Yes' : 'No');
-      
-            // Step 2: Handle profile creation/update based on user type
-      if (isGoogleOAuth) {
-        console.log('🔄 Google OAuth user - updating existing profile with complete data...');
-        
-        // For Google OAuth users, always update the existing profile
-        const { data: updatedProfile, error: updateError } = await supabase
-          .from('user_profiles')
-          .update({
-            email: email,
-            full_name: name,
-            phone: phone,
-            age: parseInt(age),
-            avatar: avatar,
-            updated_at: new Date().toISOString()
-          })
-          .eq('user_id', authData.user.id)
-          .select()
-          .single();
+      console.log(
+        "🔍 User session status:",
+        (authData as any).session ? "Active" : "No session"
+      );
+      console.log(
+        "🔍 User email confirmed:",
+        authData.user.email_confirmed_at ? "Yes" : "No"
+      );
 
-        if (updateError) {
-          console.error('❌ Google OAuth profile update failed:', updateError);
-          throw new Error(`Profile update failed: ${updateError.message}`);
-        } else {
-          console.log('✅ Google OAuth profile updated successfully:', updatedProfile);
-        }
-      } else {
-        console.log('🔄 Regular signup - checking if profile already exists...');
-        
-        // Wait a moment for the database trigger to complete
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
-        // Check if profile already exists
-        const { data: existingProfile, error: fetchError } = await supabase
-          .from('user_profiles')
-          .select('*')
-          .eq('user_id', authData.user.id)
-          .single();
-        
-        if (fetchError && fetchError.code !== 'PGRST116') {
-          console.error('❌ Error checking existing profile:', fetchError);
-        }
-        
-        if (existingProfile) {
-          console.log('✅ Profile already exists from database trigger, updating it...');
-          console.log('📋 Existing profile data:', existingProfile);
-          
-          // Update existing profile with complete data
-          const { data: updatedProfile, error: updateError } = await supabase
-            .from('user_profiles')
-            .update({
-              email: email,
-              full_name: name,
-              phone: phone,
-              age: parseInt(age),
-              avatar: avatar,
-              updated_at: new Date().toISOString()
-            })
-            .eq('user_id', authData.user.id)
-            .select()
-            .single();
+      // Step 2: Create user profile manually (no triggers)
+      console.log("🔄 Creating user profile manually...");
 
-          if (updateError) {
-            console.error('❌ Profile update failed:', updateError);
-            throw new Error(`Profile update failed: ${updateError.message}`);
-          } else {
-            console.log('✅ Profile updated successfully with complete data:', updatedProfile);
-          }
-        } else {
-          console.log('🔄 No existing profile found, creating new one...');
+      const profileData = {
+        user_id: authData.user.id,
+        email: email,
+        full_name: name,
+        phone: phone,
+        age: parseInt(age),
+        avatar: avatar,
+        bio: "",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
 
-          // Create new profile
-          const profileDataToInsert = {
-            user_id: authData.user.id,
-            email: email,
-            full_name: name,
-            phone: phone,
-            age: parseInt(age),
-            avatar: avatar,
-            bio: '',
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          };
+      const { data: createdProfile, error: profileError } = await supabase
+        .from("user_profiles")
+        .insert([profileData])
+        .select()
+        .single();
 
-          console.log('🔄 Creating new user profile with data:', JSON.stringify(profileDataToInsert, null, 2));
-
-          const { data: profileData, error: profileError } = await supabase
-            .from('user_profiles')
-            .insert([profileDataToInsert])
-            .select()
-            .single();
-
-          if (profileError) {
-            console.error('❌ Profile creation failed:', profileError);
-            console.error('❌ Error details:', JSON.stringify({
-              code: profileError.code,
-              message: profileError.message,
-              details: profileError.details,
-              hint: profileError.hint
-            }, null, 2));
-
-            // Try alternative approach - update the user metadata instead
-            console.log('🔄 Trying alternative approach: updating user metadata...');
-            const { error: updateError } = await supabase.auth.updateUser({
-              data: {
-                full_name: name,
-                phone: phone,
-                age: parseInt(age),
-                avatar: avatar
-              }
-            });
-
-            if (updateError) {
-              console.error('❌ User metadata update also failed:', updateError);
-              throw new Error(`Profile creation failed: ${profileError.message}`);
-            } else {
-              console.log('✅ User metadata updated successfully as fallback');
-            }
-          } else {
-            console.log('✅ New profile created successfully:', profileData);
-          }
-        }
+      if (profileError) {
+        console.error("❌ Profile creation failed:", profileError);
+        throw new Error(`Profile creation failed: ${profileError.message}`);
       }
+
+      console.log("✅ User profile created successfully:", createdProfile);
+
+      // Step 3: Create user_data manually (no triggers)
+      console.log("🔄 Creating user_data manually...");
+
+      const userDataRecord = {
+        id: authData.user.id, // Primary key matches user_id
+        current_mission: 0,
+        xp: 0,
+        total_time_spent: 0,
+        k_level: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data: createdUserData, error: userDataError } = await supabase
+        .from("user_data")
+        .insert([userDataRecord])
+        .select()
+        .single();
+
+      if (userDataError) {
+        console.error("❌ User data creation failed:", userDataError);
+        throw new Error(`User data creation failed: ${userDataError.message}`);
+      }
+
+      console.log("✅ User data created successfully:", createdUserData);
 
       // Profile creation/update completed successfully
-      console.log('✅ Profile data processing completed successfully');
-      
+      console.log("✅ Profile data processing completed successfully");
+
       // Save avatar selection to context
       updateRegistrationData({ avatar: avatar });
-      
+
       // Store user's name for the success popup before clearing localStorage
       setUserNameForPopup(name);
-      
+
       // Clear registration data from context and localStorage
       clearRegistrationData();
       localStorage.removeItem("signupEmail");
@@ -459,16 +443,20 @@ export default function SignupAvatar() {
       localStorage.removeItem("phoneVerified");
       localStorage.removeItem("otpSkipped");
       localStorage.removeItem("signupStarted");
-      
+
       // Clear Google OAuth specific data
       localStorage.removeItem("isGoogleOAuth");
       localStorage.removeItem("googleOAuthName");
-      
+
       // Show success popup instead of redirecting to email confirmation
       setShowSuccessPopup(true);
     } catch (error) {
-      console.error('❌ Registration failed:', error);
-      setError(error instanceof Error ? error.message : "Registration failed. Please try again.");
+      console.error("❌ Registration failed:", error);
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Registration failed. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -479,82 +467,108 @@ export default function SignupAvatar() {
       const oauthEmail = localStorage.getItem("oauthEmail");
       const oauthName = localStorage.getItem("oauthName");
       if (!oauthEmail || !oauthName) {
-        throw new Error("OAuth user information not found. Please try signing in again.");
+        throw new Error(
+          "OAuth user information not found. Please try signing in again."
+        );
       }
-      if (selected === null || selected === undefined || !(selected in avatars)) {
-        throw new Error("Avatar selection is invalid. Please select an avatar.");
+      if (
+        selected === null ||
+        selected === undefined ||
+        !(selected in avatars)
+      ) {
+        throw new Error(
+          "Avatar selection is invalid. Please select an avatar."
+        );
       }
       const avatar = avatars[selected as number];
 
-      console.log('🆕 Processing OAuth user avatar selection:', { email: oauthEmail, name: oauthName, avatar });
+      console.log("🆕 Processing OAuth user avatar selection:", {
+        email: oauthEmail,
+        name: oauthName,
+        avatar,
+      });
 
       // Get current authenticated user
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
       if (userError || !user) {
         throw new Error("User not authenticated. Please try signing in again.");
       }
 
       // Create user profile
       const { data: profileData, error: profileError } = await supabase
-        .from('user_profiles')
-        .insert([{
-          user_id: user.id,
-          email: oauthEmail,
-          full_name: oauthName,
-          avatar: avatar,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }])
+        .from("user_profiles")
+        .insert([
+          {
+            user_id: user.id,
+            email: oauthEmail,
+            full_name: oauthName,
+            avatar: avatar,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        ])
         .select()
         .single();
 
       if (profileError) {
-        console.error('❌ Profile creation error:', profileError);
-        throw new Error(`Failed to create user profile: ${profileError.message}`);
+        console.error("❌ Profile creation error:", profileError);
+        throw new Error(
+          `Failed to create user profile: ${profileError.message}`
+        );
       }
 
-      console.log('✅ OAuth user profile created successfully:', profileData);
-      
+      console.log("✅ OAuth user profile created successfully:", profileData);
+
       // Clear OAuth data from localStorage
       localStorage.removeItem("oauthEmail");
       localStorage.removeItem("oauthName");
-      
+
       // Redirect to home page
       router.push("/home");
-      
     } catch (error) {
-      console.error('❌ OAuth user avatar selection failed:', error);
+      console.error("❌ OAuth user avatar selection failed:", error);
       throw error;
     }
   };
 
   const handleRegularSignup = async () => {
     // Collect all signup data from localStorage
-    const email = localStorage.getItem("userEmail") || localStorage.getItem("signupEmail");
+    const email =
+      localStorage.getItem("userEmail") || localStorage.getItem("signupEmail");
     let phone = localStorage.getItem("fullPhone");
     const name = localStorage.getItem("name");
     const age = localStorage.getItem("age");
-    const password = localStorage.getItem("password") || localStorage.getItem("userPassword");
+    const password =
+      localStorage.getItem("password") || localStorage.getItem("userPassword");
     const avatar = avatars[selected as number];
-    
+
     // Ensure phone number has proper format (add + if missing)
-    if (phone && !phone.startsWith('+')) {
-      phone = '+' + phone;
-      console.log('📱 Phone number format corrected:', phone);
+    if (phone && !phone.startsWith("+")) {
+      phone = "+" + phone;
+      console.log("📱 Phone number format corrected:", phone);
     }
 
     // Comprehensive validation of all required fields
     if (!email || !email.trim()) {
-      throw new Error("Email address is required. Please go back to the email step.");
+      throw new Error(
+        "Email address is required. Please go back to the email step."
+      );
     }
 
     if (!phone || !phone.trim()) {
-      throw new Error("Phone number is required. Please go back to the phone step.");
+      throw new Error(
+        "Phone number is required. Please go back to the phone step."
+      );
     }
 
     if (!name || !name.trim()) {
-      throw new Error("Full name is required. Please go back to the name step.");
+      throw new Error(
+        "Full name is required. Please go back to the name step."
+      );
     }
 
     if (!age || !age.trim()) {
@@ -564,81 +578,93 @@ export default function SignupAvatar() {
     // Validate age is a valid number between 5-120
     const ageNum = parseInt(age);
     if (isNaN(ageNum) || ageNum < 5 || ageNum > 120) {
-      throw new Error("Age must be between 5 and 120 years. Please go back to the age step.");
+      throw new Error(
+        "Age must be between 5 and 120 years. Please go back to the age step."
+      );
     }
 
     if (!password || !password.trim()) {
-      throw new Error("Password is required. Please go back to the password step.");
+      throw new Error(
+        "Password is required. Please go back to the password step."
+      );
     }
 
     if (password.length < 8) {
-      throw new Error("Password must be at least 8 characters long. Please go back to the password step.");
+      throw new Error(
+        "Password must be at least 8 characters long. Please go back to the password step."
+      );
     }
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      throw new Error("Please enter a valid email address. Please go back to the email step.");
+      throw new Error(
+        "Please enter a valid email address. Please go back to the email step."
+      );
     }
 
     // Validate phone format (exactly 10 digits)
     const cleanPhone = phone.replace(/[+\s-]/g, "");
     if (!/^\d{10}$/.test(cleanPhone)) {
-      console.error('❌ Phone validation failed:', { phone, cleanPhone });
-      throw new Error("Please enter a valid phone number (exactly 10 digits). Please go back to the phone step.");
+      console.error("❌ Phone validation failed:", { phone, cleanPhone });
+      throw new Error(
+        "Please enter a valid phone number (exactly 10 digits). Please go back to the phone step."
+      );
     }
-    
-    console.log('📱 Phone validation passed:', { phone, cleanPhone });
+
+    console.log("📱 Phone validation passed:", { phone, cleanPhone });
 
     // Validate name format (only letters and spaces, at least 2 characters)
     const nameRegex = /^[a-zA-Z ]{2,32}$/;
     if (!nameRegex.test(name)) {
-      throw new Error("Name should only contain letters and spaces, 2-32 characters. Please go back to the name step.");
+      throw new Error(
+        "Name should only contain letters and spaces, 2-32 characters. Please go back to the name step."
+      );
     }
 
-      const collectedData = { 
-        email, 
-        phone, 
-        name, 
-        age, 
-        avatar,
-        localStorage: {
-          userEmail: localStorage.getItem("userEmail"),
-          signupEmail: localStorage.getItem("signupEmail"),
-          fullPhone: localStorage.getItem("fullPhone"),
-          name: localStorage.getItem("name"),
-          age: localStorage.getItem("age"),
-          password: localStorage.getItem("password"),
-          userPassword: localStorage.getItem("userPassword")
-        }
-      };
-      console.log('📋 Collected signup data:', collectedData);
-      
-      // Final data format check before Supabase
-      const finalData = {
-        email: email,
-        full_name: name,
-        phone: phone,
-        age: age,
-        avatar: avatar
-      };
-      console.log('📋 Final data for Supabase:', finalData);
+    const collectedData = {
+      email,
+      phone,
+      name,
+      age,
+      avatar,
+      localStorage: {
+        userEmail: localStorage.getItem("userEmail"),
+        signupEmail: localStorage.getItem("signupEmail"),
+        fullPhone: localStorage.getItem("fullPhone"),
+        name: localStorage.getItem("name"),
+        age: localStorage.getItem("age"),
+        password: localStorage.getItem("password"),
+        userPassword: localStorage.getItem("userPassword"),
+      },
+    };
+    console.log("📋 Collected signup data:", collectedData);
+
+    // Final data format check before Supabase
+    const finalData = {
+      email: email,
+      full_name: name,
+      phone: phone,
+      age: age,
+      avatar: avatar,
+    };
+    console.log("📋 Final data for Supabase:", finalData);
 
     // Step 1: Create user in Supabase Auth (basic only - no custom metadata)
-    console.log('🚀 About to call supabase.auth.signUp with data:', {
+    console.log("🚀 About to call supabase.auth.signUp with data:", {
       email,
-      password: password ? '***' : 'MISSING',
+      password: password ? "***" : "MISSING",
       options: {
         emailRedirectTo: `${window.location.origin}/home?newUser=true`,
         data: {
           full_name: name,
           phone: phone,
           age: age,
-          avatar: avatar
-        }
-      }
+          avatar: avatar,
+        },
+      },
     });
-    
+
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: email,
       password: password,
@@ -648,57 +674,65 @@ export default function SignupAvatar() {
           full_name: name,
           phone: phone,
           age: age,
-          avatar: avatar
-        }
-      }
+          avatar: avatar,
+        },
+      },
     });
 
     if (authError) {
-      console.error('❌ Auth signup error:', authError);
+      console.error("❌ Auth signup error:", authError);
       throw new Error(`Authentication failed: ${authError.message}`);
     }
 
     if (!authData.user) {
-      throw new Error('No user data returned from signup');
+      throw new Error("No user data returned from signup");
     }
 
-    console.log('✅ User created successfully:', authData.user.id);
-    console.log('📧 Confirmation email sent to:', email);
-    console.log('✅ Profile will be created automatically by database trigger');
-    console.log('🔍 User metadata from Supabase:', authData.user.user_metadata);
-    console.log('🔍 User data from Supabase:', authData.user);
-    
+    console.log("✅ User created successfully:", authData.user.id);
+    console.log("📧 Confirmation email sent to:", email);
+    console.log("✅ Profile will be created automatically by database trigger");
+    console.log("🔍 User metadata from Supabase:", authData.user.user_metadata);
+    console.log("🔍 User data from Supabase:", authData.user);
+
     // Step 2: Manually create user profile if trigger fails
     try {
-      console.log('🔄 Creating user profile manually as backup...');
+      console.log("🔄 Creating user profile manually as backup...");
       const { data: profileData, error: profileError } = await supabase
-        .from('user_profiles')
-        .insert([{
-          user_id: authData.user.id, // Use 'user_id' column name as this is standard
-          email: email,
-          full_name: name,
-          phone: phone,
-          age: parseInt(age),
-          avatar: avatar,
-          bio: '',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }])
+        .from("user_profiles")
+        .insert([
+          {
+            user_id: authData.user.id, // Use 'user_id' column name as this is standard
+            email: email,
+            full_name: name,
+            phone: phone,
+            age: parseInt(age),
+            avatar: avatar,
+            bio: "",
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        ])
         .select()
         .single();
 
       if (profileError) {
-        console.log('⚠️ Manual profile creation failed (this is okay if trigger worked):', profileError);
+        console.log(
+          "⚠️ Manual profile creation failed (this is okay if trigger worked):",
+          profileError
+        );
       } else {
-        console.log('✅ User profile created manually as backup:', profileData);
+        console.log("✅ User profile created manually as backup:", profileData);
       }
     } catch (profileError) {
-      console.log('⚠️ Manual profile creation failed (this is okay if trigger worked):', profileError);
+      console.log(
+        "⚠️ Manual profile creation failed (this is okay if trigger worked):",
+        profileError
+      );
     }
-    
+
     // Save avatar selection to context
     updateRegistrationData({ avatar: avatar });
-    
+
     // Clear registration data from context and localStorage
     clearRegistrationData();
     localStorage.removeItem("signupEmail");
@@ -712,7 +746,7 @@ export default function SignupAvatar() {
     localStorage.removeItem("phoneVerified");
     localStorage.removeItem("otpSkipped");
     localStorage.removeItem("signupStarted");
-    
+
     // Navigate to email confirmation page
     router.push("/signup/email/confirm");
   };
@@ -786,13 +820,13 @@ export default function SignupAvatar() {
                 </svg>
               )}
             </div>
-            <div className="text-2xl font-bold text-[#888] mb-2">{displayName||"Name"}</div>
+            <div className="text-2xl font-bold text-[#888] mb-2">
+              {displayName || "Name"}
+            </div>
           </div>
           <div className="mb-4 mt-2 text-2xl md:text-3xl font-extrabold text-[#222E3A] text-center font-poppins">
             Select your avatar
           </div>
-          
-
 
           {/* Error message */}
           {error && (
@@ -833,8 +867,8 @@ export default function SignupAvatar() {
               </button>
             ))}
           </div>
-          <NextButton 
-            disabled={selected === null || loading} 
+          <NextButton
+            disabled={selected === null || loading}
             onClick={handleNext}
           >
             {loading ? "Creating Account..." : "Complete Signup"}
