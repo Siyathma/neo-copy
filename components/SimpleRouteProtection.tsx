@@ -7,7 +7,9 @@ interface SimpleRouteProtectionProps {
   children: React.ReactNode;
 }
 
-export default function SimpleRouteProtection({ children }: SimpleRouteProtectionProps) {
+export default function SimpleRouteProtection({
+  children,
+}: SimpleRouteProtectionProps) {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -18,46 +20,52 @@ export default function SimpleRouteProtection({ children }: SimpleRouteProtectio
   const checkAuth = async () => {
     try {
       const currentPath = window.location.pathname;
-      
+
       // Routes that should be excluded from auth checks (OAuth flow, signup, etc.)
       const excludedRoutes = [
-        '/auth/callback',
-        '/signup',
-        '/signin',
-        '/',
-        '/Land'
+        "/auth/callback",
+        "/signup",
+        "/signin",
+        "/",
+        "/Land",
       ];
-      
+
       // Check if current path should be excluded
-      const isExcludedRoute = excludedRoutes.some(route => 
+      const isExcludedRoute = excludedRoutes.some((route) =>
         currentPath.startsWith(route)
       );
-      
+
       if (isExcludedRoute) {
         console.log("🔓 Excluded route, allowing access:", currentPath);
         setIsReady(true);
         return;
       }
-      
+
       const protectedRoutes = [
-        '/home', '/missions', '/profile', '/settings', 
-        '/playground', '/playground-unlocked', '/projects', '/demo'
+        "/home",
+        "/missions",
+        "/profile",
+        "/settings",
+        "/playground",
+        "/playground-unlocked",
+        "/projects",
+        "/demo",
       ];
-      
-      const isProtectedRoute = protectedRoutes.some(route => 
+
+      const isProtectedRoute = protectedRoutes.some((route) =>
         currentPath.startsWith(route)
       );
-      
+
       if (isProtectedRoute) {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        
-        if (!user || error) {
-          console.log("🚫 Access blocked:", currentPath);
-          window.location.replace("/");
-          return;
-        }
+        // Let UserContext handle authentication
+        // Individual pages will use SimpleAuthGuard for protection
+        console.log(
+          "🔒 Protected route detected:",
+          currentPath,
+          "- UserContext will handle auth"
+        );
       }
-      
+
       setIsReady(true);
     } catch (err) {
       console.error("❌ Auth check failed:", err);
