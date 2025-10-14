@@ -34,14 +34,13 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Simple query - user_data should exist after signup
     console.log("🔍 [ensureUserDataAndGet] Querying user_data table for uid:", uid);
     
-    const { data, error } = await supabase
+    // Add timeout for database query in production
+    logWithContext('log', `[ensureUserDataAndGet] Using ${CONFIG.timeouts.dbQuery}ms timeout for query...`);
+    const queryPromise = supabase
       .from('user_data')
       .select('*')
       .eq('id', uid)
       .single();
-    
-<<<<<<< HEAD
-    logWithContext('log', `[ensureUserDataAndGet] Using ${CONFIG.timeouts.dbQuery}ms timeout for query...`);
     const timeoutPromise = createTimeout(CONFIG.timeouts.dbQuery, 'Query timeout');
     
     let data, error;
@@ -68,13 +67,6 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         reason: 'timeout' as const 
       };
     }
-=======
-    console.log("🔍 [ensureUserDataAndGet] Query result:", {
-      hasData: !!data,
-      error: error?.message,
-      errorCode: error?.code,
-    });
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
 
     if (error && error.code === 'PGRST116') {
       // No data exists - this shouldn't happen after manual creation

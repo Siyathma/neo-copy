@@ -9,12 +9,9 @@ import {
 } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { getUserProgress, ensureUserDataAndGet } from "@/utils/queries";
-<<<<<<< HEAD
 import { getCompleteUserData, clearAllCaches, prefetchUserData } from "@/utils/optimizedQueries";
 import { APP_BASE_URL } from "@/lib/env";
 import { CONFIG, createTimeout, logWithContext } from "@/lib/config";
-=======
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
 
 type UserRegistrationData = {
   name?: string;
@@ -66,7 +63,6 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-<<<<<<< HEAD
   // OPTIMIZED: Single query with caching, no dangerous fallbacks
   const loadUserData = useCallback(async (existingUid?: string) => {
     // Add overall timeout wrapper to prevent infinite hanging
@@ -78,25 +74,25 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
     try {
       console.log("🚀 [UserContext] OPTIMIZED loadUserData called");
-=======
-  // Helper function to load user data (with localStorage caching)
-  const loadUserData = useCallback(async (existingUid?: string) => {
-    try {
-      console.log(
-        "🚀 [UserContext] loadUserData function called with existingUid:",
-        existingUid
-      );
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
       setCheckingAuth(true);
       console.log("🔄 [UserContext] Starting user data load...");
+      console.log("🔍 [UserContext] Environment check:", {
+        hasSupabaseUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+        supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL?.substring(0, 30) + '...',
+        hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
+        nodeEnv: process.env.NODE_ENV,
+        isProduction: process.env.NODE_ENV === 'production',
+      });
 
-      // Get current session
-      const {
-        data: { session },
-        error: sessionError,
-      } = await supabase.auth.getSession();
+      // AWS/Production specific checks
+      if (process.env.NODE_ENV === 'production' && (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) {
+        console.error("❌ [UserContext] CRITICAL: Missing Supabase environment variables in production!");
+        console.error("❌ [UserContext] This will cause profile sync issues on AWS deployment");
+        console.error("❌ [UserContext] Go to AWS Amplify Console → App Settings → Environment Variables");
+        console.error("❌ [UserContext] Add: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY");
+      }
 
-<<<<<<< HEAD
       // Simplified approach: Try direct query immediately with fallback
       console.log("🔄 [UserContext] Attempting direct query immediately...");
       
@@ -235,25 +231,16 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         setUserData(basicUserData);
         setLoading(false);
         setCheckingAuth(false);
-        // clearTimeout(overallTimeout); // Remove this if overallTimeout is not defined
         return;
       }
 
       if (sessionError || !session || !session.user) {
         console.error("❌ [UserContext] No valid session");
-=======
-      if (sessionError || !session) {
-        console.log(
-          "❌ [UserContext] No session found:",
-          sessionError?.message
-        );
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
         setLoading(false);
         setCheckingAuth(false);
         return;
       }
 
-<<<<<<< HEAD
       // Try direct query with the session we already have
       console.log("🔄 [UserContext] Attempting direct user_data query...");
 
@@ -301,23 +288,23 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             } catch (profileError) {
               console.log("🔍 [UserContext] Error fetching user_profiles:", profileError);
             }
-=======
-      const userId = session.user.id;
-      console.log("✅ [UserContext] Session found:", userId);
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
 
-      // Check localStorage cache first
-      const cacheKey = `userData_${userId}`;
-      const cachedData =
-        typeof window !== "undefined" ? localStorage.getItem(cacheKey) : null;
+            // Use profile data from database as primary source, fallback to Google metadata
+            const avatar = profileData?.avatar || session.user.user_metadata?.avatar_url || session.user.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session.user.user_metadata?.full_name || session.user.user_metadata?.name || "";
+            const phone = profileData?.phone || session.user.user_metadata?.phone || "";
+            const age = profileData?.age || session.user.user_metadata?.age || 0;
+            const bio = profileData?.bio || "";
 
-      if (cachedData) {
-        try {
-          const parsedData = JSON.parse(cachedData);
-          const cacheAge = Date.now() - parsedData.timestamp;
-          const maxCacheAge = 24 * 60 * 60 * 1000; // 24 hours
+            console.log("🔍 [UserContext] Final resolved data:", {
+              avatar,
+              fullName,
+              phone,
+              age,
+              bio,
+              fromProfile: !!profileData
+            });
 
-<<<<<<< HEAD
             // Convert to UserData format
             const basicUserData: UserData = {
               _id: session.user.id,
@@ -337,32 +324,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             console.log("✅ [UserContext] Final avatar set:", avatar);
 
             setUserData(basicUserData);
-=======
-          if (cacheAge < maxCacheAge) {
-            console.log(
-              "✅ [UserContext] Using cached user data (age:",
-              Math.round(cacheAge / 1000 / 60),
-              "minutes)"
-            );
-            setUserData(parsedData.userData);
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
             setLoading(false);
             setCheckingAuth(false);
             return;
-          } else {
-            console.log(
-              "🔄 [UserContext] Cached data expired, fetching fresh data"
-            );
           }
-        } catch (error) {
-          console.warn(
-            "⚠️ [UserContext] Invalid cached data, fetching fresh data:",
-            error
-          );
-        }
+      } catch (directQueryError) {
+        console.warn("⚠️ [UserContext] Direct query failed, falling back to ensureUserDataAndGet:", directQueryError);
       }
 
-<<<<<<< HEAD
       // Continue with normal data loading flow
       logWithContext('log', `[UserContext] Using ensureUserDataAndGet fallback with ${CONFIG.timeouts.userDataLoad}ms timeout...`);
       const timeoutPromise = createTimeout(
@@ -422,30 +391,13 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           createdAt: session.user.created_at || new Date().toISOString(),
         };
         setUserData(safeData);
-=======
-      console.log("🔄 [UserContext] Fetching fresh data from database...");
-
-      // Load user data from database
-      const { userData, ensured, reason } = await ensureUserDataAndGet(userId);
-
-      if (!userData) {
-        console.warn("⚠️ [UserContext] No user data found:", reason);
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
         setLoading(false);
         setCheckingAuth(false);
         return;
       }
 
-      // Get user profile data
-      const { data: profileData, error: profileError } = await supabase
-        .from("user_profiles")
-        .select("*")
-        .eq("user_id", userId)
-        .single();
-
-      if (profileError) {
+      if (!userProgress) {
         console.warn(
-<<<<<<< HEAD
           `⚠️ [UserContext] Failed to get user data, reason: ${reason}`
         );
 
@@ -617,108 +569,191 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         setCheckingAuth(false);
       }
       
-=======
-          "⚠️ [UserContext] No profile found:",
-          profileError.message
-        );
-      }
-
-      // Create combined user data
-      const combinedUserData: UserData = {
-        _id: userId,
-        email: session.user.email || profileData?.email || "",
-        name: profileData?.full_name || "",
-        phone: profileData?.phone || "",
-        age: profileData?.age || 0,
-        avatar: profileData?.avatar || "Avatar05.png",
-        isNewUser: false,
-        missionProgress: userData.current_mission || 0,
-        xp: userData.xp || 0,
-        hasCompletedMission2: (userData.current_mission || 0) >= 2,
-        hasCompletedMission3: (userData.current_mission || 0) >= 3,
-        createdAt: profileData?.created_at || new Date().toISOString(),
-      };
-
-      // Cache the data in localStorage
-      if (typeof window !== "undefined") {
-        const cacheData = {
-          userData: combinedUserData,
-          timestamp: Date.now(),
-        };
-        localStorage.setItem(cacheKey, JSON.stringify(cacheData));
-        console.log("✅ [UserContext] User data cached in localStorage");
-      }
-
-      console.log(
-        "✅ [UserContext] User data loaded successfully:",
-        combinedUserData
-      );
-      setUserData(combinedUserData);
       setLoading(false);
       setCheckingAuth(false);
-    } catch (error) {
-      console.error("❌ [UserContext] Error loading user data:", error);
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
-      setLoading(false);
-      setCheckingAuth(false);
+    } finally {
+      clearTimeout(overallTimeout);
     }
   }, []);
 
-  // Listen for auth state changes (simplified)
+  // Load existing user data on mount - only after SIGNED_IN event
   useEffect(() => {
     let unsub: (() => void) | undefined;
+    let signedInEventFired = false;
+    let isLoadingUserData = false; // Guard to prevent duplicate calls
+    let retryCount = 0; // Circuit breaker to prevent infinite retries
+    const maxRetries = 1; // Reduced from 3 to 1 - fail fast
 
     // Listen for auth state changes
-    const sub = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log(
-        `🔄 [UserContext] Auth state change: ${event} (session: ${
-          session ? "yes" : "no"
-        })`
-      );
-
-      if (event === "SIGNED_IN" && session?.user) {
-        console.log("🔄 [UserContext] SIGNED_IN event");
-        await loadUserData(session.user.id);
-      } else if (event === "SIGNED_OUT") {
-        console.log("🔄 [UserContext] SIGNED_OUT event");
-        setUserData(null);
-        setLoading(false);
-        setCheckingAuth(false);
-      } else if (event === "TOKEN_REFRESHED") {
-        console.log("🔄 [UserContext] TOKEN_REFRESHED event");
-        // Don't reload user data on token refresh to avoid unnecessary calls
-      }
-    });
-
-    unsub = () => sub.data.subscription.unsubscribe();
-
-    // Check for existing session on mount (for page refreshes)
-    const checkInitialSession = async () => {
-      // Skip if we're on callback route to avoid conflicts
-      if (
-        typeof window !== "undefined" &&
-        window.location.pathname.includes("/auth/callback")
-      ) {
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
         console.log(
-          "⏸️ [UserContext] Skipping initial session check on callback route"
+          `🔄 [UserContext] Auth state changed: ${event}, has session:`,
+          !!session,
+          "route:",
+          window.location.pathname
+        );
+
+        if (event === "SIGNED_IN" && session?.user) {
+          // Circuit breaker - stop retrying after max attempts
+          if (retryCount >= maxRetries) {
+            console.error("❌ [UserContext] Max retries reached, creating fallback data");
+            
+            // Try to load profile data from database even during max retries fallback
+            let profileData: any = null;
+            try {
+              console.log("🔍 [UserContext] Max retries fallback - attempting to load profile data from database for UID:", session.user.id);
+              const { data: profile, error: profileError } = await supabase
+                .from('user_profiles')
+                .select('*')
+                .eq('user_id', session.user.id)
+                .single();
+              
+              if (profile && !profileError) {
+                profileData = profile;
+                console.log("✅ [UserContext] Found profile data in database during max retries fallback:", profileData);
+              } else {
+                console.log("🔍 [UserContext] No profile data found in database for UID:", session.user.id, "Error:", profileError?.message);
+              }
+            } catch (profileError) {
+              console.log("🔍 [UserContext] Error loading profile data during max retries fallback:", profileError);
+            }
+
+            // Use database data first, then session metadata, then defaults
+            const avatar = profileData?.avatar || session.user.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session.user.user_metadata?.full_name || "User";
+            const email = profileData?.email || session.user.email || "";
+            const phone = profileData?.phone || session.user.user_metadata?.phone || "";
+            const age = profileData?.age || session.user.user_metadata?.age || 0;
+
+            console.log("🔍 [UserContext] Max retries fallback - resolved data:", {
+              avatar,
+              fullName,
+              email,
+              phone,
+              age,
+              fromDatabase: !!profileData,
+              fromSession: !profileData
+            });
+
+            // Create minimal user data from session to show UI
+            const fallbackData: UserData = {
+              _id: session.user.id,
+              email: email,
+              name: fullName,
+              phone: phone,
+              age: age,
+              avatar: avatar,
+              isNewUser: true,
+              missionProgress: 0,
+              xp: 0,
+              hasCompletedMission2: false,
+              hasCompletedMission3: false,
+              createdAt: new Date().toISOString(),
+            };
+            
+            setUserData(fallbackData);
+            console.log("✅ [UserContext] Fallback user data set:", fallbackData);
+            setLoading(false);
+            setCheckingAuth(false);
+            return;
+          }
+
+          // Prevent duplicate SIGNED_IN processing
+          if (isLoadingUserData) {
+            console.log(
+              "⚠️ [UserContext] SIGNED_IN event ignored - already loading user data"
+            );
+            return;
+          }
+
+          signedInEventFired = true; // Mark that event fired
+          isLoadingUserData = true; // Set guard
+          retryCount++; // Increment retry counter
+
+          console.log(
+            `🔄 [UserContext] SIGNED_IN event (attempt ${retryCount}/${maxRetries})`
+          );
+
+          // Skip loading on callback route to prevent concurrent calls
+          const isCallback = window.location.pathname === "/auth/callback";
+
+          if (isCallback) {
+            console.log(
+              "🔄 [UserContext] SIGNED_IN on callback route, skipping load (callback will handle)"
+            );
+            setLoading(false);
+            setCheckingAuth(false);
+            isLoadingUserData = false; // Reset guard
+            return;
+          }
+
+          console.log(
+            "✅ [UserContext] SIGNED_IN event detected, loading user data with session from event..."
+          );
+          
+          try {
+            // Use the uid from the event session to avoid calling getSession() again
+            await loadUserData(session.user.id);
+            isLoadingUserData = false; // Reset guard after completion
+            retryCount = 0; // Reset retry counter on success
+          } catch (loadError) {
+            console.error("❌ [UserContext] Failed to load user data:", loadError);
+            isLoadingUserData = false;
+            // Don't retry - will be caught by max retries
+          }
+        }
+
+        if (event === "SIGNED_OUT") {
+          console.log("❌ [UserContext] SIGNED_OUT event detected");
+          signedInEventFired = false;
+          setUserData(null);
+          setLoading(false);
+          setCheckingAuth(false);
+        }
+      }
+    );
+
+    unsub = () => sub.subscription.unsubscribe();
+
+    // Also check for existing session on mount (for page refreshes)
+    // Add delay to let SIGNED_IN event fire first (if it's going to)
+    const checkInitialSession = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // Skip if SIGNED_IN event already handled it
+      if (signedInEventFired) {
+        console.log(
+          "🔄 [UserContext] SIGNED_IN event already handled, skipping initial check"
+        );
+        return;
+      }
+
+      // Skip on callback route
+      const isCallback = window.location.pathname === "/auth/callback";
+      if (isCallback) {
+        console.log(
+          "🔄 [UserContext] On callback route, skipping initial session check"
         );
         setLoading(false);
         setCheckingAuth(false);
         return;
       }
 
-      console.log("🔄 [UserContext] Checking initial session...");
-      const {
-        data: { session },
-        error,
-      } = await supabase.auth.getSession();
-
-      if (error) {
-        console.log(
-          "❌ [UserContext] Error getting initial session:",
-          error.message
+      console.log("🔄 [UserContext] Checking for existing session on mount (page reload)...");
+      
+      // Check localStorage for session token
+      const storedToken = typeof window !== 'undefined' ? localStorage.getItem('supabase.auth.token') : null;
+      console.log("🔍 [UserContext] Stored session token:", storedToken ? 'exists' : 'not found');
+      
+      try {
+        // Add timeout for session check
+        logWithContext('log', `[UserContext] Initial session check with ${CONFIG.timeouts.sessionCheck}ms timeout...`);
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = createTimeout(
+          CONFIG.timeouts.sessionCheck,
+          'Session check timeout'
         );
-<<<<<<< HEAD
         
         const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
         let { data: { session }, error: sessionError } = result;
@@ -795,20 +830,65 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             } catch (profileError) {
               console.log("🔍 [UserContext] Error loading profile data during mount fallback:", profileError);
             }
-=======
-        setLoading(false);
-        setCheckingAuth(false);
-        return;
-      }
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
 
-      if (session?.user) {
-        console.log(
-          "✅ [UserContext] Initial session found, loading user data"
-        );
-        await loadUserData(session.user.id);
-      } else {
-        console.log("❌ [UserContext] No initial session found");
+            // Use database data first, then session metadata, then defaults
+            const avatar = profileData?.avatar || session.user.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session.user.user_metadata?.full_name || "User";
+            const email = profileData?.email || session.user.email || "";
+            const phone = profileData?.phone || session.user.user_metadata?.phone || "";
+            const age = profileData?.age || session.user.user_metadata?.age || 0;
+
+            console.log("🔍 [UserContext] Mount fallback - resolved data:", {
+              avatar,
+              fullName,
+              email,
+              phone,
+              age,
+              fromDatabase: !!profileData,
+              fromSession: !profileData
+            });
+
+            // Create fallback data from session
+            const fallbackData: UserData = {
+              _id: session.user.id,
+              email: email,
+              name: fullName,
+              phone: phone,
+              age: age,
+              avatar: avatar,
+              isNewUser: true,
+              missionProgress: 0,
+              xp: 0,
+              hasCompletedMission2: false,
+              hasCompletedMission3: false,
+              createdAt: new Date().toISOString(),
+            };
+            
+            setUserData(fallbackData);
+            console.log("✅ [UserContext] Set fallback data on mount");
+            setLoading(false);
+            setCheckingAuth(false);
+          }
+        } else {
+          console.log("❌ [UserContext] No session available on mount");
+          
+          // Check if we have cached user ID
+          const cachedUserId = typeof window !== 'undefined' ? localStorage.getItem('last_user_id') : null;
+          if (cachedUserId) {
+            console.log("⚠️ [UserContext] Found cached user ID but no valid session");
+            console.log("⚠️ [UserContext] Session may have expired - user needs to re-login");
+          }
+          
+          setLoading(false);
+          setCheckingAuth(false);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('timeout')) {
+          console.warn("⚠️ [UserContext] Session check timeout - this is normal, continuing...");
+        } else {
+          console.error("❌ [UserContext] Session check error on mount:", err);
+        }
+        // Even with timeout/error, allow the app to continue
         setLoading(false);
         setCheckingAuth(false);
       }
@@ -816,87 +896,77 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
     checkInitialSession();
 
-    return () => {
-      if (unsub) unsub();
+    // Listen for custom reload event (triggered after OAuth callback redirect)
+    const handleReloadRequest = async () => {
+      console.log(
+        "🔄 [UserContext] Received userDataReload event, loading data..."
+      );
+      await loadUserData();
     };
-  }, [loadUserData]);
+
+    window.addEventListener("userDataReload", handleReloadRequest);
+
+    return () => {
+      unsub?.();
+      window.removeEventListener("userDataReload", handleReloadRequest);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run once on mount - loadUserData is stable
 
   const refreshUserData = useCallback(async () => {
-    console.log("🔄 [UserContext] Refreshing user data...");
-    setLoading(true);
-
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-    if (error || !user) {
-      console.error(
-        "❌ [UserContext] No user found for refresh:",
-        error?.message
-      );
-      setLoading(false);
-      return;
+    console.log("🔄 [UserContext] refreshUserData called - reloading user data");
+    try {
+      await loadUserData();
+    } catch (error) {
+      console.error("❌ [UserContext] Failed to refresh user data:", error);
     }
-
-    await loadUserData(user.id);
   }, [loadUserData]);
+
+  // Expose refreshUserData globally for event listeners (now that it's defined)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as any).refreshUserData = refreshUserData;
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        delete (window as any).refreshUserData;
+      }
+    };
+  }, [refreshUserData]);
 
   const updateRegistrationData = useCallback(
     (data: Partial<UserRegistrationData>) => {
-      setRegistrationData((prev) => ({ ...prev, ...data }));
+      const updated = { ...registrationData, ...data };
+      setRegistrationData(updated);
+      localStorage.setItem("registrationData", JSON.stringify(updated));
     },
-    []
+    [registrationData]
   );
 
   const clearRegistrationData = useCallback(() => {
     setRegistrationData({});
+    localStorage.removeItem("registrationData");
   }, []);
 
-  const updateUserData = useCallback((data: Partial<UserData>) => {
-    setUserData((prev) => {
-      if (!prev) return null;
-
-      const updatedData = { ...prev, ...data };
-
-      // Update cache with new data
-      if (typeof window !== "undefined" && prev._id) {
-        const cacheKey = `userData_${prev._id}`;
-        const cacheData = {
-          userData: updatedData,
-          timestamp: Date.now(),
-        };
-        localStorage.setItem(cacheKey, JSON.stringify(cacheData));
-        console.log("✅ [UserContext] Cache updated with new user data");
-      }
-
-      return updatedData;
-    });
-  }, []);
+  const updateUserData = useCallback(
+    (data: Partial<UserData>) => {
+      const updated = { ...userData, ...data };
+      setUserData(updated);
+      localStorage.setItem("userData", JSON.stringify(updated));
+    },
+    [userData]
+  );
 
   const handleSetUserData = useCallback((user: UserData | null) => {
     setUserData(user);
-  }, []);
-
-  // Helper function to clear user data cache
-  const clearUserCache = useCallback((userId?: string) => {
-    if (typeof window !== "undefined") {
-      if (userId) {
-        localStorage.removeItem(`userData_${userId}`);
-        console.log("🗑️ [UserContext] Cleared cache for user:", userId);
-      } else {
-        // Clear all user data caches (in case of logout without userId)
-        Object.keys(localStorage).forEach((key) => {
-          if (key.startsWith("userData_")) {
-            localStorage.removeItem(key);
-          }
-        });
-        console.log("🗑️ [UserContext] Cleared all user data caches");
-      }
+    if (user) {
+      localStorage.setItem("userData", JSON.stringify(user));
+    } else {
+      localStorage.removeItem("userData");
     }
   }, []);
 
   const logout = useCallback(async () => {
-<<<<<<< HEAD
     try {
       await supabase.auth.signOut();
       setUserData(null);
@@ -907,49 +977,29 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       console.error("Logout failed:", error);
     }
   }, []);
-=======
-    console.log("🔄 [UserContext] Logging out...");
-    setLoading(true);
->>>>>>> 97fd6d5290a265e3af86aa89e87b0d2c65e1839e
 
-    // Clear cache before logout
-    const currentUser = userData?._id;
-    if (currentUser) {
-      clearUserCache(currentUser);
-    }
-
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      console.error("❌ [UserContext] Logout error:", error.message);
-    } else {
-      console.log("✅ [UserContext] Logged out successfully");
-    }
-
-    setUserData(null);
-    setLoading(false);
-    setCheckingAuth(false);
-  }, [userData, clearUserCache]);
-
-  const value: UserContextType = {
-    registrationData,
-    userData,
-    updateRegistrationData,
-    clearRegistrationData,
-    setUserData: handleSetUserData,
-    updateUserData,
-    refreshUserData,
-    loading,
-    checkingAuth,
-    logout,
-  };
-
-  return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
+  return (
+    <UserContext.Provider
+      value={{
+        registrationData,
+        userData,
+        updateRegistrationData,
+        clearRegistrationData,
+        setUserData: handleSetUserData,
+        updateUserData,
+        refreshUserData,
+        loading,
+        checkingAuth,
+        logout,
+      }}
+    >
+      {children}
+    </UserContext.Provider>
+  );
 };
 
 export const useUser = () => {
   const context = useContext(UserContext);
-  if (!context) {
-    throw new Error("useUser must be used within a UserProvider");
-  }
+  if (!context) throw new Error("useUser must be used within a UserProvider");
   return context;
 };
