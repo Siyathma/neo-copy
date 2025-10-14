@@ -34,14 +34,15 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Simple query - user_data should exist after signup
     console.log("🔍 [ensureUserDataAndGet] Querying user_data table for uid:", uid);
     
-    // Add timeout for database query in production
-    logWithContext('log', `[ensureUserDataAndGet] Using ${CONFIG.timeouts.dbQuery}ms timeout for query...`);
+    // Use a shorter timeout (10s) - if it takes longer, the row probably doesn't exist
+    const shortTimeout = 10000; // 10 seconds max
+    logWithContext('log', `[ensureUserDataAndGet] Using ${shortTimeout}ms timeout for query...`);
     const queryPromise = supabase
       .from('user_data')
       .select('*')
       .eq('id', uid)
       .single();
-    const timeoutPromise = createTimeout(CONFIG.timeouts.dbQuery, 'Query timeout');
+    const timeoutPromise = createTimeout(shortTimeout, 'Query timeout');
     
     let data, error;
     try {
@@ -57,21 +58,65 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
-      logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
-      logWithContext('error', "[ensureUserDataAndGet] Database query timed out - returning null to retry");
+      logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${shortTimeout}ms`);
+      logWithContext('error', "[ensureUserDataAndGet] Database query timed out - likely row doesn't exist");
       
-      // Return null to allow retry instead of emergency bypass
-      return { 
-        userData: null, 
-        ensured: false, 
-        reason: 'timeout' as const 
-      };
+      // Timeout means the row probably doesn't exist - try to create it
+      console.log("🔄 [ensureUserDataAndGet] Attempting to create missing user_data row...");
+      try {
+        const { data: newData, error: insertError } = await supabase
+          .from('user_data')
+          .insert({
+            id: uid,
+            current_mission: 0,
+            xp: 0,
+            total_time_spent: 0,
+            k_level: 0
+          })
+          .select()
+          .single();
+        
+        if (newData && !insertError) {
+          console.log("✅ [ensureUserDataAndGet] Created missing user_data row:", newData);
+          return { userData: newData, ensured: true, reason: 'created' as const };
+        } else {
+          console.error("❌ [ensureUserDataAndGet] Failed to create user_data:", insertError);
+          return { userData: null, ensured: false, reason: 'create-failed' as const };
+        }
+      } catch (createError) {
+        console.error("❌ [ensureUserDataAndGet] Exception creating user_data:", createError);
+        return { userData: null, ensured: false, reason: 'create-error' as const };
+      }
     }
 
     if (error && error.code === 'PGRST116') {
-      // No data exists - this shouldn't happen after manual creation
-      console.warn("⚠️ [ensureUserDataAndGet] No user_data found - should have been created during signup");
-      return { userData: null, ensured: false, reason: 'not-found' as const };
+      // No data exists - create it now for Google OAuth users
+      console.warn("⚠️ [ensureUserDataAndGet] No user_data found - creating it now (Google OAuth fix)");
+      
+      try {
+        const { data: newData, error: insertError } = await supabase
+          .from('user_data')
+          .insert({
+            id: uid,
+            current_mission: 0,
+            xp: 0,
+            total_time_spent: 0,
+            k_level: 0
+          })
+          .select()
+          .single();
+        
+        if (newData && !insertError) {
+          console.log("✅ [ensureUserDataAndGet] Created user_data for OAuth user:", newData);
+          return { userData: newData, ensured: true, reason: 'created' as const };
+        } else {
+          console.error("❌ [ensureUserDataAndGet] Failed to create user_data:", insertError);
+          return { userData: null, ensured: false, reason: 'create-failed' as const };
+        }
+      } catch (createError) {
+        console.error("❌ [ensureUserDataAndGet] Exception creating user_data:", createError);
+        return { userData: null, ensured: false, reason: 'create-error' as const };
+      }
     }
 
     if (error) {

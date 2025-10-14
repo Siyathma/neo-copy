@@ -63,6 +63,55 @@ export default function OAuthCallback() {
         console.log("✅ [OAuth Callback] User:", session.user.email);
         console.log("✅ [OAuth Callback] Provider:", session.user.app_metadata?.provider);
         
+        setStatus("Setting up your account...");
+        
+        // Ensure user_data exists for Google OAuth users
+        const userId = session.user.id;
+        console.log("🔄 [OAuth Callback] Ensuring user_data exists for user:", userId);
+        
+        try {
+          // Quick check if user_data exists
+          const { data: existingData, error: checkError } = await supabase
+            .from('user_data')
+            .select('id')
+            .eq('id', userId)
+            .maybeSingle();
+
+          // Fix for lint error: 'code' does not exist on type 'never'.
+          // Safely check code property using type assertion, but avoid using 'in' on possibly 'never':
+          if (
+            !existingData ||
+            (
+              checkError &&
+              typeof checkError === 'object' &&
+              (checkError as { code?: string }).code === 'PGRST116'
+            )
+          ) {
+            console.log("⚠️ [OAuth Callback] user_data doesn't exist, creating it now...");
+
+            const { error: insertError } = await supabase
+              .from('user_data')
+              .insert({
+                id: userId,
+                current_mission: 0,
+                xp: 0,
+                total_time_spent: 0,
+                k_level: 0
+              });
+            
+            if (insertError && 'code' in insertError && (insertError as { code?: string }).code !== '23505') { // Ignore duplicate key error
+              console.error("❌ [OAuth Callback] Failed to create user_data:", insertError);
+            } else {
+              console.log("✅ [OAuth Callback] user_data created successfully");
+            }
+          } else {
+            console.log("✅ [OAuth Callback] user_data already exists");
+          }
+        } catch (err) {
+          console.error("❌ [OAuth Callback] Error ensuring user_data:", err);
+          // Continue anyway - UserContext will handle it
+        }
+        
         setStatus("Success! Redirecting to home...");
         redirected = true;
         

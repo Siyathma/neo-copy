@@ -363,8 +363,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         const userId = session.user.id;
         console.log("🔍 [UserContext] User ID from session:", userId);
 
-        // Add timeout to the direct query
-        console.log(`🔍 [UserContext] Attempting direct query with ${CONFIG.timeouts.directQuery}ms timeout...`);
+        // Use shorter timeout (10s) - if it takes longer, we'll auto-create
+        const shortTimeout = 10000;
+        console.log(`🔍 [UserContext] Attempting direct query with ${shortTimeout}ms timeout...`);
         console.log("🔍 [UserContext] Query: SELECT * FROM user_data WHERE id =", userId);
         
         const queryPromise = supabase
@@ -373,13 +374,29 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           .eq('id', userId)
           .single();
         const queryTimeoutPromise = createTimeout(
-          CONFIG.timeouts.directQuery,
+          shortTimeout,
           "Direct query timeout"
         );
 
         console.log("⏱️ [UserContext] Starting Promise.race for user_data query...");
-        const { data: userData, error: queryError } = await Promise.race([queryPromise, queryTimeoutPromise]) as any;
-        console.log("✅ [UserContext] Promise.race completed for user_data query");
+        let userData, queryError;
+        try {
+          const result = await Promise.race([queryPromise, queryTimeoutPromise]) as any;
+          userData = result.data;
+          queryError = result.error;
+        } catch (timeoutErr) {
+          console.log("⚠️ [UserContext] Direct query timed out - falling back to ensureUserDataAndGet");
+          // Fall back to ensureUserDataAndGet which will auto-create if needed
+          const { userData: ensuredData } = await ensureUserDataAndGet(userId);
+          if (ensuredData) {
+            userData = ensuredData;
+            queryError = null;
+          } else {
+            throw new Error("Failed to get or create user_data");
+          }
+        }
+        
+        console.log("✅ [UserContext] Query/ensure completed");
 
         console.log("🔍 [UserContext] Direct query result:", {
           hasData: !!userData,
@@ -387,8 +404,21 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           errorCode: queryError?.code,
         });
 
+        // If no data found (PGRST116), use ensureUserDataAndGet to create it
+        if (queryError?.code === 'PGRST116') {
+          console.log("⚠️ [UserContext] No user_data found (PGRST116) - creating via ensureUserDataAndGet");
+          const { userData: ensuredData } = await ensureUserDataAndGet(userId);
+          if (ensuredData) {
+            userData = ensuredData;
+            queryError = null;
+            console.log("✅ [UserContext] Created user_data successfully:", ensuredData);
+          } else {
+            console.error("❌ [UserContext] Failed to create user_data");
+          }
+        }
+
         if (userData && !queryError) {
-          console.log("✅ [UserContext] Direct query successful, using this data");
+          console.log("✅ [UserContext] Got user_data, using this data");
 
             // Get ALL profile data from user_profiles table in one query
             let profileData: any = null;
