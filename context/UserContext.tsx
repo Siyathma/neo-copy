@@ -69,6 +69,62 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   // OPTIMIZED: Single query with caching, no dangerous fallbacks
   const loadUserData = useCallback(async (existingUid?: string) => {
+    // ⚠️ CRITICAL: Check environment variables FIRST (AWS Amplify issue detection)
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    
+    console.log("🔍 [UserContext] IMMEDIATE Environment check:", {
+      hasSupabaseUrl: !!supabaseUrl,
+      supabaseUrlPreview: supabaseUrl ? supabaseUrl.substring(0, 30) + '...' : 'MISSING',
+      hasAnonKey: !!supabaseKey,
+      anonKeyLength: supabaseKey?.length || 0,
+      nodeEnv: process.env.NODE_ENV,
+      isProduction: process.env.NODE_ENV === 'production',
+      hostname: typeof window !== 'undefined' ? window.location.hostname : 'unknown',
+    });
+
+    // ⚠️ CRITICAL: Stop immediately if environment variables are missing
+    if (!supabaseUrl || !supabaseKey) {
+      console.error("❌❌❌ [UserContext] CRITICAL ERROR: Supabase environment variables are MISSING!");
+      console.error("❌ This is a deployment configuration issue.");
+      console.error("❌ Environment variables found:", {
+        NEXT_PUBLIC_SUPABASE_URL: supabaseUrl ? 'SET' : 'MISSING',
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: supabaseKey ? 'SET' : 'MISSING',
+      });
+      
+      if (process.env.NODE_ENV === 'production') {
+        console.error("❌ AWS AMPLIFY FIX REQUIRED:");
+        console.error("❌ 1. Go to AWS Amplify Console");
+        console.error("❌ 2. Select your app");
+        console.error("❌ 3. Go to: App settings → Environment variables");
+        console.error("❌ 4. Add: NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY");
+        console.error("❌ 5. Redeploy your app");
+      }
+      
+      // Create emergency fallback data to prevent infinite loading
+      const emergencyData: UserData = {
+        _id: existingUid || "env-error-user",
+        email: "error@config.issue",
+        name: "Configuration Error",
+        avatar: "Avatar05.png",
+        phone: "",
+        age: 0,
+        isNewUser: true,
+        missionProgress: 0,
+        xp: 0,
+        hasCompletedMission2: false,
+        hasCompletedMission3: false,
+        createdAt: new Date().toISOString(),
+      };
+      
+      setUserData(emergencyData);
+      setLoading(false);
+      setCheckingAuth(false);
+      return;
+    }
+
+    console.log("✅ [UserContext] Environment variables confirmed - proceeding with data load");
+    
     // Add overall timeout wrapper to prevent infinite hanging
     const overallTimeout = setTimeout(() => {
       logWithContext(
@@ -80,18 +136,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }, CONFIG.timeouts.overall);
 
     try {
-      console.log("🚀 [UserContext] OPTIMIZED loadUserData called");
+      console.log("🚀 [UserContext] loadUserData function called with existingUid:", existingUid);
       setCheckingAuth(true);
       console.log("🔄 [UserContext] Starting user data load...");
-      console.log("🔍 [UserContext] Environment check:", {
-        hasSupabaseUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
-        supabaseUrl:
-          process.env.NEXT_PUBLIC_SUPABASE_URL?.substring(0, 30) + "...",
-        hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        anonKeyLength: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0,
-        nodeEnv: process.env.NODE_ENV,
-        isProduction: process.env.NODE_ENV === "production",
-      });
 
       // AWS/Production specific checks
       if (
@@ -117,10 +164,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       console.log("🔄 [UserContext] Attempting direct query immediately...");
 
       // Get current session with timeout
-      logWithContext(
-        "log",
-        `[UserContext] Getting session with timeout (${CONFIG.timeouts.sessionCheck}ms)...`
-      );
+      console.log(`🔍 [UserContext] Getting session with timeout (${CONFIG.timeouts.sessionCheck}ms)...`);
       const sessionPromise = supabase.auth.getSession();
       const sessionTimeoutPromise = createTimeout(
         CONFIG.timeouts.sessionCheck,
@@ -129,10 +173,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
       let session, sessionError;
       try {
-        const result = (await Promise.race([
-          sessionPromise,
-          sessionTimeoutPromise,
-        ])) as any;
+        console.log("⏱️ [UserContext] Starting Promise.race for session check...");
+        const result = await Promise.race([sessionPromise, sessionTimeoutPromise]) as any;
+        console.log("✅ [UserContext] Promise.race completed for session check");
         session = result.data.session;
         sessionError = result.error;
         console.log("🔍 [UserContext] Current session:", {
@@ -313,122 +356,58 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         return;
       }
 
-      // Check localStorage cache first to avoid database calls
-      const userId = session.user.id;
-      const cacheKey = `userData_${userId}`;
-      const cachedData =
-        typeof window !== "undefined" ? localStorage.getItem(cacheKey) : null;
-
-      if (cachedData) {
-        try {
-          const parsedData = JSON.parse(cachedData);
-          const cacheAge = Date.now() - parsedData.timestamp;
-          const maxCacheAge = 24 * 60 * 60 * 1000; // 24 hours
-
-          if (cacheAge < maxCacheAge) {
-            console.log(
-              "✅ [UserContext] Using cached user data (age:",
-              Math.round(cacheAge / 1000 / 60),
-              "minutes)"
-            );
-
-            // Get profile data from cache or fetch if missing
-            let profileData = parsedData.profileData;
-            if (!profileData) {
-              console.log(
-                "🔄 [UserContext] Fetching profile data to complete cache..."
-              );
-              const { data: profile } = await supabase
-                .from("user_profiles")
-                .select("*")
-                .eq("user_id", userId)
-                .single();
-              profileData = profile;
-
-              // Update cache with profile data
-              parsedData.profileData = profileData;
-              parsedData.timestamp = Date.now();
-              localStorage.setItem(cacheKey, JSON.stringify(parsedData));
-            }
-
-            const combinedUserData: UserData = {
-              _id: userId,
-              email: session.user.email || profileData?.email || "",
-              name: profileData?.full_name || parsedData.userData?.name || "",
-              phone: profileData?.phone || "",
-              age: profileData?.age || 0,
-              avatar:
-                profileData?.avatar ||
-                parsedData.userData?.avatar ||
-                "Avatar05.png",
-              isNewUser: false,
-              missionProgress: parsedData.userData.current_mission || 0,
-              xp: parsedData.userData.xp || 0,
-              hasCompletedMission2:
-                (parsedData.userData.current_mission || 0) >= 2,
-              hasCompletedMission3:
-                (parsedData.userData.current_mission || 0) >= 3,
-              createdAt: profileData?.created_at || new Date().toISOString(),
-            };
-
-            setUserData(combinedUserData);
-            setLoading(false);
-            setCheckingAuth(false);
-            return;
-          } else {
-            console.log(
-              "🔄 [UserContext] Cached data expired, fetching fresh data"
-            );
-          }
-        } catch (error) {
-          console.warn(
-            "⚠️ [UserContext] Invalid cached data, fetching fresh data:",
-            error
-          );
-        }
-      }
-
-      // Single database call - fetch both user_data and user_profiles in parallel
-      console.log(
-        "🔄 [UserContext] Fetching fresh data from database (single call)..."
-      );
+      // Try direct query with the session we already have
+      console.log("🔄 [UserContext] Attempting direct user_data query...");
 
       try {
-        // Single parallel query to get both tables at once
-        const [userDataResult, profileResult] = await Promise.all([
-          supabase.from("user_data").select("*").eq("id", userId).single(),
-          supabase
-            .from("user_profiles")
-            .select("*")
-            .eq("user_id", userId)
-            .single(),
-        ]);
+        const userId = session.user.id;
+        console.log("🔍 [UserContext] User ID from session:", userId);
 
-        const { data: userData, error: userError } = userDataResult;
-        const { data: profileData, error: profileError } = profileResult;
+        // Add timeout to the direct query
+        console.log(`🔍 [UserContext] Attempting direct query with ${CONFIG.timeouts.directQuery}ms timeout...`);
+        console.log("🔍 [UserContext] Query: SELECT * FROM user_data WHERE id =", userId);
+        
+        const queryPromise = supabase
+          .from('user_data')
+          .select('*')
+          .eq('id', userId)
+          .single();
+        const queryTimeoutPromise = createTimeout(
+          CONFIG.timeouts.directQuery,
+          "Direct query timeout"
+        );
 
-        console.log("🔍 [UserContext] Parallel query results:", {
-          hasUserData: !!userData,
-          hasProfileData: !!profileData,
-          userError: userError?.message,
-          profileError: profileError?.message,
+        console.log("⏱️ [UserContext] Starting Promise.race for user_data query...");
+        const { data: userData, error: queryError } = await Promise.race([queryPromise, queryTimeoutPromise]) as any;
+        console.log("✅ [UserContext] Promise.race completed for user_data query");
+
+        console.log("🔍 [UserContext] Direct query result:", {
+          hasData: !!userData,
+          error: queryError?.message,
+          errorCode: queryError?.code,
         });
 
-        if (userData && !userError) {
-          console.log(
-            "✅ [UserContext] Parallel query successful, using this data"
-          );
+        if (userData && !queryError) {
+          console.log("✅ [UserContext] Direct query successful, using this data");
 
-          // Cache the data for future use to reduce database calls
-          if (typeof window !== "undefined") {
-            const cacheData = {
-              userData: userData,
-              profileData: profileData,
-              timestamp: Date.now(),
-            };
-            localStorage.setItem(cacheKey, JSON.stringify(cacheData));
-            console.log("✅ [UserContext] User data cached in localStorage");
-          }
+            // Get ALL profile data from user_profiles table in one query
+            let profileData: any = null;
+            try {
+              const { data: profile, error: profileError } = await supabase
+                .from('user_profiles')
+                .select('*')
+                .eq('user_id', session.user.id)
+                .single();
+
+              if (profile && !profileError) {
+                profileData = profile;
+                console.log("✅ [UserContext] Found complete profile in user_profiles:", profileData);
+              } else {
+                console.log("🔍 [UserContext] No profile in user_profiles, error:", profileError?.message);
+              }
+            } catch (profileError) {
+              console.log("🔍 [UserContext] Error fetching user_profiles:", profileError);
+            }
 
           // Use profile data from database as primary source, fallback to Google metadata
           const avatar =
