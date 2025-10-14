@@ -93,33 +93,15 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
-<<<<<<< HEAD
-      console.warn("⚠️ [ensureUserDataAndGet] Query timeout after 10s - using fallback data");
-      console.log("💡 If this persists, check: Supabase connection, environment variables, or network");
+      logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
+      logWithContext('error', "[ensureUserDataAndGet] Database query timed out - returning null to retry");
       
-      // Return fallback data instead of null to keep user logged in
+      // Return null to allow retry instead of emergency bypass
       return { 
-        userData: {
-          id: uid,
-          current_mission: 0,
-          xp: 0,
-          total_time_spent: 0,
-          k_level: 0
-        }, 
+        userData: null, 
         ensured: false, 
         reason: 'timeout' as const 
       };
-=======
-        logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
-        logWithContext('error', "[ensureUserDataAndGet] Database query timed out - returning null to retry");
-        
-        // Return null to allow retry instead of emergency bypass
-        return { 
-          userData: null, 
-          ensured: false, 
-          reason: 'timeout' as const 
-        };
->>>>>>> 44df78d3a6fcf5bf0e2ba216eb24c95bc4f3109b
     }
 
     if (error && error.code === 'PGRST116') {

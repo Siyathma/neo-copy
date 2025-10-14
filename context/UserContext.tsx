@@ -119,6 +119,29 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         logWithContext('error', "[UserContext] Session check timed out:", timeoutError);
         logWithContext('log', "[UserContext] Falling back to ensureUserDataAndGet due to session timeout");
         
+        // Check if we have a valid existingUid before proceeding
+        if (!existingUid) {
+          console.warn("⚠️ [UserContext] No existingUid available for fallback, creating minimal user data");
+          const minimalUserData: UserData = {
+            _id: "session-timeout-user",
+            email: "user@example.com",
+            name: "User",
+            avatar: "Avatar05.png",
+            phone: "",
+            age: 0,
+            isNewUser: true,
+            missionProgress: 0,
+            xp: 0,
+            hasCompletedMission2: false,
+            hasCompletedMission3: false,
+            createdAt: new Date().toISOString(),
+          };
+          setUserData(minimalUserData);
+          setLoading(false);
+          setCheckingAuth(false);
+          return;
+        }
+        
         // Fall through to ensureUserDataAndGet
         const timeoutPromise = createTimeout(
           CONFIG.timeouts.userDataLoad,
@@ -734,11 +757,13 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
         let { data: { session }, error: sessionError } = result;
         
+        // Log session check details for debugging
         console.log("🔍 [UserContext] Initial session check result:", {
           hasSession: !!session,
           userId: session?.user?.id,
           expiresAt: session?.expires_at,
           error: sessionError?.message,
+          timeoutMs: CONFIG.timeouts.sessionCheck,
         });
         
         // If no session but we have a stored token, try to refresh

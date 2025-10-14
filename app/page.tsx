@@ -43,9 +43,10 @@ export default function Home() {
     try {
       console.log("🔍 [Home] Checking for existing session...");
       
-      // Add timeout to prevent infinite loading
+      // Use environment-aware timeout (longer in production for AWS)
+      const timeoutMs = process.env.NODE_ENV === 'production' ? 15000 : 5000; // 15s prod, 5s dev
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Session check timeout')), 3000)  // Reduced to 3s
+        setTimeout(() => reject(new Error('Session check timeout')), timeoutMs)
       );
       
       const sessionPromise = supabase.auth.getSession();
@@ -58,6 +59,7 @@ export default function Home() {
         userId: session?.user?.id,
         email: session?.user?.email,
         error: sessionError?.message,
+        timeoutMs,
       });
       
       // REMOVED AUTO-REDIRECT - User requested this
@@ -66,7 +68,8 @@ export default function Home() {
       setCheckingAuth(false);
     } catch (err) {
       if (err instanceof Error && err.message.includes('timeout')) {
-        console.error("❌ [Home] Session check timeout after 3 seconds");
+        const timeoutMs = process.env.NODE_ENV === 'production' ? 15000 : 5000;
+        console.error(`❌ [Home] Session check timeout after ${timeoutMs}ms`);
       } else {
         console.error("❌ [Home] Session check error:", err);
       }

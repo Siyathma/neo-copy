@@ -70,22 +70,46 @@ export default function OAuthCallback() {
       
       if (redirected) return;
       
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      console.log("🔍 [OAuth Callback] Checking existing session:", {
-        hasSession: !!session,
-        userEmail: session?.user?.email,
-      });
-      
-      if (session && !redirected) {
-        console.log("✅ [OAuth Callback] Session already exists, redirecting...");
-        setStatus("Success! Redirecting to home...");
-        redirected = true;
+      try {
+        // Add timeout for session check in production
+        const timeoutMs = process.env.NODE_ENV === 'production' ? 15000 : 5000;
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Session check timeout')), timeoutMs)
+        );
         
-        setTimeout(() => {
-          console.log("🔄 [OAuth Callback] Redirecting to /home");
-          window.location.href = "/home";
-        }, 500);
+        const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
+        const { data: { session } } = result;
+        
+        console.log("🔍 [OAuth Callback] Checking existing session:", {
+          hasSession: !!session,
+          userEmail: session?.user?.email,
+          timeoutMs,
+        });
+        
+        if (session && !redirected) {
+          console.log("✅ [OAuth Callback] Session already exists, redirecting...");
+          setStatus("Success! Redirecting to home...");
+          redirected = true;
+          
+          setTimeout(() => {
+            console.log("🔄 [OAuth Callback] Redirecting to /home");
+            window.location.href = "/home";
+          }, 500);
+        }
+      } catch (err) {
+        console.error("❌ [OAuth Callback] Session check failed:", err);
+        // On timeout or error, still try to redirect to home after a delay
+        if (!redirected) {
+          console.log("⚠️ [OAuth Callback] Session check failed, but proceeding with redirect...");
+          setStatus("Processing... Redirecting to home...");
+          redirected = true;
+          
+          setTimeout(() => {
+            console.log("🔄 [OAuth Callback] Fallback redirect to /home");
+            window.location.href = "/home";
+          }, 2000);
+        }
       }
     };
 

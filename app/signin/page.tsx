@@ -40,9 +40,10 @@ export default function SignIn() {
     try {
       console.log("🔍 [Sign In] Checking for existing session...");
       
-      // Add timeout to prevent infinite loading
+      // Use environment-aware timeout (longer in production for AWS)
+      const timeoutMs = process.env.NODE_ENV === 'production' ? 15000 : 5000; // 15s prod, 5s dev
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Session check timeout')), 3000)  // Reduced to 3s
+        setTimeout(() => reject(new Error('Session check timeout')), timeoutMs)
       );
       
       const userPromise = supabase.auth.getUser();
@@ -54,6 +55,7 @@ export default function SignIn() {
         hasUser: !!user,
         userId: user?.id,
         error: error?.message,
+        timeoutMs,
       });
       
       // REMOVED AUTO-REDIRECT - User requested this
@@ -61,7 +63,8 @@ export default function SignIn() {
       console.log("🔍 [Sign In] Showing sign-in form (auto-redirect disabled)");
     } catch (err) {
       if (err instanceof Error && err.message.includes('timeout')) {
-        console.error("❌ [Sign In] Session check timeout after 3 seconds");
+        const timeoutMs = process.env.NODE_ENV === 'production' ? 15000 : 5000;
+        console.error(`❌ [Sign In] Session check timeout after ${timeoutMs}ms`);
       } else {
         console.error("❌ [Sign In] Session check error:", err);
       }
