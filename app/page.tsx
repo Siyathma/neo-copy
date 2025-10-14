@@ -40,39 +40,10 @@ export default function Home() {
   }, [searchParams, checkingAuth]);
 
   const checkExistingSession = async () => {
-    try {
-      console.log("🔍 [Home] Checking for existing session...");
-      
-      // Add timeout to prevent infinite loading
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Session check timeout')), 3000)  // Reduced to 3s
-      );
-      
-      const sessionPromise = supabase.auth.getSession();
-      
-      const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
-      const { data: { session }, error: sessionError } = result;
-      
-      console.log("🔍 [Home] Session check:", {
-        hasSession: !!session,
-        userId: session?.user?.id,
-        email: session?.user?.email,
-        error: sessionError?.message,
-      });
-      
-      // REMOVED AUTO-REDIRECT - User requested this
-      // Just show login page whether logged in or not
-      console.log("🔍 [Home] Showing login page (auto-redirect disabled)");
-      setCheckingAuth(false);
-    } catch (err) {
-      if (err instanceof Error && err.message.includes('timeout')) {
-        console.error("❌ [Home] Session check timeout after 3 seconds");
-      } else {
-        console.error("❌ [Home] Session check error:", err);
-      }
-      // Show login page anyway
-      setCheckingAuth(false);
-    }
+    // Simplified: Just show login page immediately
+    // UserContext will handle authentication state
+    console.log("🔍 [Home] Showing login page (simplified)");
+    setCheckingAuth(false);
   };
 
 

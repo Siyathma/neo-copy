@@ -3,7 +3,7 @@ import { useUser } from "@/context/UserContext";
 import React, { useState, useEffect } from "react";
 import SideNavbar from "@/components/SideNavbar";
 import { useSidebar } from "@/context/SidebarContext";
-import BasicAuthGuard from "@/components/BasicAuthGuard";
+import SimpleAuthGuard from "@/components/SimpleAuthGuard";
 import WeeklyUsageGraph from "@/components/Progress/WeeklyUsageGraph";
 import SummaryOfLearnings from "@/components/Progress/SummaryOfLearnings";
 import MissionListView from "@/components/Progress/MissionListView";
@@ -118,22 +118,22 @@ export default function ProgressPage() {
         { day: "Sun", minutes: 0 },
       ];
     }
-    
+
     // Create a realistic weekly distribution based on total time
     // Weekend days typically have more learning time
-    const dayWeights = [0.12, 0.10, 0.15, 0.08, 0.13, 0.25, 0.17]; // Mon-Sun
+    const dayWeights = [0.12, 0.1, 0.15, 0.08, 0.13, 0.25, 0.17]; // Mon-Sun
     const weeklyData = dayWeights.map((weight, index) => {
       const minutes = Math.round(totalMinutes * weight);
       const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       return {
         day: dayNames[index],
-        minutes: minutes
+        minutes: minutes,
       };
     });
-    
+
     return weeklyData;
   };
-  
+
   const weeklyUsageData = generateWeeklyUsageData();
 
   // Get completed missions

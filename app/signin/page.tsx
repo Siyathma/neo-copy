@@ -23,62 +23,37 @@ export default function SignIn() {
     if (errorParam) {
       const decodedError = decodeURIComponent(errorParam);
       // Provide more user-friendly error messages
-      if (decodedError.includes('Flow state not found')) {
-        setError('Authentication session expired. Please try signing in again.');
+      if (decodedError.includes("Flow state not found")) {
+        setError(
+          "Authentication session expired. Please try signing in again."
+        );
       } else {
         setError(decodedError);
       }
-      
+
       // Auto-clear error after 5 seconds
       setTimeout(() => {
-        setError('');
+        setError("");
       }, 5000);
     }
   }, [searchParams]);
 
   const checkExistingAuth = async () => {
-    try {
-      console.log("🔍 [Sign In] Checking for existing session...");
-      
-      // Add timeout to prevent infinite loading
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Session check timeout')), 3000)  // Reduced to 3s
-      );
-      
-      const userPromise = supabase.auth.getUser();
-      
-      const result = await Promise.race([userPromise, timeoutPromise]) as any;
-      const { data: { user }, error } = result;
-      
-      console.log("🔍 [Sign In] Auth check:", {
-        hasUser: !!user,
-        userId: user?.id,
-        error: error?.message,
-      });
-      
-      // REMOVED AUTO-REDIRECT - User requested this
-      // Just show sign-in form whether logged in or not
-      console.log("🔍 [Sign In] Showing sign-in form (auto-redirect disabled)");
-    } catch (err) {
-      if (err instanceof Error && err.message.includes('timeout')) {
-        console.error("❌ [Sign In] Session check timeout after 3 seconds");
-      } else {
-        console.error("❌ [Sign In] Session check error:", err);
-      }
-      // Show sign-in form anyway
-    }
+    // Simplified: Just show sign-in form immediately
+    // UserContext will handle authentication state
+    console.log("🔍 [Sign In] Showing sign-in form (simplified)");
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const checkUserProfileAndRedirect = async (user: any) => {
     try {
       console.log("🔄 [Sign In] Checking profile for user:", user.id);
-      
+
       // Check if user profile exists - FIX: use user_id not id
       const { data: profile, error: profileError } = await supabase
         .from("user_profiles")
         .select("*")
-        .eq("user_id", user.id)  // Changed from "id" to "user_id"
+        .eq("user_id", user.id) // Changed from "id" to "user_id"
         .single();
 
       console.log("🔍 [Sign In] Profile query result:", {
@@ -115,7 +90,9 @@ export default function SignIn() {
         console.log("✅ [Sign In] Redirecting to /home");
         router.push("/home");
       } else {
-        console.warn("⚠️ [Sign In] No profile and no error - redirecting to home");
+        console.warn(
+          "⚠️ [Sign In] No profile and no error - redirecting to home"
+        );
         router.push("/home");
       }
     } catch (err) {

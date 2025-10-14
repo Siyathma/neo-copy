@@ -8,7 +8,7 @@ import LetsGoButton from "@/components/LetsGoButton";
 import TipOfTheDayCard from "@/components/TipOfTheDayCard";
 import { useUser } from "@/context/UserContext";
 import { useSidebar } from "@/context/SidebarContext";
-import BasicAuthGuard from "@/components/BasicAuthGuard";
+import SimpleAuthGuard from "@/components/SimpleAuthGuard";
 import { supabase } from "@/lib/supabaseClient";
 import { getAllMissionsMeta, getNextMissionId } from "@/utils/queries";
 import SegmentedProgressBar from "@/components/SegmentedProgressBar";
@@ -413,11 +413,11 @@ export default function HomePage() {
           userId: userData?._id,
           currentMission: userData?.missionProgress,
         });
-        
+
         const allMissions = await getAllMissionsMeta();
-        
+
         console.log("🔍 [Home] Missions fetched:", allMissions.length);
-        
+
         if (allMissions.length > 0) {
           setTotalMissions(allMissions.length);
           console.log(`✅ [Home] Set total missions to ${allMissions.length}`);
@@ -426,9 +426,13 @@ export default function HomePage() {
           const currentMission = userData?.missionProgress || 0;
           const nextId = await getNextMissionId(currentMission);
           setNextMissionId(nextId);
-          console.log(`✅ [Home] Next mission ID: ${nextId || 'none (all complete)'}`);
+          console.log(
+            `✅ [Home] Next mission ID: ${nextId || "none (all complete)"}`
+          );
         } else {
-          console.warn("⚠️ [Home] No missions found in database, using defaults");
+          console.warn(
+            "⚠️ [Home] No missions found in database, using defaults"
+          );
         }
       } catch (error) {
         console.error("❌ [Home] Error fetching mission data:", error);
@@ -742,12 +746,7 @@ export default function HomePage() {
             userDataName: userData?.name,
             userName: userName,
           });
-          return (
-            <SideNavbar 
-              avatar={sidebarAvatar} 
-              name={sidebarName} 
-            />
-          );
+          return <SideNavbar avatar={sidebarAvatar} name={sidebarName} />;
         })()}
         {/* Main Content */}
         <main
