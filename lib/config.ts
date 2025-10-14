@@ -11,25 +11,25 @@ export const CONFIG = {
      window.location.hostname.includes('neo.magicbit.cc')),
 
   // Timeout configurations (in milliseconds)
-  // AGGRESSIVE TIMEOUTS FOR SLOW SUPABASE CONNECTIONS
+  // ULTRA-AGGRESSIVE TIMEOUTS FOR SLOW AWS SUPABASE CONNECTIONS
   timeouts: {
-    // Session checks - increased significantly
-    sessionCheck: process.env.NODE_ENV === 'production' ? 25000 : 5000, // 25s prod, 5s dev
+    // Session checks - increased significantly for AWS
+    sessionCheck: process.env.NODE_ENV === 'production' ? 60000 : 5000, // 60s prod, 5s dev
     
-    // User data loading - increased significantly
-    userDataLoad: process.env.NODE_ENV === 'production' ? 25000 : 5000, // 25s prod, 5s dev
+    // User data loading - increased significantly for AWS
+    userDataLoad: process.env.NODE_ENV === 'production' ? 60000 : 5000, // 60s prod, 5s dev
     
-    // Direct queries - increased
-    directQuery: process.env.NODE_ENV === 'production' ? 15000 : 3000, // 15s prod, 3s dev
+    // Direct queries - increased for AWS
+    directQuery: process.env.NODE_ENV === 'production' ? 45000 : 3000, // 45s prod, 3s dev
     
-    // Database queries - increased significantly
-    dbQuery: process.env.NODE_ENV === 'production' ? 30000 : 10000, // 30s prod, 10s dev
+    // Database queries - increased significantly for AWS
+    dbQuery: process.env.NODE_ENV === 'production' ? 60000 : 10000, // 60s prod, 10s dev
     
-    // Auth guard - increased significantly
-    authGuard: process.env.NODE_ENV === 'production' ? 60000 : 30000, // 60s prod, 30s dev
+    // Auth guard - increased significantly for AWS
+    authGuard: process.env.NODE_ENV === 'production' ? 90000 : 30000, // 90s prod, 30s dev
     
-    // Overall operation timeout - increased significantly
-    overall: process.env.NODE_ENV === 'production' ? 45000 : 20000, // 45s prod, 20s dev
+    // Overall operation timeout - increased significantly for AWS
+    overall: process.env.NODE_ENV === 'production' ? 90000 : 20000, // 90s prod, 20s dev
   },
 
   // Retry configurations
