@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { CONFIG, createTimeout, logWithContext } from "@/lib/config";
 
 /**
  * Simple user data fetching - no complex waiting logic
@@ -38,6 +39,15 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Query with 10-second timeout (faster failure for better UX)
     console.log("🔍 [ensureUserDataAndGet] Querying user_data table for uid:", uid);
     
+    // Debug: Check current auth context
+    const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser();
+    console.log("🔍 [ensureUserDataAndGet] Current auth user:", {
+      hasUser: !!currentUser,
+      userId: currentUser?.id,
+      email: currentUser?.email,
+      authError: authError?.message,
+    });
+    
     // First, verify Supabase is configured
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       console.error("❌ [ensureUserDataAndGet] CRITICAL: Supabase environment variables not configured!");
@@ -66,9 +76,8 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       .eq('id', uid)
       .single();
     
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Query timeout')), 10000)  // Reduced from 30s to 10s
-    );
+    logWithContext('log', `[ensureUserDataAndGet] Using ${CONFIG.timeouts.dbQuery}ms timeout for query...`);
+    const timeoutPromise = createTimeout(CONFIG.timeouts.dbQuery, 'Query timeout');
     
     let data, error;
     try {
@@ -84,6 +93,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
+<<<<<<< HEAD
       console.warn("⚠️ [ensureUserDataAndGet] Query timeout after 10s - using fallback data");
       console.log("💡 If this persists, check: Supabase connection, environment variables, or network");
       
@@ -99,6 +109,17 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         ensured: false, 
         reason: 'timeout' as const 
       };
+=======
+        logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
+        logWithContext('error', "[ensureUserDataAndGet] Database query timed out - returning null to retry");
+        
+        // Return null to allow retry instead of emergency bypass
+        return { 
+          userData: null, 
+          ensured: false, 
+          reason: 'timeout' as const 
+        };
+>>>>>>> 44df78d3a6fcf5bf0e2ba216eb24c95bc4f3109b
     }
 
     if (error && error.code === 'PGRST116') {

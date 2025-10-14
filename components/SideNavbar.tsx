@@ -215,7 +215,10 @@ export default function SideNavbar({
       const n = localStorage.getItem("name");
       const a = localStorage.getItem("avatar");
 
-      console.log("🔍 localStorage raw values:", { name: n, avatar: a });
+      console.log("🔍 [SideNavbar] localStorage raw values:", { name: n, avatar: a });
+      console.log("🔍 [SideNavbar] localStorage name length:", n?.length || 0);
+      console.log("🔍 [SideNavbar] localStorage name trimmed:", n?.trim() || "null");
+      console.log("🔍 [SideNavbar] localStorage name value:", JSON.stringify(n));
 
       setLsName(n && n.trim() ? n.trim() : null);
 
@@ -256,10 +259,18 @@ export default function SideNavbar({
       console.log("🔄 Avatar changed event received:", event.detail);
       refreshFromLocalStorage();
     };
+    const onProfileUpdated = () => {
+      console.log("🔄 Profile updated event received - refreshing UserContext");
+      // Refresh UserContext data instead of just localStorage
+      if (typeof window !== 'undefined' && (window as any).refreshUserData) {
+        (window as any).refreshUserData();
+      }
+    };
 
     // window.addEventListener("focus", onFocus);
     window.addEventListener("storage", onStorage);
     window.addEventListener("avatarChanged", onAvatarChanged as EventListener);
+    window.addEventListener("profileUpdated", onProfileUpdated);
 
     return () => {
       // window.removeEventListener("focus", onFocus);
@@ -268,6 +279,7 @@ export default function SideNavbar({
         "avatarChanged",
         onAvatarChanged as EventListener
       );
+      window.removeEventListener("profileUpdated", onProfileUpdated);
     };
   }, []);
 
@@ -294,49 +306,96 @@ export default function SideNavbar({
     };
   }, []);
 
-  // User data sources (prefer localStorage → props → UserContext → default)
+  // User data sources (prefer UserContext → props → localStorage → default)
   const userAvatar = (() => {
-    // Priority: localStorage > props > UserContext > default
-    if (lsAvatar) {
-      return lsAvatar;
-    }
-    if (avatar) {
-      return avatar;
-    }
-    if (userData?.avatar) {
+    console.log("🔍 [SideNavbar] Avatar sources:", {
+      lsAvatar,
+      avatarProp: avatar,
+      userDataAvatar: userData?.avatar,
+      registrationDataAvatar: registrationData?.avatar,
+    });
+    
+    // Priority: UserContext > props > localStorage > default (changed priority to prioritize UserContext)
+    if (userData?.avatar && userData.avatar.trim()) {
+      console.log("✅ [SideNavbar] Using userData avatar:", userData.avatar);
       return userData.avatar;
     }
-    if (registrationData?.avatar) {
+    if (avatar && avatar.trim()) {
+      console.log("✅ [SideNavbar] Using prop avatar:", avatar);
+      return avatar;
+    }
+    if (lsAvatar && lsAvatar.trim()) {
+      console.log("✅ [SideNavbar] Using localStorage avatar:", lsAvatar);
+      return lsAvatar;
+    }
+    if (registrationData?.avatar && registrationData.avatar.trim()) {
+      console.log("✅ [SideNavbar] Using registrationData avatar:", registrationData.avatar);
       return registrationData.avatar;
     }
+    console.log("⚠️ [SideNavbar] Using default avatar: /User.png");
     return "/User.png";
   })();
 
   const userName = (() => {
-    // Priority: localStorage > props > UserContext > default
-    if (lsName) {
-      return lsName;
-    }
-    if (name) {
-      return name;
-    }
-    if (userData?.name) {
+    console.log("🔍 [SideNavbar] userName sources:", {
+      lsName,
+      nameProp: name,
+      userDataName: userData?.name,
+      registrationDataName: registrationData?.name,
+    });
+    
+    // Priority: UserContext > props > localStorage > default (changed priority to prioritize UserContext)
+    if (userData?.name && userData.name.trim()) {
+      console.log("✅ [SideNavbar] Using userData name:", userData.name);
       return userData.name;
     }
-    if (registrationData?.name) {
+    if (name && name.trim()) {
+      console.log("✅ [SideNavbar] Using prop name:", name);
+      return name;
+    }
+    if (lsName && lsName.trim()) {
+      console.log("✅ [SideNavbar] Using localStorage name:", lsName);
+      return lsName;
+    }
+    if (registrationData?.name && registrationData.name.trim()) {
+      console.log("✅ [SideNavbar] Using registrationData name:", registrationData.name);
       return registrationData.name;
     }
+    console.log("⚠️ [SideNavbar] Using default name: User");
     return "User";
   })();
 
+  console.log("🔍 [SideNavbar] Final userName resolved to:", userName);
+
   // Ensure avatar has proper path
   const finalAvatar = (() => {
-    if (!userAvatar) return "/Avatar02.png";
+    console.log("🔍 [SideNavbar] Processing finalAvatar:", {
+      userAvatar,
+      hasUserAvatar: !!userAvatar,
+      userAvatarType: typeof userAvatar,
+      userAvatarLength: userAvatar?.length || 0,
+    });
+    
+    if (!userAvatar) {
+      console.log("⚠️ [SideNavbar] No userAvatar, using default: /Avatar02.png");
+      return "/Avatar02.png";
+    }
     if (userAvatar.startsWith("/") || userAvatar.startsWith("http")) {
+      console.log("✅ [SideNavbar] Using userAvatar as-is:", userAvatar);
       return userAvatar;
     }
-    return `/${userAvatar}`;
+    const finalPath = `/${userAvatar}`;
+    console.log("✅ [SideNavbar] Adding / prefix:", finalPath);
+    return finalPath;
   })();
+
+  console.log("🔍 [SideNavbar] Final avatar resolved to:", finalAvatar);
+  console.log("🔍 [SideNavbar] Current userData from UserContext:", {
+    name: userData?.name,
+    avatar: userData?.avatar,
+    email: userData?.email,
+    _id: userData?._id
+  });
 
   const finalName = userName || "User";
 
@@ -1041,12 +1100,23 @@ export default function SideNavbar({
                   }}
                 />
               ) : (
-                <Image
+                <img
                   src={finalAvatar}
                   alt="User Avatar"
                   width={36}
                   height={36}
-                  className="object-cover"
+                  className="object-cover rounded-full"
+                  onError={(e) => {
+                    console.error("❌ [SideNavbar] Image failed to load:", finalAvatar, e);
+                    // Fallback to a different avatar if one fails
+                    const target = e.target as HTMLImageElement;
+                    if (target.src !== "/Avatar01.png") {
+                      target.src = "/Avatar01.png";
+                    }
+                  }}
+                  onLoad={() => {
+                    console.log("✅ [SideNavbar] Image loaded successfully:", finalAvatar);
+                  }}
                 />
               )}
             </div>

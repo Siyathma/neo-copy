@@ -1,163 +1,101 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 
 export default function OAuthCallback() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [status, setStatus] = useState("Processing authentication...");
 
-  const addDebug = (msg: string) => {
-    console.log(msg);
-  };
-
   useEffect(() => {
-    // Add failsafe timeout - if stuck for more than 15 seconds, redirect
+    console.log("🚀 [OAuth Callback] Component mounted");
+    console.log("🔍 [OAuth Callback] Current URL:", window.location.href);
+
+    let redirected = false;
+    
+    // Add failsafe timeout
     const failsafeTimeout = setTimeout(() => {
-      console.error("❌ [OAuth Callback] Failsafe: Stuck for 15 seconds, redirecting to signin");
-      window.location.href = "/signin?error=Authentication timeout";
+      if (!redirected) {
+        console.error("❌ [OAuth Callback] Failsafe timeout, redirecting to signin");
+        window.location.href = "/signin?error=Authentication timeout";
+      }
     }, 15000);
 
-    const handleOAuthCallback = async () => {
-      try {
-        setStatus("Processing authentication...");
+    // Check for OAuth errors in URL first
+    const searchParamsObj = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.substring(1));
+    
+    const error = searchParamsObj.get("error") || hashParams.get("error");
+    const errorDescription = searchParamsObj.get("error_description") || hashParams.get("error_description");
+    
+    if (error) {
+      const errorMsg = errorDescription || error;
+      console.error("❌ [OAuth Callback] OAuth error in URL:", errorMsg);
+      setStatus("Authentication failed: " + errorMsg);
+      redirected = true;
+      setTimeout(() => {
+        window.location.href = `/signin?error=${encodeURIComponent(errorMsg)}`;
+      }, 2000);
+      return () => clearTimeout(failsafeTimeout);
+    }
 
-        // Debug: Log URL parameters
-        const urlParams = {
-          code: searchParams.get("code"),
-          error: searchParams.get("error"),
-          error_description: searchParams.get("error_description"),
-          state: searchParams.get("state"),
-        };
-        addDebug(
-          "🔍 [OAuth Callback] URL Parameters: " +
-            JSON.stringify(urlParams, null, 2)
-        );
+    console.log("🔄 [OAuth Callback] Setting up auth state listener...");
 
-        // Check for OAuth errors in URL
-        if (urlParams.error) {
-          const errorMsg = urlParams.error_description || urlParams.error;
-          addDebug("❌ [OAuth Callback] OAuth error from URL: " + errorMsg);
-          setStatus("Authentication failed: " + errorMsg);
-          setTimeout(() => {
-            router.push(`/signin?error=${encodeURIComponent(errorMsg)}`);
-          }, 2000);
-          return;
-        }
-
-        // Check if we have an authorization code
-        if (!urlParams.code) {
-          addDebug("❌ [OAuth Callback] No authorization code in URL");
-          setStatus("No authorization code received");
-          setTimeout(() => {
-            router.push("/signin?error=No authorization code received");
-          }, 2000);
-          return;
-        }
-
-        addDebug(
-          "🔄 [OAuth Callback] Authorization code found, exchanging for session..."
-        );
-        addDebug("🔄 [OAuth Callback] Current URL: " + window.location.href);
-        addDebug("🔄 [OAuth Callback] Origin: " + window.location.origin);
-
-        // Exchange code for session
-        const { data, error } = await supabase.auth.getSession();
-
-        addDebug(
-          "🔄 [OAuth Callback] getSession response: " +
-            JSON.stringify({
-              hasData: !!data,
-              hasSession: !!data?.session,
-              hasUser: !!data?.session?.user,
-              error: error?.message,
-            })
-        );
-
-        if (error) {
-          addDebug(
-            "❌ [OAuth Callback] Session error: " + JSON.stringify(error)
-          );
-          setStatus("Session error: " + error.message);
-          setTimeout(() => {
-            router.push(`/signin?error=${encodeURIComponent(error.message)}`);
-          }, 2000);
-          return;
-        }
-
-        if (!data?.session?.user) {
-          addDebug("❌ [OAuth Callback] No session found after OAuth");
-
-          // Try to get user directly
-          const { data: userData, error: userError } =
-            await supabase.auth.getUser();
-          addDebug(
-            "🔄 [OAuth Callback] getUser response: " +
-              JSON.stringify({
-                hasUser: !!userData?.user,
-                error: userError?.message,
-              })
-          );
-
-          if (userData?.user) {
-            addDebug(
-              "✅ [OAuth Callback] User found via getUser, proceeding..."
-            );
-            // User exists, proceed with redirect
-          } else {
-            setStatus("No session found");
-            setTimeout(() => {
-              router.push("/signin?error=Authentication failed - no session");
-            }, 2000);
-            return;
-          }
-        }
-
-        const user =
-          data?.session?.user || (await supabase.auth.getUser()).data.user;
-        addDebug(
-          "✅ [OAuth Callback] Authentication successful for user: " +
-            user?.email
-        );
-        addDebug(
-          "🔄 [OAuth Callback] User provider: " + user?.app_metadata?.provider
-        );
-
-        setStatus("Redirecting...");
-
-        // Redirect all users to home page after successful Google login
-        if (user) {
-          addDebug(
-            "✅ [OAuth Callback] Authentication successful, redirecting to home..."
-          );
-          setStatus("Welcome! Redirecting...");
-
-          // Quick redirect to home page
-          // Minimal delay to ensure session is saved
-          setTimeout(() => {
-            addDebug("✅ [OAuth Callback] Redirecting to home");
-            router.push("/home");
-          }, 500); // Reduced from 3000ms to 500ms for faster redirect
-        }
-      } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : String(err);
-        addDebug("❌ [OAuth Callback] Unexpected error: " + errorMsg);
-        console.error("❌ [OAuth Callback] Full error:", err);
-        setStatus("An unexpected error occurred");
+    // Listen for auth state changes - Supabase will automatically exchange the code
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log("🔔 [OAuth Callback] Auth state changed:", event);
+      
+      if (event === 'SIGNED_IN' && session) {
+        console.log("✅ [OAuth Callback] User signed in!");
+        console.log("✅ [OAuth Callback] User:", session.user.email);
+        console.log("✅ [OAuth Callback] Provider:", session.user.app_metadata?.provider);
+        
+        setStatus("Success! Redirecting to home...");
+        redirected = true;
+        
+        // Redirect to home
         setTimeout(() => {
-          router.push(`/signin?error=${encodeURIComponent(errorMsg)}`);
-        }, 2000);
+          console.log("🔄 [OAuth Callback] Redirecting to /home");
+          window.location.href = "/home";
+        }, 500);
+      } else if (event === 'SIGNED_OUT') {
+        console.error("❌ [OAuth Callback] User signed out unexpectedly");
+      }
+    });
+
+    // Also check if session already exists (in case the event already fired)
+    const checkExistingSession = async () => {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      if (redirected) return;
+      
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      console.log("🔍 [OAuth Callback] Checking existing session:", {
+        hasSession: !!session,
+        userEmail: session?.user?.email,
+      });
+      
+      if (session && !redirected) {
+        console.log("✅ [OAuth Callback] Session already exists, redirecting...");
+        setStatus("Success! Redirecting to home...");
+        redirected = true;
+        
+        setTimeout(() => {
+          console.log("🔄 [OAuth Callback] Redirecting to /home");
+          window.location.href = "/home";
+        }, 500);
       }
     };
 
-    handleOAuthCallback().finally(() => {
-      clearTimeout(failsafeTimeout);
-    });
+    checkExistingSession();
 
-    return () => clearTimeout(failsafeTimeout);
-  }, [router, searchParams]);
+    return () => {
+      clearTimeout(failsafeTimeout);
+      subscription.unsubscribe();
+    };
+  }, [router]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F8F9FC] p-4">

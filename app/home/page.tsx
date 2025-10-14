@@ -720,11 +720,35 @@ export default function HomePage() {
     showProfileUpdateNotification,
   });
 
+  // Debug logging for avatar and name
+  console.log("🔍 [Home] User data debug:", {
+    userDataAvatar: userData?.avatar,
+    userDataName: userData?.name,
+    userName: userData?.name || userName,
+    hasUserData: !!userData,
+    userDataFull: userData,
+  });
+
   return (
     <BasicAuthGuard>
       <div className="flex min-h-screen bg-[#F8F9FC] overflow-x-hidden">
         {/* Side Navbar */}
-        <SideNavbar />
+        {(() => {
+          const sidebarName = userData?.name || userName;
+          const sidebarAvatar = userData?.avatar;
+          console.log("🔍 [Home] SideNavbar props:", {
+            avatar: sidebarAvatar,
+            name: sidebarName,
+            userDataName: userData?.name,
+            userName: userName,
+          });
+          return (
+            <SideNavbar 
+              avatar={sidebarAvatar} 
+              name={sidebarName} 
+            />
+          );
+        })()}
         {/* Main Content */}
         <main
           className="flex-1 flex flex-col items-center relative transition-all duration-300 ease-in-out overflow-x-hidden min-h-screen"
