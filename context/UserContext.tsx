@@ -10,6 +10,7 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { getUserProgress, ensureUserDataAndGet } from "@/utils/queries";
 import { APP_BASE_URL } from "@/lib/env";
+import { CONFIG, createTimeout, logWithContext } from "@/lib/config";
 
 type UserRegistrationData = {
   name?: string;
@@ -65,10 +66,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const loadUserData = useCallback(async (existingUid?: string) => {
     // Add overall timeout wrapper to prevent infinite hanging
     const overallTimeout = setTimeout(() => {
-      console.error("❌ [UserContext] Overall timeout - loadUserData took too long");
+      logWithContext('error', "[UserContext] Overall timeout - loadUserData took too long");
       setLoading(false);
       setCheckingAuth(false);
-    }, 20000); // 20 seconds overall timeout
+    }, CONFIG.timeouts.overall);
 
     try {
       console.log("🚀 [UserContext] loadUserData function called with existingUid:", existingUid);
@@ -95,10 +96,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       console.log("🔄 [UserContext] Attempting direct query immediately...");
       
       // Get current session with timeout
-      console.log("🔍 [UserContext] Getting session with timeout...");
+      logWithContext('log', `[UserContext] Getting session with timeout (${CONFIG.timeouts.sessionCheck}ms)...`);
       const sessionPromise = supabase.auth.getSession();
-      const sessionTimeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error("Session check timeout")), 5000)
+      const sessionTimeoutPromise = createTimeout(
+        CONFIG.timeouts.sessionCheck,
+        "Session check timeout"
       );
       
       let session, sessionError;
@@ -113,12 +115,13 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           error: sessionError?.message,
         });
       } catch (timeoutError) {
-        console.error("❌ [UserContext] Session check timed out:", timeoutError);
-        console.log("🔄 [UserContext] Falling back to ensureUserDataAndGet due to session timeout");
+        logWithContext('error', "[UserContext] Session check timed out:", timeoutError);
+        logWithContext('log', "[UserContext] Falling back to ensureUserDataAndGet due to session timeout");
         
         // Fall through to ensureUserDataAndGet
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("User data load timeout")), 5000)
+        const timeoutPromise = createTimeout(
+          CONFIG.timeouts.userDataLoad,
+          "User data load timeout"
         );
         const dataPromise = ensureUserDataAndGet(existingUid);
         const result = (await Promise.race([dataPromise, timeoutPromise])) as any;
@@ -222,13 +225,15 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         const userId = session.user.id;
         
         // Add timeout to the direct query
+        logWithContext('log', `[UserContext] Attempting direct query with ${CONFIG.timeouts.directQuery}ms timeout...`);
         const queryPromise = supabase
           .from('user_data')
           .select('*')
           .eq('id', userId)
           .single();
-        const queryTimeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error("Direct query timeout")), 3000)
+        const queryTimeoutPromise = createTimeout(
+          CONFIG.timeouts.directQuery,
+          "Direct query timeout"
         );
         
         const { data: userData, error: queryError } = await Promise.race([queryPromise, queryTimeoutPromise]) as any;
@@ -305,9 +310,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       // Fallback to ensureUserDataAndGet if direct query fails
-      console.log("🔄 [UserContext] Using ensureUserDataAndGet fallback...");
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("User data load timeout")), 5000) // Reduced to 5 seconds
+      logWithContext('log', `[UserContext] Using ensureUserDataAndGet fallback with ${CONFIG.timeouts.userDataLoad}ms timeout...`);
+      const timeoutPromise = createTimeout(
+        CONFIG.timeouts.userDataLoad,
+        "User data load timeout"
       );
 
       const dataPromise = ensureUserDataAndGet(existingUid);
@@ -774,9 +780,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       
       try {
         // Add timeout for session check
+        logWithContext('log', `[UserContext] Initial session check with ${CONFIG.timeouts.sessionCheck}ms timeout...`);
         const sessionPromise = supabase.auth.getSession();
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Session check timeout')), 5000)
+        const timeoutPromise = createTimeout(
+          CONFIG.timeouts.sessionCheck,
+          'Session check timeout'
         );
         
         const result = await Promise.race([sessionPromise, timeoutPromise]) as any;
@@ -820,10 +828,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           }
           
           try {
-            // Try to load user data with reduced timeout
+            // Try to load user data with environment-aware timeout
+            logWithContext('log', `[UserContext] Loading user data on mount with ${CONFIG.timeouts.userDataLoad}ms timeout...`);
             const loadPromise = loadUserData(session.user.id);
-            const loadTimeout = new Promise((_, reject) =>
-              setTimeout(() => reject(new Error('Load timeout')), 10000)
+            const loadTimeout = createTimeout(
+              CONFIG.timeouts.userDataLoad,
+              'Load timeout'
             );
             
             await Promise.race([loadPromise, loadTimeout]);

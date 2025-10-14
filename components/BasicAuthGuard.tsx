@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { CONFIG, createTimeout, logWithContext } from "@/lib/config";
 
 interface BasicAuthGuardProps {
   children: React.ReactNode;
@@ -26,9 +27,10 @@ export default function BasicAuthGuard({
       });
 
       // Add timeout to prevent hanging (Supabase can be slow in production, especially AWS Amplify)
-      const timeoutPromise = new Promise(
-        (_, reject) =>
-          setTimeout(() => reject(new Error("Auth check timeout")), 30000) // 30s for AWS Amplify
+      logWithContext('log', `[BasicAuthGuard] Using ${CONFIG.timeouts.authGuard}ms timeout for auth check...`);
+      const timeoutPromise = createTimeout(
+        CONFIG.timeouts.authGuard,
+        "Auth check timeout"
       );
 
       const authPromise = supabase.auth.getUser();
@@ -53,7 +55,7 @@ export default function BasicAuthGuard({
       setIsAuthenticated(true);
       setIsChecking(false);
     } catch (err) {
-      console.error("❌ [BasicAuthGuard] Auth check failed or timeout:", err);
+      logWithContext('error', "[BasicAuthGuard] Auth check failed or timeout:", err);
 
       // If it's a timeout, try one more quick check before redirecting
       if (err instanceof Error && err.message.includes("timeout")) {

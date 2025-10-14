@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { CONFIG, createTimeout, logWithContext } from "@/lib/config";
 
 /**
  * Simple user data fetching - no complex waiting logic
@@ -75,9 +76,8 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       .eq('id', uid)
       .single();
     
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Query timeout')), 10000)  // Reduced from 30s to 10s
-    );
+    logWithContext('log', `[ensureUserDataAndGet] Using ${CONFIG.timeouts.dbQuery}ms timeout for query...`);
+    const timeoutPromise = createTimeout(CONFIG.timeouts.dbQuery, 'Query timeout');
     
     let data, error;
     try {
@@ -93,13 +93,13 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
-      console.error("❌ [ensureUserDataAndGet] Query timeout after 10s");
-      console.error("❌ [ensureUserDataAndGet] This usually means:");
-      console.error("   1. Environment variables not set in AWS Amplify");
-      console.error("   2. Supabase project is paused or unavailable");
-      console.error("   3. Network connectivity issues");
-      console.error("   4. CORS blocking the requests");
-      console.warn("⚠️ [ensureUserDataAndGet] Creating fallback data to prevent infinite loading");
+      logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
+      logWithContext('error', "[ensureUserDataAndGet] This usually means:");
+      logWithContext('error', "   1. Environment variables not set in AWS Amplify");
+      logWithContext('error', "   2. Supabase project is paused or unavailable");
+      logWithContext('error', "   3. Network connectivity issues");
+      logWithContext('error', "   4. CORS blocking the requests");
+      logWithContext('warn', "[ensureUserDataAndGet] Creating fallback data to prevent infinite loading");
       
       // Return fallback data instead of null to keep user logged in
       return { 
