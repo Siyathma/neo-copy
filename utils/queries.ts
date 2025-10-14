@@ -84,13 +84,8 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
-      console.error("❌ [ensureUserDataAndGet] Query timeout after 10s");
-      console.error("❌ [ensureUserDataAndGet] This usually means:");
-      console.error("   1. Environment variables not set in AWS Amplify");
-      console.error("   2. Supabase project is paused or unavailable");
-      console.error("   3. Network connectivity issues");
-      console.error("   4. CORS blocking the requests");
-      console.warn("⚠️ [ensureUserDataAndGet] Creating fallback data to prevent infinite loading");
+      console.warn("⚠️ [ensureUserDataAndGet] Query timeout after 10s - using fallback data");
+      console.log("💡 If this persists, check: Supabase connection, environment variables, or network");
       
       // Return fallback data instead of null to keep user logged in
       return { 

@@ -30,15 +30,21 @@ const usbUpload = async (code, portRef) => {
     const outputDone = encoder.readable.pipeTo(port.writable);
     writer = encoder.writable.getWriter();
 
-    // Enter raw REPL mode
-    await writer.write('\x03'); // Ctrl+C interrupt
-    await new Promise(r => setTimeout(r, 20));
-    await writer.write('\x01'); // Ctrl+A raw REPL
-    await new Promise(r => setTimeout(r, 20));
-    await writer.write('\x02'); // Ctrl+B normal REPL
+    // FORCE STOP any currently running code - multiple interrupts to be absolutely sure
+    console.log("🛑 Stopping any previous code execution...");
+    await writer.write('\x03'); // Ctrl+C interrupt #1
     await new Promise(r => setTimeout(r, 100));
+    await writer.write('\x03'); // Ctrl+C interrupt #2
+    await new Promise(r => setTimeout(r, 100));
+    await writer.write('\x03'); // Ctrl+C interrupt #3 (triple to force stop)
+    await new Promise(r => setTimeout(r, 100));
+    
+    // Enter raw REPL mode
+    console.log("📝 Entering raw REPL mode...");
+    await writer.write('\x01'); // Ctrl+A raw REPL
+    await new Promise(r => setTimeout(r, 150));
 
-    // Clear file and start writing
+    // Clear file and start writing (this also helps stop previous code)
     await writer.write("f = open('serialExec.py', 'w')\r\n");
 
     // Write setup code
@@ -64,20 +70,28 @@ const usbUpload = async (code, portRef) => {
     await writer.write("f.close()\r\n");
     await new Promise(r => setTimeout(r, 50));
 
-    // Execute dynamically using __import__ and sys.modules clearing
+    // Clear any previous imports and execute the new code
     const execLines = [
       "import sys",
-      "if 'serialExec' in sys.modules: del sys.modules['serialExec']",
-      "serialExec = __import__('serialExec')"
+      "# Clear the module from cache to force reload",
+      "if 'serialExec' in sys.modules:",
+      "    del sys.modules['serialExec']",
+      "# Import and execute the new code",
+      "import serialExec"
     ];
     for (const line of execLines) {
       const sanitized = JSON.stringify(line + "\n");
       await writer.write(`exec(${sanitized})\r\n`);
-      await new Promise(r => setTimeout(r, 20));
+      await new Promise(r => setTimeout(r, 30));
     }
 
-    // Exit raw REPL safely
+    // Exit raw REPL and return to normal REPL
     await writer.write('\x04');
+    await new Promise(r => setTimeout(r, 100));
+    
+    // Back to normal REPL
+    await writer.write('\x02'); // Ctrl+B
+    await new Promise(r => setTimeout(r, 50));
 
     await writer.close();
     await outputDone;

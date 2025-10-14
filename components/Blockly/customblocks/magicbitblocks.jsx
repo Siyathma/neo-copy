@@ -203,7 +203,9 @@ Blockly.Blocks['delay_block'] = {
 pythonGenerator['delay_block'] = function (block) {
   const delay = block.getFieldValue("DELAY");
   pythonGenerator.definitions_['import_time'] = 'import time';
-  return `time.sleep(${delay})\n`;
+  // Convert milliseconds to seconds (divide by 1000)
+  const delayInSeconds = delay / 1000;
+  return `time.sleep(${delayInSeconds})\n`;
 };
 
 // 13. Motor (Left/Right)

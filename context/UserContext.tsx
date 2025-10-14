@@ -445,10 +445,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         }
       } catch (err) {
         if (err instanceof Error && err.message.includes('timeout')) {
-          console.error("❌ [UserContext] Session check timeout on mount");
+          console.warn("⚠️ [UserContext] Session check timeout - this is normal, continuing...");
         } else {
           console.error("❌ [UserContext] Session check error on mount:", err);
         }
+        // Even with timeout/error, allow the app to continue
         setLoading(false);
         setCheckingAuth(false);
       }
