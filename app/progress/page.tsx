@@ -263,7 +263,7 @@ export default function ProgressPage() {
   // Show loading state
   if (loading) {
     return (
-      <BasicAuthGuard>
+      <SimpleAuthGuard>
         <div className="flex min-h-screen bg-[#F8F9FC]">
           <SideNavbar />
           <main
@@ -289,14 +289,14 @@ export default function ProgressPage() {
             </div>
           </main>
         </div>
-      </BasicAuthGuard>
+      </SimpleAuthGuard>
     );
   }
 
   // Show error state
   if (error) {
     return (
-      <BasicAuthGuard>
+      <SimpleAuthGuard>
         <div className="flex min-h-screen bg-[#F8F9FC]">
           <SideNavbar />
           <main
@@ -327,12 +327,12 @@ export default function ProgressPage() {
             </div>
           </main>
         </div>
-      </BasicAuthGuard>
+      </SimpleAuthGuard>
     );
   }
 
   return (
-    <BasicAuthGuard>
+    <SimpleAuthGuard>
       <div className="flex min-h-screen bg-[#F8F9FC]">
         <SideNavbar />
         <main
@@ -726,6 +726,6 @@ export default function ProgressPage() {
           </AnimatePresence>
         </div>
       </div>
-    </BasicAuthGuard>
+    </SimpleAuthGuard>
   );
 }
