@@ -34,14 +34,13 @@ ORDER BY up.created_at DESC;
 -- ============================================
 
 -- This will create user_data rows for ALL users who have a profile but no data
-INSERT INTO user_data (id, current_mission, xp, total_time_spent, k_level, created_at)
+INSERT INTO user_data (id, current_mission, xp, total_time_spent, k_level)
 SELECT 
     up.user_id,
     0,  -- Start at mission 0
     0,  -- Start with 0 XP
     0,  -- Start with 0 time spent
-    0,  -- Start at K-level 0
-    NOW()
+    0   -- Start at K-level 0
 FROM user_profiles up
 LEFT JOIN user_data ud ON up.user_id = ud.id
 WHERE ud.id IS NULL
@@ -71,8 +70,8 @@ CREATE OR REPLACE FUNCTION auto_create_user_data()
 RETURNS TRIGGER AS $$
 BEGIN
   -- Insert user_data row when user_profile is created
-  INSERT INTO user_data (id, current_mission, xp, total_time_spent, k_level, created_at)
-  VALUES (NEW.user_id, 0, 0, 0, 0, NOW())
+  INSERT INTO user_data (id, current_mission, xp, total_time_spent, k_level)
+  VALUES (NEW.user_id, 0, 0, 0, 0)
   ON CONFLICT (id) DO NOTHING;
   
   RETURN NEW;
