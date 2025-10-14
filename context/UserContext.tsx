@@ -64,6 +64,33 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Helper function to load user data (can optionally use existing session to avoid redundant calls)
   const loadUserData = useCallback(async (existingUid?: string) => {
+    // Check for cached user data first (if database is slow)
+    if (typeof window !== 'undefined') {
+      const cachedData = localStorage.getItem('cached_user_data');
+      const cachedTimestamp = localStorage.getItem('cached_user_timestamp');
+      
+      if (cachedData && cachedTimestamp) {
+        const cacheAge = Date.now() - parseInt(cachedTimestamp);
+        const maxCacheAge = 5 * 60 * 1000; // 5 minutes
+        
+        if (cacheAge < maxCacheAge) {
+          try {
+            const parsedData = JSON.parse(cachedData);
+            logWithContext('log', "[UserContext] Using cached user data (age:", Math.round(cacheAge/1000), "seconds)");
+            logWithContext('log', "[UserContext] Cached mission progress:", parsedData.missionProgress);
+            setUserData(parsedData);
+            setLoading(false);
+            setCheckingAuth(false);
+            return;
+          } catch (parseError) {
+            logWithContext('warn', "[UserContext] Failed to parse cached data, continuing with fresh load");
+          }
+        } else {
+          logWithContext('log', "[UserContext] Cached data too old (", Math.round(cacheAge/1000), "seconds), loading fresh");
+        }
+      }
+    }
+
     // Add overall timeout wrapper to prevent infinite hanging
     const overallTimeout = setTimeout(() => {
       logWithContext('error', "[UserContext] Overall timeout - loadUserData took too long");
@@ -116,9 +143,60 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         });
       } catch (timeoutError) {
         logWithContext('error', "[UserContext] Session check timed out:", timeoutError);
-        logWithContext('log', "[UserContext] EMERGENCY BYPASS: Creating minimal user data to prevent app lockup");
+        logWithContext('log', "[UserContext] EMERGENCY BYPASS: Attempting to load real user data first...");
         
-        // EMERGENCY BYPASS: Create minimal user data immediately
+        // EMERGENCY BYPASS: Try to load real user data with shorter timeout
+        try {
+          const quickTimeoutPromise = createTimeout(5000, "Quick data load timeout"); // Only 5 seconds
+          const quickDataPromise = ensureUserDataAndGet(existingUid);
+          const quickResult = await Promise.race([quickDataPromise, quickTimeoutPromise]) as any;
+          
+          if (quickResult.userData) {
+            logWithContext('warn', "[UserContext] Quick load succeeded! Using real user data");
+            
+            // Get user info from session metadata
+            const avatar = session?.user?.user_metadata?.avatar || "Avatar05.png";
+            const fullName = session?.user?.user_metadata?.name || "User";
+            const email = session?.user?.email || "user@example.com";
+            const phone = session?.user?.user_metadata?.phone || "";
+            const age = session?.user?.user_metadata?.age || 0;
+
+            const realUserData: UserData = {
+              _id: existingUid || session?.user?.id || "user",
+              email: email,
+              name: fullName,
+              phone: phone,
+              age: age,
+              avatar: avatar,
+              isNewUser: false, // Real user with progress
+              missionProgress: quickResult.userData.current_mission || 0,
+              xp: quickResult.userData.xp || 0,
+              hasCompletedMission2: (quickResult.userData.current_mission || 0) >= 2,
+              hasCompletedMission3: (quickResult.userData.current_mission || 0) >= 3,
+              createdAt: session?.user?.created_at || new Date().toISOString(),
+            };
+            
+            logWithContext('warn', "[UserContext] Setting REAL user data with progress:", realUserData.missionProgress);
+            
+            // Cache the real user data in localStorage for future use
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('cached_user_data', JSON.stringify(realUserData));
+              localStorage.setItem('cached_user_timestamp', Date.now().toString());
+              logWithContext('log', "[UserContext] Cached real user data in localStorage");
+            }
+            
+            setUserData(realUserData);
+            setLoading(false);
+            setCheckingAuth(false);
+            clearTimeout(overallTimeout);
+            return;
+          }
+        } catch (quickError) {
+          logWithContext('warn', "[UserContext] Quick load also failed, using minimal data");
+        }
+        
+        // Only use minimal data if quick load fails
+        logWithContext('warn', "[UserContext] EMERGENCY BYPASS: Using minimal user data as last resort");
         const emergencyUserData: UserData = {
           _id: existingUid || "emergency-user",
           email: "user@example.com",
@@ -240,7 +318,59 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.warn("⚠️ [UserContext] Direct query failed, falling back to ensureUserDataAndGet:", directQueryError);
       }
 
-      // EMERGENCY BYPASS: Skip database entirely if too slow
+      // EMERGENCY BYPASS: Try to load real data first, then fallback
+      logWithContext('warn', "[UserContext] EMERGENCY BYPASS: Attempting quick real data load...");
+      
+      try {
+        const quickTimeoutPromise = createTimeout(5000, "Quick data load timeout");
+        const quickDataPromise = ensureUserDataAndGet(existingUid);
+        const quickResult = await Promise.race([quickDataPromise, quickTimeoutPromise]) as any;
+        
+        if (quickResult.userData) {
+          logWithContext('warn', "[UserContext] Quick load succeeded! Using real user data");
+          
+          // Get user info from session metadata
+          const avatar = session?.user?.user_metadata?.avatar || "Avatar05.png";
+          const fullName = session?.user?.user_metadata?.name || "User";
+          const email = session?.user?.email || "user@example.com";
+          const phone = session?.user?.user_metadata?.phone || "";
+          const age = session?.user?.user_metadata?.age || 0;
+
+          const realUserData: UserData = {
+            _id: session?.user?.id || existingUid || "user",
+            email: email,
+            name: fullName,
+            phone: phone,
+            age: age,
+            avatar: avatar,
+            isNewUser: false, // Real user with progress
+            missionProgress: quickResult.userData.current_mission || 0,
+            xp: quickResult.userData.xp || 0,
+            hasCompletedMission2: (quickResult.userData.current_mission || 0) >= 2,
+            hasCompletedMission3: (quickResult.userData.current_mission || 0) >= 3,
+            createdAt: session?.user?.created_at || new Date().toISOString(),
+          };
+          
+          logWithContext('warn', "[UserContext] Setting REAL user data with progress:", realUserData.missionProgress);
+          
+          // Cache the real user data in localStorage for future use
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('cached_user_data', JSON.stringify(realUserData));
+            localStorage.setItem('cached_user_timestamp', Date.now().toString());
+            logWithContext('log', "[UserContext] Cached real user data in localStorage");
+          }
+          
+          setUserData(realUserData);
+          setLoading(false);
+          setCheckingAuth(false);
+          clearTimeout(overallTimeout);
+          return;
+        }
+      } catch (quickError) {
+        logWithContext('warn', "[UserContext] Quick load failed, using minimal data");
+      }
+      
+      // Only use minimal data if quick load fails
       logWithContext('warn', "[UserContext] EMERGENCY BYPASS: Database too slow, creating minimal user data");
       
       const emergencyUserData: UserData = {
