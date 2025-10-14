@@ -94,14 +94,15 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       });
     } catch (timeoutError) {
       logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
-      logWithContext('error', "[ensureUserDataAndGet] This usually means:");
-      logWithContext('error', "   1. Environment variables not set in AWS Amplify");
-      logWithContext('error', "   2. Supabase project is paused or unavailable");
+      logWithContext('error', "[ensureUserDataAndGet] DATABASE SEVERELY SLOW - EMERGENCY BYPASS ACTIVATED");
+      logWithContext('error', "[ensureUserDataAndGet] This indicates:");
+      logWithContext('error', "   1. Supabase server overloaded or throttling");
+      logWithContext('error', "   2. Free tier rate limits exceeded");
       logWithContext('error', "   3. Network connectivity issues");
-      logWithContext('error', "   4. CORS blocking the requests");
-      logWithContext('warn', "[ensureUserDataAndGet] Creating fallback data to prevent infinite loading");
+      logWithContext('error', "   4. Database needs immediate optimization");
+      logWithContext('warn', "[ensureUserDataAndGet] Creating emergency fallback data");
       
-      // Return fallback data instead of null to keep user logged in
+      // EMERGENCY BYPASS: Return minimal data immediately
       return { 
         userData: {
           id: uid,
@@ -111,7 +112,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
           k_level: 0
         }, 
         ensured: false, 
-        reason: 'timeout' as const 
+        reason: 'emergency-bypass' as const 
       };
     }
 
