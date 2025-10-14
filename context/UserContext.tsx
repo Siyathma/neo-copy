@@ -76,14 +76,25 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         if (cacheAge < maxCacheAge) {
           try {
             const parsedData = JSON.parse(cachedData);
-            logWithContext('log', "[UserContext] Using cached user data (age:", Math.round(cacheAge/1000), "seconds)");
-            logWithContext('log', "[UserContext] Cached mission progress:", parsedData.missionProgress);
-            setUserData(parsedData);
-            setLoading(false);
-            setCheckingAuth(false);
-            return;
+            
+            // Check if cached data matches current user ID
+            const currentUserId = existingUid || (typeof window !== 'undefined' ? localStorage.getItem('last_user_id') : null);
+            if (parsedData._id === currentUserId) {
+              logWithContext('log', "[UserContext] Using cached user data (age:", Math.round(cacheAge/1000), "seconds)");
+              logWithContext('log', "[UserContext] Cached mission progress:", parsedData.missionProgress);
+              setUserData(parsedData);
+              setLoading(false);
+              setCheckingAuth(false);
+              return;
+            } else {
+              logWithContext('warn', "[UserContext] Cached data for different user, clearing cache");
+              localStorage.removeItem('cached_user_data');
+              localStorage.removeItem('cached_user_timestamp');
+            }
           } catch (parseError) {
             logWithContext('warn', "[UserContext] Failed to parse cached data, continuing with fresh load");
+            localStorage.removeItem('cached_user_data');
+            localStorage.removeItem('cached_user_timestamp');
           }
         } else {
           logWithContext('log', "[UserContext] Cached data too old (", Math.round(cacheAge/1000), "seconds), loading fresh");
@@ -147,19 +158,38 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         
         // EMERGENCY BYPASS: Try to load real user data with shorter timeout
         try {
-          const quickTimeoutPromise = createTimeout(5000, "Quick data load timeout"); // Only 5 seconds
+          const quickTimeoutPromise = createTimeout(10000, "Quick data load timeout"); // Increased to 10 seconds
           const quickDataPromise = ensureUserDataAndGet(existingUid);
           const quickResult = await Promise.race([quickDataPromise, quickTimeoutPromise]) as any;
           
           if (quickResult.userData) {
             logWithContext('warn', "[UserContext] Quick load succeeded! Using real user data");
             
-            // Get user info from session metadata
-            const avatar = session?.user?.user_metadata?.avatar || "Avatar05.png";
-            const fullName = session?.user?.user_metadata?.name || "User";
+            // Get user info from session metadata AND try to load from user_profiles table
+            let profileData: any = null;
+            try {
+              const profilePromise = supabase
+                .from('user_profiles')
+                .select('*')
+                .eq('user_id', existingUid)
+                .single();
+              const profileTimeoutPromise = createTimeout(3000, "Profile load timeout");
+              const profileResult = await Promise.race([profilePromise, profileTimeoutPromise]) as any;
+              
+              if (profileResult.data && !profileResult.error) {
+                profileData = profileResult.data;
+                logWithContext('log', "[UserContext] Loaded profile from user_profiles table");
+              }
+            } catch (profileError) {
+              logWithContext('warn', "[UserContext] Profile load failed, using session metadata");
+            }
+
+            // Use profile data first, then session metadata
+            const avatar = profileData?.avatar || session?.user?.user_metadata?.avatar || "Avatar05.png";
+            const fullName = profileData?.full_name || session?.user?.user_metadata?.name || "User";
             const email = session?.user?.email || "user@example.com";
-            const phone = session?.user?.user_metadata?.phone || "";
-            const age = session?.user?.user_metadata?.age || 0;
+            const phone = profileData?.phone || session?.user?.user_metadata?.phone || "";
+            const age = profileData?.age || session?.user?.user_metadata?.age || 0;
 
             const realUserData: UserData = {
               _id: existingUid || session?.user?.id || "user",
@@ -177,6 +207,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             };
             
             logWithContext('warn', "[UserContext] Setting REAL user data with progress:", realUserData.missionProgress);
+            logWithContext('log', "[UserContext] User profile:", { name: fullName, avatar, fromProfile: !!profileData });
             
             // Cache the real user data in localStorage for future use
             if (typeof window !== 'undefined') {
@@ -322,19 +353,38 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       logWithContext('warn', "[UserContext] EMERGENCY BYPASS: Attempting quick real data load...");
       
       try {
-        const quickTimeoutPromise = createTimeout(5000, "Quick data load timeout");
+        const quickTimeoutPromise = createTimeout(10000, "Quick data load timeout"); // Increased to 10 seconds
         const quickDataPromise = ensureUserDataAndGet(existingUid);
         const quickResult = await Promise.race([quickDataPromise, quickTimeoutPromise]) as any;
         
         if (quickResult.userData) {
           logWithContext('warn', "[UserContext] Quick load succeeded! Using real user data");
           
-          // Get user info from session metadata
-          const avatar = session?.user?.user_metadata?.avatar || "Avatar05.png";
-          const fullName = session?.user?.user_metadata?.name || "User";
+          // Get user info from session metadata AND try to load from user_profiles table
+          let profileData: any = null;
+          try {
+            const profilePromise = supabase
+              .from('user_profiles')
+              .select('*')
+              .eq('user_id', existingUid)
+              .single();
+            const profileTimeoutPromise = createTimeout(3000, "Profile load timeout");
+            const profileResult = await Promise.race([profilePromise, profileTimeoutPromise]) as any;
+            
+            if (profileResult.data && !profileResult.error) {
+              profileData = profileResult.data;
+              logWithContext('log', "[UserContext] Loaded profile from user_profiles table");
+            }
+          } catch (profileError) {
+            logWithContext('warn', "[UserContext] Profile load failed, using session metadata");
+          }
+
+          // Use profile data first, then session metadata
+          const avatar = profileData?.avatar || session?.user?.user_metadata?.avatar || "Avatar05.png";
+          const fullName = profileData?.full_name || session?.user?.user_metadata?.name || "User";
           const email = session?.user?.email || "user@example.com";
-          const phone = session?.user?.user_metadata?.phone || "";
-          const age = session?.user?.user_metadata?.age || 0;
+          const phone = profileData?.phone || session?.user?.user_metadata?.phone || "";
+          const age = profileData?.age || session?.user?.user_metadata?.age || 0;
 
           const realUserData: UserData = {
             _id: session?.user?.id || existingUid || "user",
@@ -352,6 +402,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           };
           
           logWithContext('warn', "[UserContext] Setting REAL user data with progress:", realUserData.missionProgress);
+          logWithContext('log', "[UserContext] User profile:", { name: fullName, avatar, fromProfile: !!profileData });
           
           // Cache the real user data in localStorage for future use
           if (typeof window !== 'undefined') {
