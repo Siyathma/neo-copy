@@ -58,31 +58,12 @@ export default function BasicAuthGuard({
       logWithContext('error', "[BasicAuthGuard] Auth check failed or timeout:", err);
 
       // EMERGENCY BYPASS: If timeout, allow access anyway if we have any session
-      if (err instanceof Error && err.message.includes("timeout")) {
-        logWithContext('warn', "[BasicAuthGuard] EMERGENCY BYPASS: Allowing access despite timeout");
-        
-        // Check localStorage for any session token
-        const storedToken = typeof window !== 'undefined' ? 
-          localStorage.getItem('sb-ylukbxkoijoaiuigoswk-auth-token') : null;
-        
-        if (storedToken) {
-          logWithContext('warn', "[BasicAuthGuard] Found stored token, allowing access");
-          setIsAuthenticated(true);
-          setIsChecking(false);
-          return;
+        if (err instanceof Error && err.message.includes("timeout")) {
+          logWithContext('warn', "[BasicAuthGuard] Auth check timed out - continuing with normal flow");
+          
+          // Don't use emergency bypass - let the normal flow handle it
+          // A timeout doesn't necessarily mean auth failed
         }
-        
-        // Last resort: Check if user was recently authenticated
-        const lastAuth = typeof window !== 'undefined' ? 
-          localStorage.getItem('last_user_id') : null;
-        
-        if (lastAuth) {
-          logWithContext('warn', "[BasicAuthGuard] Found recent auth, allowing access");
-          setIsAuthenticated(true);
-          setIsChecking(false);
-          return;
-        }
-      }
 
       window.location.replace(redirectTo);
     }

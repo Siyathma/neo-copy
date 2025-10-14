@@ -93,27 +93,15 @@ export async function ensureUserDataAndGet(existingUid?: string) {
         errorHint: error?.hint,
       });
     } catch (timeoutError) {
-      logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
-      logWithContext('error', "[ensureUserDataAndGet] DATABASE SEVERELY SLOW - EMERGENCY BYPASS ACTIVATED");
-      logWithContext('error', "[ensureUserDataAndGet] This indicates:");
-      logWithContext('error', "   1. Supabase server overloaded or throttling");
-      logWithContext('error', "   2. Free tier rate limits exceeded");
-      logWithContext('error', "   3. Network connectivity issues");
-      logWithContext('error', "   4. Database needs immediate optimization");
-      logWithContext('warn', "[ensureUserDataAndGet] Creating emergency fallback data");
-      
-      // EMERGENCY BYPASS: Return minimal data immediately
-      return { 
-        userData: {
-          id: uid,
-          current_mission: 0,
-          xp: 0,
-          total_time_spent: 0,
-          k_level: 0
-        }, 
-        ensured: false, 
-        reason: 'emergency-bypass' as const 
-      };
+        logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
+        logWithContext('error', "[ensureUserDataAndGet] Database query timed out - returning null to retry");
+        
+        // Return null to allow retry instead of emergency bypass
+        return { 
+          userData: null, 
+          ensured: false, 
+          reason: 'timeout' as const 
+        };
     }
 
     if (error && error.code === 'PGRST116') {
