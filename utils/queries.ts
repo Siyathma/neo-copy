@@ -34,17 +34,39 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     // Simple query - user_data should exist after signup
     console.log("🔍 [ensureUserDataAndGet] Querying user_data table for uid:", uid);
     
-    const { data, error } = await supabase
+    // Add timeout for database query in production
+    logWithContext('log', `[ensureUserDataAndGet] Using ${CONFIG.timeouts.dbQuery}ms timeout for query...`);
+    const queryPromise = supabase
       .from('user_data')
       .select('*')
       .eq('id', uid)
       .single();
+    const timeoutPromise = createTimeout(CONFIG.timeouts.dbQuery, 'Query timeout');
     
-    console.log("🔍 [ensureUserDataAndGet] Query result:", {
-      hasData: !!data,
-      error: error?.message,
-      errorCode: error?.code,
-    });
+    let data, error;
+    try {
+      const result = await Promise.race([queryPromise, timeoutPromise]) as any;
+      data = result.data;
+      error = result.error;
+      
+      console.log("🔍 [ensureUserDataAndGet] Query result:", {
+        hasData: !!data,
+        error: error?.message,
+        errorCode: error?.code,
+        errorDetails: error?.details,
+        errorHint: error?.hint,
+      });
+    } catch (timeoutError) {
+      logWithContext('error', `[ensureUserDataAndGet] Query timeout after ${CONFIG.timeouts.dbQuery}ms`);
+      logWithContext('error', "[ensureUserDataAndGet] Database query timed out - returning null to retry");
+      
+      // Return null to allow retry instead of emergency bypass
+      return { 
+        userData: null, 
+        ensured: false, 
+        reason: 'timeout' as const 
+      };
+    }
 
     if (error && error.code === 'PGRST116') {
       // No data exists - this shouldn't happen after manual creation
