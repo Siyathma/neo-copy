@@ -378,8 +378,6 @@ export default function SignupAvatar() {
         age: parseInt(age),
         avatar: avatar,
         bio: "",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
       };
 
       const { data: createdProfile, error: profileError } = await supabase
@@ -404,14 +402,12 @@ export default function SignupAvatar() {
         xp: 0,
         total_time_spent: 0,
         k_level: 0,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
       };
 
       const { data: createdUserData, error: userDataError } = await supabase
         .from("user_data")
         .insert([userDataRecord])
-        .select()
+        .select("id, current_mission, xp, total_time_spent, k_level")
         .single();
 
       if (userDataError) {
@@ -507,8 +503,6 @@ export default function SignupAvatar() {
             email: oauthEmail,
             full_name: oauthName,
             avatar: avatar,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
           },
         ])
         .select()
@@ -708,8 +702,6 @@ export default function SignupAvatar() {
             age: parseInt(age),
             avatar: avatar,
             bio: "",
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
           },
         ])
         .select()

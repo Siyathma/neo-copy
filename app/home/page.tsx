@@ -258,17 +258,15 @@ export default function HomePage() {
           // Check if user has a profile and get all profile details
           const { data: profile } = await supabase
             .from("user_profiles")
-            .select("user_id, created_at, full_name, phone, age, avatar")
+            .select("user_id, full_name, phone, age, avatar")
             .eq("user_id", user.id)
             .maybeSingle();
 
           if (profile) {
             // Check if this is a first-time OAuth user by looking at:
             // 1. No mission progress (missionProgress === 0 or undefined)
-            // 2. Profile was created recently (within last 24 hours)
-            const isNewProfile =
-              new Date(profile.created_at) >
-              new Date(Date.now() - 24 * 60 * 60 * 1000);
+            // 2. User has default avatar (indicating new user)
+            const hasDefaultAvatar = profile.avatar === 'Avatar05.png';
             const hasNoMissionProgress =
               !userData?.missionProgress || userData.missionProgress === 0;
 
@@ -279,7 +277,7 @@ export default function HomePage() {
               profile.age &&
               profile.avatar;
 
-            if (isNewProfile && hasNoMissionProgress && !isProfileComplete) {
+            if (hasDefaultAvatar && hasNoMissionProgress && !isProfileComplete) {
               // Show notification only if profile is incomplete
               setIsFirstTimeOAuth(true);
               setShowProfileUpdateNotification(true);
