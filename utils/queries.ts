@@ -41,7 +41,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       .from('user_data')
       .select('*')
       .eq('id', uid)
-      .single();
+      .maybeSingle();
     const timeoutPromise = createTimeout(shortTimeout, 'Query timeout');
     
     let data, error;
@@ -64,6 +64,43 @@ export async function ensureUserDataAndGet(existingUid?: string) {
       // Timeout means the row probably doesn't exist - try to create it
       console.log("🔄 [ensureUserDataAndGet] Attempting to create missing user_data row...");
       try {
+        // Get current user info for profile creation
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        if (!user || userError) {
+          console.error("❌ [ensureUserDataAndGet] Cannot get user info:", userError);
+          return { userData: null, ensured: false, reason: 'no-user' as const };
+        }
+        
+        // CRITICAL: Create user_profiles first to satisfy FK constraint
+        console.log("🔄 [ensureUserDataAndGet] Ensuring user_profiles exists first (timeout path)...");
+        
+        // Prepare profile data - omit age if not available to avoid constraint violation
+        const profileData: any = {
+          user_id: uid,
+          email: user.email || '',
+          full_name: user.user_metadata?.full_name || user.user_metadata?.name || '',
+          avatar: user.user_metadata?.avatar_url || user.user_metadata?.avatar || 'Avatar05.png',
+          phone: user.user_metadata?.phone || '',
+        };
+        
+        // Only add age if it's a valid number >= 5 (database constraint)
+        if (user.user_metadata?.age && user.user_metadata.age >= 5) {
+          profileData.age = user.user_metadata.age;
+        }
+        
+        const { error: profileInsertError } = await supabase
+          .from('user_profiles')
+          .insert(profileData);
+        
+        // Ignore duplicate key error (23505) - profile might already exist
+        if (profileInsertError && 'code' in profileInsertError && (profileInsertError as any).code !== '23505') {
+          console.log("⚠️ [ensureUserDataAndGet] user_profiles insert issue:", profileInsertError);
+          // Continue anyway - might exist but RLS blocked us
+        } else {
+          console.log("✅ [ensureUserDataAndGet] user_profiles ensured");
+        }
+        
+        // Now create user_data (FK constraint satisfied)
         const { data: newData, error: insertError } = await supabase
           .from('user_data')
           .insert({
@@ -74,7 +111,7 @@ export async function ensureUserDataAndGet(existingUid?: string) {
             k_level: 0
           })
           .select()
-          .single();
+          .maybeSingle();
         
         if (newData && !insertError) {
           console.log("✅ [ensureUserDataAndGet] Created missing user_data row:", newData);
@@ -90,11 +127,45 @@ export async function ensureUserDataAndGet(existingUid?: string) {
     }
 
     if (error && error.code === 'PGRST116') {
-      // No data exists - create it now for Google OAuth users
-      console.warn("⚠️ [ensureUserDataAndGet] No user_data found - creating it now (Google OAuth fix)");
+      // No data exists (or RLS is blocking us) - try to create with client-side client first
+      console.warn("⚠️ [ensureUserDataAndGet] No user_data found (PGRST116) - attempting to create with client-side client");
       
       try {
-        const { data: newData, error: insertError } = await supabase
+        // Get current user info
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        if (!user || userError) {
+          console.error("❌ [ensureUserDataAndGet] Cannot get user info:", userError);
+          return { userData: null, ensured: false, reason: 'no-user' as const };
+        }
+        
+        // First, ensure user_profiles exists
+        console.log("🔄 [ensureUserDataAndGet] Ensuring user_profiles exists...");
+        const profileData: any = {
+          user_id: uid,
+          email: user.email || '',
+          full_name: user.user_metadata?.full_name || user.user_metadata?.name || '',
+          avatar: user.user_metadata?.avatar_url || user.user_metadata?.avatar || 'Avatar05.png',
+          phone: user.user_metadata?.phone || '',
+        };
+        
+        // Only add age if >= 5
+        if (user.user_metadata?.age && user.user_metadata.age >= 5) {
+          profileData.age = user.user_metadata.age;
+        }
+        
+        const { error: profileError } = await supabase
+          .from('user_profiles')
+          .insert(profileData);
+        
+        if (profileError && profileError.code !== '23505') {
+          console.warn("⚠️ [ensureUserDataAndGet] Profile insert error (may already exist):", profileError);
+        } else {
+          console.log("✅ [ensureUserDataAndGet] Profile ensured");
+        }
+        
+        // Now try to create user_data
+        console.log("🔄 [ensureUserDataAndGet] Creating user_data...");
+        const { error: insertError } = await supabase
           .from('user_data')
           .insert({
             id: uid,
@@ -102,17 +173,53 @@ export async function ensureUserDataAndGet(existingUid?: string) {
             xp: 0,
             total_time_spent: 0,
             k_level: 0
-          })
-          .select()
-          .single();
+          });
         
-        if (newData && !insertError) {
-          console.log("✅ [ensureUserDataAndGet] Created user_data for OAuth user:", newData);
+        if (insertError && insertError.code !== '23505') {
+          console.error("❌ [ensureUserDataAndGet] Failed to create user_data:", insertError);
+          // If insert fails, try to fetch existing data
+          console.log("🔄 [ensureUserDataAndGet] Insert failed, trying to fetch existing data...");
+          const { data: existingData, error: fetchError } = await supabase
+            .from('user_data')
+            .select('*')
+            .eq('id', uid)
+            .maybeSingle();
+          
+          if (fetchError) {
+            console.error("❌ [ensureUserDataAndGet] Failed to fetch existing data:", fetchError);
+            return { userData: null, ensured: false, reason: 'fetch-failed' as const };
+          }
+          
+          if (existingData) {
+            console.log("✅ [ensureUserDataAndGet] Found existing user_data:", existingData);
+            return { userData: existingData, ensured: true, reason: 'found-existing' as const };
+          } else {
+            return { userData: null, ensured: false, reason: 'no-data' as const };
+          }
+        } else {
+          console.log("✅ [ensureUserDataAndGet] user_data created successfully");
+        }
+        
+        // Fetch the newly created data
+        const { data: newData, error: newFetchError } = await supabase
+          .from('user_data')
+          .select('*')
+          .eq('id', uid)
+          .maybeSingle();
+        
+        if (newFetchError) {
+          console.error("❌ [ensureUserDataAndGet] Failed to fetch newly created data:", newFetchError);
+          return { userData: null, ensured: false, reason: 'fetch-new-failed' as const };
+        }
+        
+        if (newData) {
+          console.log("✅ [ensureUserDataAndGet] Successfully created and fetched user_data:", newData);
           return { userData: newData, ensured: true, reason: 'created' as const };
         } else {
-          console.error("❌ [ensureUserDataAndGet] Failed to create user_data:", insertError);
-          return { userData: null, ensured: false, reason: 'create-failed' as const };
+          console.error("❌ [ensureUserDataAndGet] No data found after creation");
+          return { userData: null, ensured: false, reason: 'no-data-after-create' as const };
         }
+        
       } catch (createError) {
         console.error("❌ [ensureUserDataAndGet] Exception creating user_data:", createError);
         return { userData: null, ensured: false, reason: 'create-error' as const };
@@ -261,7 +368,7 @@ export async function getUserData(userId: string) {
     .from('user_data')
     .select('current_mission, xp, k_level, total_time_spent')
     .eq('id', userId)
-    .single();
+    .maybeSingle();
   
   if (error) {
     console.error(`❌ [getUserData] Query error for user ${userId}:`, {
@@ -411,7 +518,7 @@ export async function getUserProgress(userId: string) {
       .from('user_data')
       .select('current_mission, xp, k_level, total_time_spent')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
     
     if (error) {
       console.error(`❌ [getUserProgress] Query error:`, {

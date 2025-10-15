@@ -259,7 +259,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
               .from("user_profiles")
               .select("*")
               .eq("user_id", existingUid)
-              .single();
+              .maybeSingle();
 
             if (profile && !profileError) {
               profileData = profile;
@@ -372,7 +372,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           .from('user_data')
           .select('*')
           .eq('id', userId)
-          .single();
+          .maybeSingle();
         const queryTimeoutPromise = createTimeout(
           shortTimeout,
           "Direct query timeout"
@@ -427,7 +427,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
                 .from('user_profiles')
                 .select('*')
                 .eq('user_id', session.user.id)
-                .single();
+                .maybeSingle();
 
               if (profile && !profileError) {
                 profileData = profile;
@@ -531,7 +531,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
               .from("user_profiles")
               .select("*")
               .eq("user_id", existingUid)
-              .single();
+              .maybeSingle();
 
             if (profile && !profileError) {
               profileData = profile;
@@ -661,7 +661,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
                 .from("user_profiles")
                 .select("*")
                 .eq("user_id", session.user.id)
-                .single();
+                .maybeSingle();
 
               if (profile && !profileError) {
                 profileData = profile;
@@ -943,7 +943,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
                 .from("user_profiles")
                 .select("*")
                 .eq("user_id", session.user.id)
-                .single();
+                .maybeSingle();
 
               if (profile && !profileError) {
                 profileData = profile;

@@ -70,15 +70,43 @@ export default function OAuthCallback() {
         console.log("🔄 [OAuth Callback] Ensuring user_data exists for user:", userId);
         
         try {
-          // Quick check if user_data exists
+          // CRITICAL: user_data has FK to user_profiles - create profiles first!
+          console.log("🔄 [OAuth Callback] Step 1: Ensuring user_profiles exists...");
+          
+          // Prepare profile data - omit age if not available to avoid constraint violation
+          const profileData: any = {
+            user_id: userId,
+            email: session.user.email || '',
+            full_name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || '',
+            avatar: session.user.user_metadata?.avatar_url || session.user.user_metadata?.avatar || 'Avatar05.png',
+            phone: session.user.user_metadata?.phone || '',
+          };
+          
+          // Only add age if it's a valid number >= 5 (database constraint)
+          if (session.user.user_metadata?.age && session.user.user_metadata.age >= 5) {
+            profileData.age = session.user.user_metadata.age;
+          }
+          
+          const { error: profileError } = await supabase
+            .from('user_profiles')
+            .insert(profileData);
+          
+          // Ignore duplicate key error (23505) - profile might already exist
+          if (profileError && 'code' in profileError && (profileError as { code?: string }).code !== '23505') {
+            console.log("⚠️ [OAuth Callback] user_profiles insert issue:", profileError);
+            // Continue anyway - might exist but RLS blocked us
+          } else {
+            console.log("✅ [OAuth Callback] user_profiles ensured (Step 1 complete)");
+          }
+          
+          // Now check/create user_data (FK constraint now satisfied)
+          console.log("🔄 [OAuth Callback] Step 2: Checking user_data...");
           const { data: existingData, error: checkError } = await supabase
             .from('user_data')
             .select('id')
             .eq('id', userId)
             .maybeSingle();
 
-          // Fix for lint error: 'code' does not exist on type 'never'.
-          // Safely check code property using type assertion, but avoid using 'in' on possibly 'never':
           if (
             !existingData ||
             (
@@ -102,10 +130,10 @@ export default function OAuthCallback() {
             if (insertError && 'code' in insertError && (insertError as { code?: string }).code !== '23505') { // Ignore duplicate key error
               console.error("❌ [OAuth Callback] Failed to create user_data:", insertError);
             } else {
-              console.log("✅ [OAuth Callback] user_data created successfully");
+              console.log("✅ [OAuth Callback] user_data created successfully (Step 2 complete)");
             }
           } else {
-            console.log("✅ [OAuth Callback] user_data already exists");
+            console.log("✅ [OAuth Callback] user_data already exists (Step 2 complete)");
           }
         } catch (err) {
           console.error("❌ [OAuth Callback] Error ensuring user_data:", err);

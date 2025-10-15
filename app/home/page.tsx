@@ -107,7 +107,7 @@ export default function HomePage() {
               .from("user_profiles")
               .select("full_name")
               .eq("user_id", user.id) // Fixed: Changed back to user_id (this is correct!)
-              .single();
+              .maybeSingle();
 
             if (!profileError && profile?.full_name) {
               console.log(
@@ -191,7 +191,7 @@ export default function HomePage() {
               .from("user_profiles")
               .select("full_name")
               .eq("user_id", user.id) // Fixed: Changed back to user_id (this is correct!)
-              .single();
+              .maybeSingle();
 
             if (!profileError && profile?.full_name) {
               console.log(
@@ -260,7 +260,7 @@ export default function HomePage() {
             .from("user_profiles")
             .select("user_id, created_at, full_name, phone, age, avatar")
             .eq("user_id", user.id)
-            .single();
+            .maybeSingle();
 
           if (profile) {
             // Check if this is a first-time OAuth user by looking at:
@@ -317,7 +317,7 @@ export default function HomePage() {
           .from("user_profiles")
           .select("full_name, phone, age, avatar")
           .eq("user_id", user.id)
-          .single();
+          .maybeSingle();
 
         if (profile) {
           const isProfileComplete =
