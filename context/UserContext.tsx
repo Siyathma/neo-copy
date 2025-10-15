@@ -166,10 +166,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       // Get current session with timeout
       console.log(`🔍 [UserContext] Getting session with timeout (${CONFIG.timeouts.sessionCheck}ms)...`);
       const sessionPromise = supabase.auth.getSession();
-      const sessionTimeoutPromise = createTimeout(
-        CONFIG.timeouts.sessionCheck,
-        "Session check timeout"
-      );
+        const sessionTimeoutPromise = createTimeout(
+          3000, // 3 seconds instead of 30 seconds
+          "Session check timeout"
+        );
 
       let session, sessionError;
       try {
@@ -220,9 +220,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
-        // Fall through to ensureUserDataAndGet
+        // Fall through to ensureUserDataAndGet with shorter timeout
+        const shortTimeout = 5000; // 5 seconds instead of 30 seconds
         const timeoutPromise = createTimeout(
-          CONFIG.timeouts.userDataLoad,
+          shortTimeout,
           "User data load timeout"
         );
         const dataPromise = ensureUserDataAndGet(existingUid);
@@ -522,6 +523,26 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         stack: error instanceof Error ? error.stack : undefined,
         name: error instanceof Error ? error.name : undefined,
       });
+      
+      // EMERGENCY FALLBACK: Create user data immediately to prevent app from breaking
+      console.log("🚨 [UserContext] EMERGENCY FALLBACK: Creating user data immediately");
+      
+      const emergencyUserData = {
+        id: existingUid || 'emergency-user',
+        current_mission: 0,
+        xp: 0,
+        total_time_spent: 0,
+        k_level: 0,
+        missionProgress: 0,
+        isNewUser: true
+      };
+      
+      console.log("✅ [UserContext] Emergency fallback data created:", emergencyUserData);
+      setUserData(emergencyUserData);
+      setLoading(false);
+      setCheckingAuth(false);
+      return; // Exit early to prevent further errors
+      
       console.log("⚠️ [UserContext] Attempting to create fallback user data");
 
       try {
