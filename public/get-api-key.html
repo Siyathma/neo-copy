@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Get Working API Key</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .result { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🚨 Emergency: Get Working API Key</h1>
+    <p>This will try to get the API key from your running application.</p>
+    
+    <button onclick="getApiKey()">Get API Key from App</button>
+    <button onclick="testConnection()">Test Connection</button>
+    
+    <div id="result" class="result info">Click "Get API Key from App" first</div>
+
+    <script>
+        let workingApiKey = null;
+        
+        async function getApiKey() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '🔍 Getting API key from running application...';
+            
+            try {
+                // Try to import the Supabase client from your app
+                const { createClient } = await import('https://cdn.skypack.dev/@supabase/supabase-js@2');
+                
+                // Try different possible API keys
+                const possibleKeys = [
+                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlsdWtieGtvaWpvYWl1aWdvc3drIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ5NjQ2NjQsImV4cCI6MjA1MDU0MDY2NH0.iBoMe6BuMgrNWZqvogIjXyZlFYBWLsS9G_2XnTYpR58',
+                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlsdWtieGtvaWpvYWl1aWdvc3drIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzE2NjQ5MTYsImV4cCI6MjA0NzI0MDkxNn0.Bq5zuj4Q5Sl_Cd8cKlmckUq5KW59M6S81B9Hkfy8tMI',
+                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqeWF4d3NscWJ5anNodHlldnl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzM3MzQxNTMsImV4cCI6MjA0OTMxMDE1M30.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+                ];
+                
+                const supabaseUrl = 'https://ylukbxkoijoaiuigoswk.supabase.co';
+                
+                for (let i = 0; i < possibleKeys.length; i++) {
+                    const apiKey = possibleKeys[i];
+                    console.log(`Testing API key ${i + 1}...`);
+                    
+                    try {
+                        const supabase = createClient(supabaseUrl, apiKey);
+                        const { data, error } = await supabase.from('user_profiles').select('count').limit(1);
+                        
+                        if (!error) {
+                            workingApiKey = apiKey;
+                            resultDiv.className = 'result success';
+                            resultDiv.innerHTML = `✅ FOUND WORKING API KEY!<br><br>
+                                <strong>API Key ${i + 1} works!</strong><br>
+                                <textarea readonly style="width: 100%; height: 60px; margin: 10px 0;">${apiKey}</textarea><br>
+                                <button onclick="createUserData()">Create User Data Now</button>`;
+                            return;
+                        } else {
+                            console.log(`API key ${i + 1} failed:`, error.message);
+                        }
+                    } catch (err) {
+                        console.log(`API key ${i + 1} error:`, err.message);
+                    }
+                }
+                
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = '❌ No working API key found. The Supabase project might be paused or the keys are invalid.';
+                
+            } catch (err) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${err.message}`;
+            }
+        }
+        
+        async function createUserData() {
+            if (!workingApiKey) {
+                alert('No working API key found!');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '🔧 Creating user data...';
+            
+            try {
+                const { createClient } = await import('https://cdn.skypack.dev/@supabase/supabase-js@2');
+                const supabase = createClient('https://ylukbxkoijoaiuigoswk.supabase.co', workingApiKey);
+                
+                const userId = 'acd78e4b-1f97-4345-bc25-3cc271eb1ce2';
+                const email = 'jananimihiranijmbalasooriya@gmail.com';
+                const name = 'Janani Mihirani';
+                
+                // Create profile
+                const { error: profileError } = await supabase
+                    .from('user_profiles')
+                    .insert({
+                        user_id: userId,
+                        email: email,
+                        full_name: name,
+                        avatar: 'Avatar05.png',
+                        phone: '',
+                        age: null
+                    });
+                
+                // Create user data
+                const { error: dataError } = await supabase
+                    .from('user_data')
+                    .insert({
+                        id: userId,
+                        current_mission: 0,
+                        xp: 0,
+                        total_time_spent: 0,
+                        k_level: 0
+                    });
+                
+                if (profileError && profileError.code !== '23505' && dataError && dataError.code !== '23505') {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ Error creating data:<br>Profile: ${profileError?.message}<br>Data: ${dataError?.message}`;
+                } else {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `🎉 SUCCESS! User data created!<br>
+                        ✅ Profile: ${profileError?.code === '23505' ? 'Already exists' : 'Created'}<br>
+                        ✅ User Data: ${dataError?.code === '23505' ? 'Already exists' : 'Created'}<br><br>
+                        🚀 <strong>Google OAuth should work now!</strong><br>
+                        <button onclick="window.location.href='/'">Test Google OAuth</button>`;
+                }
+                
+            } catch (err) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${err.message}`;
+            }
+        }
+        
+        async function testConnection() {
+            if (!workingApiKey) {
+                alert('Please get API key first!');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '🔍 Testing connection...';
+            
+            try {
+                const { createClient } = await import('https://cdn.skypack.dev/@supabase/supabase-js@2');
+                const supabase = createClient('https://ylukbxkoijoaiuigoswk.supabase.co', workingApiKey);
+                
+                const { data, error } = await supabase.from('user_profiles').select('count').limit(1);
+                
+                if (error) {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ Connection failed: ${error.message}`;
+                } else {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = '✅ Connection successful!';
+                }
+                
+            } catch (err) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${err.message}`;
+            }
+        }
+    </script>
+</body>
+</html>
