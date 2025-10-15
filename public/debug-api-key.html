@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug API Key</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .result { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <h1>Debug API Key</h1>
+    <div id="result" class="result info">Loading...</div>
+
+    <script>
+        // This will show us what API key the browser is actually using
+        console.log('🔍 Checking environment variables...');
+        
+        // Try to get the API key from the environment (if available)
+        const supabaseUrl = 'https://ylukbxkoijoaiuigoswk.supabase.co';
+        
+        // Let's try a few different API keys to see which one works
+        const apiKeys = [
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlsdWtieGtvaWpvYWl1aWdvc3drIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzE2NjQ5MTYsImV4cCI6MjA0NzI0MDkxNn0.Bq5zuj4Q5Sl_Cd8cKlmckUq5KW59M6S81B9Hkfy8tMI',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqeWF4d3NscWJ5anNodHlldnl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzM3MzQxNTMsImV4cCI6MjA0OTMxMDE1M30.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlsdWtieGtvaWpvYWl1aWdvc3drIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQ5NjQ2NjQsImV4cCI6MjA1MDU0MDY2NH0.iBoMe6BuMgrNWZqvogIjXyZlFYBWLsS9G_2XnTYpR58'
+        ];
+        
+        async function testApiKeys() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Testing API keys...<br>';
+            
+            for (let i = 0; i < apiKeys.length; i++) {
+                const apiKey = apiKeys[i];
+                resultDiv.innerHTML += `Testing API key ${i + 1}... `;
+                
+                try {
+                    // Import Supabase dynamically
+                    const { createClient } = await import('https://cdn.skypack.dev/@supabase/supabase-js@2');
+                    const supabase = createClient(supabaseUrl, apiKey);
+                    
+                    // Test connection
+                    const { data, error } = await supabase.from('user_profiles').select('count').limit(1);
+                    
+                    if (error) {
+                        resultDiv.innerHTML += `❌ Failed: ${error.message}<br>`;
+                    } else {
+                        resultDiv.innerHTML += `✅ SUCCESS! This API key works!<br>`;
+                        resultDiv.innerHTML += `<strong>Working API Key:</strong> ${apiKey}<br>`;
+                        resultDiv.innerHTML += `<strong>Length:</strong> ${apiKey.length} characters<br>`;
+                        resultDiv.className = 'result success';
+                        return;
+                    }
+                } catch (err) {
+                    resultDiv.innerHTML += `❌ Error: ${err.message}<br>`;
+                }
+            }
+            
+            resultDiv.innerHTML += '<br>❌ None of the API keys worked. The Supabase project might be paused or the keys are invalid.';
+            resultDiv.className = 'result error';
+        }
+        
+        testApiKeys();
+    </script>
+</body>
+</html>
