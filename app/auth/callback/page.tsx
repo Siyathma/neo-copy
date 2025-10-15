@@ -63,11 +63,40 @@ export default function OAuthCallback() {
         console.log("✅ [OAuth Callback] User:", session.user.email);
         console.log("✅ [OAuth Callback] Provider:", session.user.app_metadata?.provider);
         
-        setStatus("Setting up your account...");
-        
-        // Ensure user_data exists for Google OAuth users
         const userId = session.user.id;
-        console.log("🔄 [OAuth Callback] Ensuring user_data exists for user:", userId);
+        console.log("🔄 [OAuth Callback] Checking if user is new or existing...");
+        
+        // Check if this is a new or existing Google user
+        const { data: existingProfile, error: profileCheckError } = await supabase
+          .from('user_profiles')
+          .select('user_id, phone, age')
+          .eq('user_id', userId)
+          .maybeSingle();
+        
+        const isExistingUser = existingProfile && !profileCheckError;
+        const hasCompleteProfile = isExistingUser && existingProfile.phone && existingProfile.age;
+        
+        console.log("🔍 [OAuth Callback] User check result:", {
+          isExistingUser,
+          hasCompleteProfile,
+          hasPhone: existingProfile?.phone ? 'YES' : 'NO',
+          hasAge: existingProfile?.age ? 'YES' : 'NO'
+        });
+        
+        if (isExistingUser && hasCompleteProfile) {
+          // Existing user with complete profile - go directly to home
+          setStatus("Welcome back! Redirecting to home...");
+          console.log("✅ [OAuth Callback] Existing user - redirecting to home");
+          setTimeout(() => {
+            window.location.href = "/home";
+          }, 500);
+          redirected = true;
+          return;
+        }
+        
+        // New user or incomplete profile - continue with signup
+        setStatus("Setting up your account...");
+        console.log("🔄 [OAuth Callback] New user or incomplete profile - continuing with signup");
         
         try {
           // CRITICAL: user_data has FK to user_profiles - create profiles first!
@@ -140,13 +169,14 @@ export default function OAuthCallback() {
           // Continue anyway - UserContext will handle it
         }
         
-        setStatus("Success! Redirecting to home...");
+        // For new Google users, redirect to phone page to complete signup
+        setStatus("Success! Redirecting to complete your profile...");
         redirected = true;
         
-        // Redirect to home
+        // Redirect to phone page for new Google users to complete signup
         setTimeout(() => {
-          console.log("🔄 [OAuth Callback] Redirecting to /home");
-          window.location.href = "/home";
+          console.log("🔄 [OAuth Callback] New Google user - redirecting to phone page");
+          window.location.href = "/signup/phone?fromGoogle=true";
         }, 500);
       } else if (event === 'SIGNED_OUT') {
         console.error("❌ [OAuth Callback] User signed out unexpectedly");

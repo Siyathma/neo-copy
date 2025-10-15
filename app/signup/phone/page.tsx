@@ -31,7 +31,8 @@ export default function SignupPhone() {
     // Check if this is a Google OAuth user from URL parameters OR localStorage
     const isGoogleOAuthFromUrl = searchParams.get("oauth") === "google";
     const isGoogleOAuthFromStorage = localStorage.getItem("isGoogleOAuth") === "true";
-    const isGoogleOAuth = isGoogleOAuthFromUrl || isGoogleOAuthFromStorage;
+    const isFromGoogleCallback = searchParams.get("fromGoogle") === "true";
+    const isGoogleOAuth = isGoogleOAuthFromUrl || isGoogleOAuthFromStorage || isFromGoogleCallback;
     
     const oauthEmail = searchParams.get("email") || localStorage.getItem("googleOAuthEmail");
     const oauthName = searchParams.get("name") || localStorage.getItem("googleOAuthName");
@@ -50,19 +51,42 @@ export default function SignupPhone() {
     if (isGoogleOAuth) {
       console.log("🔍 Google OAuth user detected, staying on phone page:", { oauthEmail, oauthName });
       
-      // Store Google OAuth data if not already stored
-      if (oauthEmail) {
-        localStorage.setItem("signupEmail", oauthEmail);
-        localStorage.setItem("userEmail", oauthEmail);
-        localStorage.setItem("googleOAuthEmail", oauthEmail);
+      // For users coming from OAuth callback, get data from current session
+      if (isFromGoogleCallback) {
+        // Get current user session data
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          if (session?.user) {
+            const sessionEmail = session.user.email;
+            const sessionName = session.user.user_metadata?.full_name || session.user.user_metadata?.name;
+            
+            console.log("🔍 Getting Google OAuth data from session:", { sessionEmail, sessionName });
+            
+            if (sessionEmail) {
+              localStorage.setItem("signupEmail", sessionEmail);
+              localStorage.setItem("userEmail", sessionEmail);
+              localStorage.setItem("googleOAuthEmail", sessionEmail);
+            }
+            if (sessionName) {
+              localStorage.setItem("googleOAuthName", sessionName);
+            }
+            localStorage.setItem("isGoogleOAuth", "true");
+          }
+        });
+      } else {
+        // Store Google OAuth data if not already stored (legacy path)
+        if (oauthEmail) {
+          localStorage.setItem("signupEmail", oauthEmail);
+          localStorage.setItem("userEmail", oauthEmail);
+          localStorage.setItem("googleOAuthEmail", oauthEmail);
+        }
+        if (oauthName) {
+          localStorage.setItem("googleOAuthName", oauthName);
+        }
+        localStorage.setItem("isGoogleOAuth", "true");
+        
+        console.log("📧 Set email from Google OAuth:", oauthEmail);
+        console.log("👤 Set name from Google OAuth:", oauthName);
       }
-      if (oauthName) {
-        localStorage.setItem("googleOAuthName", oauthName);
-      }
-      localStorage.setItem("isGoogleOAuth", "true");
-      
-      console.log("📧 Set email from Google OAuth:", oauthEmail);
-      console.log("👤 Set name from Google OAuth:", oauthName);
       
       // Don't redirect - let Google OAuth users go through phone page normally
       return;

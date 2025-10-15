@@ -501,6 +501,21 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       console.error(
         "❌ [UserContext] Database query failed - no user data available"
       );
+      
+      // If user has session but no data, they might be in an invalid state
+      // Clear their session to force re-authentication
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          console.log("🔄 [UserContext] User has session but no data - clearing session to prevent loop");
+          await supabase.auth.signOut();
+          localStorage.clear();
+          console.log("✅ [UserContext] Session cleared - user should be redirected to login");
+        }
+      } catch (signOutError) {
+        console.error("❌ [UserContext] Failed to sign out:", signOutError);
+      }
+      
       setLoading(false);
       setCheckingAuth(false);
     } catch (error) {
